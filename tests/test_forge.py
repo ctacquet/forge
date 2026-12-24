@@ -1,0 +1,116 @@
+"""Each defect audit.py reports is built here on purpose, a clean model passes, and a project's settings are read (no Blender needed)."""
+import ast
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from string import Template
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import audit  # noqa: E402
+import common  # noqa: E402
+
+
+def box(x, y, z, sx, sy, sz):
+    """A closed box standing on z, faces outwards: (points, faces)."""
+    return [(x + sx * (i >> 2 & 1), y + sy * (i >> 1 & 1), z + sz * (i & 1)) for i in range(8)], [tuple(reversed(f)) for f in (
+        (0, 4, 6, 2), (1, 3, 7, 5), (0, 1, 5, 4), (2, 6, 7, 3), (0, 2, 3, 1), (4, 5, 7, 6))]
+
+
+class Forge(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+
+    def obj(self, *solids, name="a.obj", uv=True):
+        lines, n = ["vt 0 0", "vt 1 0", "vt 1 1", "vt 0 1"], 1
+        for points, faces in solids:
+            lines += [f"v {y} {z} {x}" for x, y, z in points]       # the game turns (a, b, c) into (c, a, b)
+            lines += ["f " + " ".join(f"{n + i}/{k + 1}" if uv else str(n + i) for k, i in enumerate(f)) for f in faces]
+            n += len(points)
+        path = Path(self.folder.name) / name
+        path.write_text("\n".join(lines), encoding="utf-8")
+        return path
+
+    def errors(self, *solids, **how):
+        return audit.audit(self.obj(*solids), **how)[1]
+
+    def test_clean(self):
+        info, errors, warnings = audit.audit(self.obj(box(0, 0, 0, 1, 1, 1), box(.2, .2, .9, .3, .3, .5)), size=(1, 1, 1.4))
+        self.assertEqual((errors, warnings), ([], []))
+        self.assertEqual((info["tris"], info["pieces"], info["closed"]), (24, 2, 2))
+
+    def test_loose_piece(self):
+        self.assertIn("touches nothing", self.errors(box(0, 0, 0, 1, 1, 1), box(0, 0, 1.05, 1, 1, .1))[0])
+        self.assertEqual(self.errors(box(0, 0, 0, 1, 1, 1), box(0, 0, 1.05, 1, 1, .1), floats=False), [])
+
+    def test_long_plank_across_a_post_is_held(self):
+        """Seen on 24/12: points spread over the faces missed contacts between big faces; only the exact distance tells."""
+        self.assertEqual(self.errors(box(0, 0, 0, .01, .01, 2), box(-6, .004, 1, 12, .002, .4)), [])
+
+    def test_on_the_ground_is_held(self):
+        self.assertEqual(self.errors(box(0, 0, -.3, 1, 1, 1), box(3, 0, 0, .2, .2, .2)), [])
+
+    def test_same_plane_twice(self):
+        self.assertIn("flickers", self.errors(box(0, 0, 0, 1, 1, 1), box(.5, .2, .5, .5, .3, .3))[0])
+
+    def test_same_plane_inside_another_solid_is_not_seen(self):
+        self.assertEqual(self.errors(box(0, 0, 0, 1, 1, 1), box(.5, .2, .5, .5, .3, .3), box(.9, -.1, .4, .5, .8, .5)), [])
+
+    def test_inside_out(self):
+        points, faces = box(0, 0, 0, 1, 1, 1)
+        self.assertIn("inside out", self.errors((points, [f[::-1] for f in faces]))[0])
+
+    def test_flat_straw_is_not_inside_out(self):
+        """The loose straws of prop_hay_bales: two faces back to back, their rounded corners give a volume a hair under zero."""
+        a, b, c, d = (-1.4748, -.2929, .2826), (-1.4773, -.2863, .2826), (-1.4914, -.3256, .3218), (-1.4889, -.3321, .3218)
+        self.assertEqual(self.errors(box(-1.47, -.3, 0, 1, 1, .6), ([a, b, c, d], [(0, 1, 2, 3), (1, 0, 3, 2)]), floats=False), [])
+
+    def test_size(self):
+        self.assertIn("meant", self.errors(box(0, 0, 0, 1, 1, 1), size=(1, 1, 2))[0])
+
+    def test_no_texture_coordinates(self):
+        self.assertIn("texture coordinates", audit.audit(self.obj(box(0, 0, 0, 1, 1, 1), uv=False))[1][0])
+
+    def test_invisible_wall(self):
+        drawn, solid = self.obj(box(0, 0, 0, 1, 1, 1)), self.obj(box(0, 0, 0, 1, 1, 3), name="a_col.obj")
+        self.assertIn("invisible wall", audit.audit(drawn, solid)[2][0])
+
+    def test_recipes(self):
+        """Each example says its size, its budget and what it is, which `make` checks the model against."""
+        project = common.Project()
+        for name, path in project.recipes().items():
+            project.recipe(name)      # stops on a surface s&box does not know
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            names = {t.id for n in tree.body if isinstance(n, ast.Assign) for t in n.targets} | {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
+            self.assertTrue(ast.get_docstring(tree) and {"SIZE", "TRIS", "make"} <= names, path.name)
+
+    def test_project(self):
+        """Found from a folder inside it; its settings, its own recipes and its own surfaces count."""
+        root = Path(self.folder.name).resolve()
+        (root / "a.sbproj").write_text("{}")
+        (root / "laforge.json").write_text('{"folder": "models/things", "prefix": "prop_", "material": "own.vmat"}')
+        for sub in ("Code/Deep", "laforge", "Assets/surfaces"):
+            (root / sub).mkdir(parents=True)
+        (root / "Assets/surfaces/snow.surface").write_text("{}")
+        (root / "laforge/jerrycan.py").write_text('SURFACE = "snow"')
+        (root / "laforge/bad.py").write_text('SURFACE = "snwo"')
+        project = common.Project.find(root / "Code/Deep")
+        self.assertEqual((project.root, project.folder, project.material), (root, "models/things", root / "own.vmat"))
+        self.assertEqual(project.recipe("prop_jerrycan")[0], root / "laforge/jerrycan.py")
+        with self.assertRaises(SystemExit):
+            project.recipe("bad")
+        (root / "laforge.json").write_text('{"foldr": "models/things"}')
+        with self.assertRaises(SystemExit):
+            common.Project(root)
+
+    def test_templates(self):
+        """Every blank of a template is one that pack.write fills."""
+        for path in [*(ROOT / "templates").iterdir(), ROOT / "examples/rustlegacy/legacy_lit.vmat"]:
+            text = Template(path.read_text(encoding="utf-8")).substitute(key="k", folder="f", surface="s")
+            self.assertNotIn("$", text, path.name)
+
+
+if __name__ == "__main__":
+    unittest.main()

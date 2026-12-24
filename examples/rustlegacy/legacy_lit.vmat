@@ -1,0 +1,11 @@
+// ${key}: painted by LaForge
+"Layer0"
+{
+	"shader"		"shaders/legacy_lit.shader"
+	"TextureColor"		"${folder}/${key}_color.png"
+	"TextureNormal"		"${folder}/${key}_normal.png"
+	"TextureRoughness"		"${folder}/${key}_rough.png"
+	"g_flTintColor"		"[1.000000 1.000000 1.000000]"
+	"g_vLegacySpecColor"		"[0.000000 0.000000 0.000000]"
+	"g_flLegacyShininess"		"0.078125"
+}

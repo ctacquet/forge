@@ -1,0 +1,4 @@
+# for the Python that runs LaForge; Blender's own needs nothing
+numpy
+scipy
+Pillow

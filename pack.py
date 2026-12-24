@@ -1,0 +1,241 @@
+"""From the parts of a recipe to what the game loads: one mesh, its three maps, its collision, its .vmat and .vmdl. Runs in Blender."""
+import math
+import random
+from pathlib import Path
+from string import Template
+
+import bpy
+import numpy as np
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+
+import looks
+from kit import RecipeError, link
+
+TEMPLATES = Path(__file__).resolve().parent / "templates"
+
+
+def hidden(parts):
+    """Drops the faces buried in another part: nobody sees them, and they would take triangles and texture."""
+    trees = []      # one per closed piece, not per part: a face across the gap between two planks of a part is seen
+    for owner, p in enumerate(parts):
+        for points, faces in pieces(p["solid"].me):
+            lo, hi = (Vector([pick(v[i] for v in points) for i in range(3)]) for pick in (min, max))
+            trees.append((BVHTree.FromPolygons(points, faces), lo, hi, owner))
+    way = Vector((.313, .217, .925)).normalized()
+
+    def buried(q, k):
+        tree, lo, hi, _ = trees[k]
+        if any(q[i] < lo[i] or q[i] > hi[i] for i in range(3)) or tree.find_nearest(q)[3] < .0004:
+            return False
+        n, at = 0, q
+        while n < 60:
+            hit = tree.ray_cast(at, way)
+            if hit[0] is None:
+                break
+            n, at = n + 1, hit[0] + way * 1e-5
+        return n % 2 == 1
+    gone = 0
+    for k, p in enumerate(parts):
+        me = p["solid"].me
+        lo, hi = map(Vector, p["solid"].box())
+        near = [j for j in range(len(trees)) if trees[j][3] != k and all(trees[j][1][i] < hi[i] and trees[j][2][i] > lo[i] for i in range(3))]
+        drop = []
+        for f in me.polygons:
+            c = f.center
+            rim = [c.lerp(me.vertices[i].co, .98) for i in f.vertices]
+            pts = [c, *rim, *(c.lerp(q, .5) for q in rim), *(a.lerp(b, t) for a, b in zip(rim, rim[1:] + rim[:1]) for t in (.25, .5, .75))]
+            if any(all(buried(q, j) for q in pts) for j in near):
+                drop.append(f.index)
+        if drop:
+            import bmesh
+            bm = bmesh.new()
+            bm.from_mesh(me)
+            bm.faces.ensure_lookup_table()
+            bmesh.ops.delete(bm, geom=[bm.faces[i] for i in drop], context="FACES")
+            bm.to_mesh(me)
+            bm.free()
+            gone += len(drop)
+    return gone
+
+
+def pieces(me):
+    """The separate shells of a mesh: (points, faces) of each."""
+    root = list(range(len(me.vertices)))
+
+    def top(i):
+        while root[i] != i:
+            root[i] = i = root[root[i]]
+        return i
+    for e in me.edges:
+        a, b = e.vertices
+        root[top(a)] = top(b)
+    shells = {}
+    for f in me.polygons:
+        points, faces, index = shells.setdefault(top(f.vertices[0]), ([], [], {}))
+        for i in f.vertices:
+            if i not in index:
+                index[i] = len(points)
+                points.append(me.vertices[i].co.copy())
+        faces.append([index[i] for i in f.vertices])
+    return [(points, faces) for points, faces, _ in shells.values()]
+
+
+def assemble(kit, key, width, baked):
+    """One object from the parts, its materials ready to bake (or plain colours for a quick look)."""
+    rnd, made, obs = random.Random(3), {}, []
+    for p in kit.parts:
+        me = p["solid"].me
+        if not len(me.polygons):
+            continue
+        ob = link(me, p["name"])
+        look = (p["look"], p["colour"], p["wear"], p["dirt"], p["rust"])
+        if p["look"] not in looks.LOOKS:
+            raise RecipeError(f"unknown look {p['look']}: {', '.join(looks.LOOKS)}")
+        if look not in made:
+            made[look] = looks.material(key, *look, width, len(made) * 3.7) if baked else plain(key, *look)
+        me.materials.clear()
+        me.materials.append(made[look])
+        while me.uv_layers:
+            me.uv_layers.remove(me.uv_layers[0])
+        me.uv_layers.new(name="UVMap")
+        # wood: the grain runs along the piece's own long side, and no two boards are the same
+        v = np.empty(len(me.vertices) * 3)
+        me.vertices.foreach_get("co", v)
+        v = v.reshape(-1, 3)
+        c = v - v.mean(0)
+        axes = np.linalg.svd(c - 0, full_matrices=False)[2]
+        g = c @ axes.T / (.45, .022, .022) + [rnd.uniform(0, 90) for _ in range(3)]
+        me.attributes.new("grain", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", g.ravel())
+        me.attributes.new("piece", "FLOAT", "POINT").data.foreach_set("value", np.full(len(v), rnd.random()))
+        select(ob)
+        bpy.ops.object.shade_smooth_by_angle(angle=math.radians(p["smooth"]))
+        obs.append(ob)
+    select(*obs)
+    if len(obs) > 1:
+        bpy.ops.object.join()
+    ob = bpy.context.view_layer.objects.active
+    ob.name = key
+    m = ob.modifiers.new("flat", "WEIGHTED_NORMAL")     # broad faces stay flat beside their bevels
+    m.keep_sharp = True
+    bpy.ops.object.modifier_apply(modifier="flat")
+    m = ob.modifiers.new("tri", "TRIANGULATE")
+    bpy.ops.object.modifier_apply(modifier="tri")
+    return ob, set(made.values())
+
+
+def plain(name, look, colour, *_):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = looks.rgb(colour or looks.LOOKS[look][0])
+    b.inputs["Roughness"].default_value = looks.LOOKS[look][3]
+    return m
+
+
+def select(*obs):
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in obs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = obs[0]
+
+
+def unwrap(ob, size):
+    select(ob)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=.002)
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.average_islands_scale()
+    bpy.ops.uv.pack_islands(margin=3 / size, rotate=True)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def bake(ob, materials, folder, key, size):
+    sc = bpy.context.scene
+    sc.render.engine, sc.cycles.device, sc.cycles.use_denoising = "CYCLES", "CPU", False
+    sc.render.bake.margin = max(4, size // 128)
+    for which, kind, samples in (("color", "EMIT", 6), ("normal", "NORMAL", 3), ("rough", "EMIT", 3)):
+        im = bpy.data.images.new(f"{key}_{which}", size, size, alpha=False)
+        im.colorspace_settings.name = "sRGB" if which == "color" else "Non-Color"
+        for m in materials:
+            looks.show(m, which)
+            n = m.node_tree.nodes.new("ShaderNodeTexImage")
+            n.image = im
+            m.node_tree.nodes.active = n
+        sc.cycles.samples = samples
+        bpy.ops.object.bake(type=kind)
+        im.filepath_raw, im.file_format = str(folder / f"{key}_{which}.png"), "PNG"
+        im.save()
+
+
+def texture_size(ob, density):
+    area = sum(p.area for p in ob.data.polygons)
+    return min(2048, max(256, 2 ** round(math.log2(math.sqrt(area / .62) * density))))
+
+
+def finished(ob, key, folder):
+    """The model wearing its baked maps, as the game shows it."""
+    m = bpy.data.materials.new(key + "_baked")
+    m.use_nodes = True
+    N, L = m.node_tree.nodes, m.node_tree.links
+    b = N["Principled BSDF"]
+    for which in ("color", "rough", "normal"):
+        t = N.new("ShaderNodeTexImage")
+        t.image = bpy.data.images.load(str(folder / f"{key}_{which}.png"))
+        if which == "color":
+            L.new(t.outputs[0], b.inputs["Base Color"])
+            continue
+        t.image.colorspace_settings.name = "Non-Color"
+        if which == "rough":
+            L.new(t.outputs[0], b.inputs["Roughness"])
+        else:
+            n = N.new("ShaderNodeNormalMap")
+            L.new(t.outputs[0], n.inputs["Color"])
+            L.new(n.outputs[0], b.inputs["Normal"])
+    ob.data.materials.clear()
+    ob.data.materials.append(m)
+    ob.data.polygons.foreach_set("material_index", [0] * len(ob.data.polygons))
+
+
+def obj_text(ob, key):
+    """The game's axes: ModelDoc turns (a, b, c) into (c, a, b), so (y, z, x) is written."""
+    me = ob.data
+    n = len(me.loops)
+    co, at, no, uv = np.empty(len(me.vertices) * 3), np.empty(n, int), np.empty(n * 3), np.empty(n * 2)
+    me.vertices.foreach_get("co", co)
+    me.loops.foreach_get("vertex_index", at)
+    me.corner_normals.foreach_get("vector", no)
+    me.uv_layers["UVMap"].data.foreach_get("uv", uv)
+    corner = np.c_[co.reshape(-1, 3)[at].round(5), uv.reshape(-1, 2).round(5), no.reshape(-1, 3).round(3)]
+    corner, index = np.unique(corner, axis=0, return_inverse=True)
+    out = [f"# {key}, made by LaForge\n"]
+    out += [f"v {y:.5f} {z:.5f} {x:.5f}\n" for x, y, z in corner[:, :3]]
+    out += [f"vt {u:.5f} {v:.5f}\n" for u, v in corner[:, 3:5]]
+    out += [f"vn {y:.3f} {z:.3f} {x:.3f}\n" for x, y, z in corner[:, 5:]]
+    out.append(f"usemtl {key}\n")
+    out += ["f " + " ".join(f"{i}/{i}/{i}" for i in t) + "\n" for t in index.reshape(-1, 3) + 1 if len(set(t)) == 3]
+    return "".join(out)
+
+
+def solid_text(kit, key):
+    if not kit.hulls:
+        box = [p["solid"].box() for p in kit.parts]
+        lo, hi = [min(b[0][i] for b in box) for i in range(3)], [max(b[1][i] for b in box) for i in range(3)]
+        kit.hull(kit.box(*(b - a for a, b in zip(lo, hi)), at=((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2])))
+    v, f = [], []
+    for s in kit.hulls:
+        base = len(v) + 1
+        v += [tuple(p.co) for p in s.me.vertices]
+        f += [[base + i for i in q.vertices] for q in s.me.polygons]
+    return (f"# collision of {key}\n" + "".join(f"v {y:.4f} {z:.4f} {x:.4f}\n" for x, y, z in v) + "usemtl collision\n"
+            + "".join("f " + " ".join(map(str, t)) + "\n" for t in f))
+
+
+def write(ob, kit, key, assets, folder, surface, material):
+    """Writes the text files; the maps are already there. folder: from Assets; material: the .vmat template."""
+    said = dict(key=key, folder=folder, surface=surface)
+    for name, text in ((f"{key}.obj", obj_text(ob, key)), (f"{key}_col.obj", solid_text(kit, key)),
+                       (f"{key}.vmdl", Template((TEMPLATES / "model.vmdl").read_text(encoding="utf-8")).substitute(said)),
+                       (f"{key}.vmat", Template(Path(material).read_text(encoding="utf-8")).substitute(said))):
+        (assets / folder / name).write_text(text, encoding="utf-8", newline="\n")

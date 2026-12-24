@@ -1,0 +1,12 @@
+// ${key}: painted by LaForge
+"Layer0"
+{
+	"shader"		"shaders/complex.shader"
+	"F_SPECULAR"		"1"
+	"TextureColor"		"${folder}/${key}_color.png"
+	"TextureNormal"		"${folder}/${key}_normal.png"
+	"TextureRoughness"		"${folder}/${key}_rough.png"
+	"TextureAmbientOcclusion"		"materials/default/default_ao.tga"
+	"g_flMetalness"		"0.000000"
+	"g_vTexCoordScale"		"[1.000 1.000]"
+}

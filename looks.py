@@ -1,0 +1,175 @@
+"""Materials of LaForge, in metres: tone, worn edges, dirt in the corners, rust, relief and roughness, baked into three maps per model.
+
+No metalness map is made: bare metal has to look like metal through its colour and its roughness.
+"""
+import bpy
+
+
+def rgb(hexa):
+    def lin(c):
+        return c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4
+    return tuple(lin(int(hexa[i:i + 2], 16) / 255) for i in (0, 2, 4)) + (1.0,)
+
+
+# look: (its colour, what shows where it is worn, change of tone, roughness, relief, its depth in metres)
+LOOKS = {
+    "paint": ("5b6148", "8a8882", .30, .62, "fine", .0004), "steel": ("5f6163", "a5a6a5", .30, .45, "brushed", .0002),
+    "gunmetal": ("35373a", "8f9192", .25, .42, "fine", .0001), "rust": ("6a3f28", "8d6a52", .80, .92, "rough", .0012),
+    "wood": ("8a6a48", "b48d62", .45, .85, "wood", .0010), "plastic": ("2c2d2c", "5a5a57", .15, .60, "fine", .0002),
+    "rubber": ("232322", "3d3c39", .15, .90, "fine", .0004), "cloth": ("8d7b58", "b0a07c", .35, .95, "weave", .0008),
+    "concrete": ("8b8880", "a7a49b", .35, .93, "rough", .0015),
+}
+RELIEFS = {"fine", "brushed", "rough", "wood", "weave"}
+
+
+def material(name, look, colour, wear, dirt, rust, width, seed):
+    """width: how far wear reaches from an edge, in metres (it follows the size of the model)."""
+    own, under, tone_change, rough, relief, depth = LOOKS[look]
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    t = m.node_tree
+    t.nodes.clear()
+    N, L = t.nodes, t.links
+
+    def node(kind, **values):
+        n = N.new(kind)
+        for k, v in values.items():
+            setattr(n, k, v)
+        return n
+
+    def put(socket, v):
+        if isinstance(v, (int, float, tuple)):
+            socket.default_value = v
+        else:
+            L.new(v, socket)
+
+    def maths(op, a, b=0.0, c=None):
+        n = node("ShaderNodeMath", operation=op, use_clamp=op != "SUBTRACT")
+        for s, v in zip(n.inputs, (a, b) if c is None else (a, b, c)):
+            put(s, v)
+        return n.outputs[0]
+
+    def ramp(v, lo, hi):
+        n = node("ShaderNodeMapRange", interpolation_type="SMOOTHSTEP")
+        put(n.inputs[0], v)
+        n.inputs[1].default_value, n.inputs[2].default_value = lo, hi
+        return n.outputs[0]
+
+    def mix(f, a, b, blend="MIX"):
+        n = node("ShaderNodeMix", data_type="RGBA", blend_type=blend)
+        for i, v in ((0, f), (6, a), (7, b)):
+            put(n.inputs[i], v)
+        return n.outputs[2]
+
+    place = node("ShaderNodeTexCoord").outputs["Object"]
+
+    def noise(size, stretch=(1, 1, 1), detail=5.0, shift=0.0):
+        """Spots about `size` metres wide."""
+        p = node("ShaderNodeMapping")
+        L.new(place, p.inputs[0])
+        p.inputs["Scale"].default_value = stretch
+        p.inputs["Location"].default_value = (seed + shift, seed * .7, shift)
+        n = node("ShaderNodeTexNoise")
+        L.new(p.outputs[0], n.inputs["Vector"])
+        n.inputs["Scale"].default_value, n.inputs["Detail"].default_value, n.inputs["Roughness"].default_value = .5 / size, detail, .65
+        return n.outputs[0]
+
+    base, bare = rgb(colour or own), rgb(under)
+    dim = tuple(c * (1 - tone_change * .7) for c in base[:3]) + (1.0,)
+    lit = tuple(min(1, c * (1 + tone_change * .6)) for c in base[:3]) + (1.0,)
+    if look == "wood":           # the grain follows the long side of each board, given by the kit as an attribute
+        grain = node("ShaderNodeAttribute", attribute_name="grain").outputs["Vector"]
+        g = node("ShaderNodeTexNoise")
+        L.new(grain, g.inputs["Vector"])
+        g.inputs["Scale"].default_value, g.inputs["Detail"].default_value, g.inputs["Roughness"].default_value = 1.0, 7.0, .68
+        streaks = g.outputs[0]
+        tone = mix(ramp(streaks, .32, .68), tuple(c * .42 for c in base[:3]) + (1.0,), lit)
+        board = node("ShaderNodeAttribute", attribute_name="piece").outputs["Fac"]
+        tone = mix(maths("MULTIPLY", board, .45), tone, mix(1.0, tone, (.55, .52, .5, 1.0), "MULTIPLY"))
+    else:
+        tone = mix(ramp(noise(width * 12), .3, .7), dim, lit)
+    tone = mix(maths("MULTIPLY", ramp(noise(width * .8, detail=8), .4, .7), .18), tone, mix(1.0, tone, (1.5, 1.5, 1.5, 1.0), "MULTIPLY"))
+
+    here = node("ShaderNodeNewGeometry").outputs["Normal"]
+
+    def bend(radius):
+        """How much the surface turns within a radius: 0 on a flat, more near an edge."""
+        b = node("ShaderNodeBevel", samples=8)
+        b.inputs[0].default_value = radius
+        d = node("ShaderNodeVectorMath", operation="DOT_PRODUCT")
+        L.new(b.outputs[0], d.inputs[0])
+        L.new(here, d.inputs[1])
+        return maths("SUBTRACT", 1.0, d.outputs["Value"])
+
+    def open_(radius):
+        a = node("ShaderNodeAmbientOcclusion", samples=12)
+        a.inputs["Distance"].default_value = radius
+        return a.outputs["AO"]
+    blotch = noise(width * 3, detail=8, shift=3)
+    # an inner corner turns as much as an outer one: only the open ones wear
+    edge = maths("MULTIPLY", maths("MULTIPLY", ramp(bend(width * .6), .01, .10), ramp(blotch, .56 - wear * .3, .70 - wear * .25)), ramp(open_(width * 1.5), .55, .85))
+    worn = maths("MULTIPLY", edge, min(1.0, wear * 1.6))
+    height = maths("MULTIPLY", worn, -.5)
+    if rust:
+        near = maths("MULTIPLY", ramp(bend(width * 2.5), .0, .12), .16)
+        spots = maths("ADD", noise(width * 4, detail=10, shift=7), near)
+        limit = .84 - rust * .32
+        halo, core = ramp(spots, limit - .05, limit + .03), ramp(spots, limit + .02, limit + .05)
+        tone = mix(maths("MULTIPLY", halo, .75), tone, rgb("6b3d24"))
+        tone = mix(core, tone, mix(ramp(noise(width * .7, shift=9), .4, .6), rgb("4a2c1d"), rgb("8a5230")))
+        height = maths("SUBTRACT", height, maths("MULTIPLY", core, .6))
+    tone = mix(worn, tone, mix(ramp(blotch, .4, .7), mix(.5, base, bare), bare))
+    grime = maths("MULTIPLY", maths("SUBTRACT", 1.0, ramp(open_(width * 4), .25, .95)), dirt)
+    stain = maths("MULTIPLY", ramp(noise(width * 9, detail=8, shift=5), .5, .72), dirt * .5)
+    tone = mix(stain, tone, mix(1.0, tone, (.62, .52, .42, 1.0), "MULTIPLY"))
+    tone = mix(grime, tone, mix(1.0, tone, (.30, .25, .20, 1.0), "MULTIPLY"))
+    # rain mud at the foot
+    foot = node("ShaderNodeSeparateXYZ")
+    L.new(place, foot.inputs[0])
+    mud = maths("MULTIPLY", maths("SUBTRACT", 1.0, ramp(maths("ADD", foot.outputs[2], maths("MULTIPLY", blotch, width * 4)), width * 2, width * 8)), dirt * .6)
+    tone = mix(mud, tone, rgb("5b4d3a"))
+
+    if relief == "wood":
+        grain_h = streaks
+    elif relief == "brushed":
+        grain_h = noise(.004, (.05, 1, 1), 3)
+    elif relief == "weave":
+        waves = []
+        for axis in "XZ":
+            w = node("ShaderNodeTexWave", bands_direction=axis)
+            L.new(place, w.inputs["Vector"])
+            w.inputs["Scale"].default_value, w.inputs["Distortion"].default_value = 45, .6
+            waves.append(w.outputs["Fac"])
+        grain_h = maths("MULTIPLY", maths("ADD", *waves), .5)
+    else:
+        grain_h = noise(.012 if relief == "rough" else .004, detail=8)
+    n = node("ShaderNodeMath", operation="ADD")
+    L.new(maths("MULTIPLY", grain_h, 1.0), n.inputs[0])
+    lower = node("ShaderNodeMath", operation="MULTIPLY")
+    put(lower.inputs[0], maths("ADD", worn, maths("MULTIPLY", core, .8) if rust else 0.0))
+    lower.inputs[1].default_value = -.8
+    L.new(lower.outputs[0], n.inputs[1])
+    bump = node("ShaderNodeBump")
+    bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 1.0, max(depth, width * .02 if rust or wear else 0)
+    L.new(n.outputs[0], bump.inputs["Height"])
+
+    shiny = maths("ADD", rough - .10, maths("MULTIPLY", ramp(blotch, .3, .7), .20))
+    shiny = mix(worn, shiny, (.38,) * 3 + (1.0,)) if look in ("paint", "steel", "gunmetal") else shiny
+    shiny = mix(maths("ADD", grime, mud), shiny, (.95,) * 3 + (1.0,))
+    if rust:
+        shiny = mix(halo, shiny, (.95,) * 3 + (1.0,))
+    out = node("ShaderNodeOutputMaterial")
+    for which, value in (("color", tone), ("rough", shiny)):
+        e = node("ShaderNodeEmission")
+        put(e.inputs[0], value)
+        m[which] = e.name
+    d = node("ShaderNodeBsdfDiffuse")
+    L.new(bump.outputs[0], d.inputs["Normal"])
+    m["normal"] = d.name
+    L.new(N[m["color"]].outputs[0], out.inputs[0])
+    return m
+
+
+def show(m, which):
+    t = m.node_tree
+    t.links.new(t.nodes[m[which]].outputs[0], next(n for n in t.nodes if n.type == "OUTPUT_MATERIAL").inputs[0])
