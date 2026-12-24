@@ -84,6 +84,11 @@ Il lit le `.obj` seul : il ne sait pas ce que la matière cache, ni ce que s&box
 `kit.py` formes, `looks.py` matières, `pack.py` dépliage, cuisson et fichiers s&box, `sheet.py` images, `build.py` ce qui tourne dans Blender, `audit.py` contrôles (sans Blender), `common.py` projet et réglages, `templates/` textes des `.vmdl` et `.vmat`, `recipes/` trois exemples.
 Tests, sans Blender : `python tests/test_forge.py`.
 
+## Vu dans s&box
+
+Le 24/12/2026, moteur 26.12.18, dans un projet vierge avec les réglages par défaut : `weapon_crate` et la caisse de munitions du README compilent, à la bonne taille, avec leur collision et deux versions de loin.
+Avec les réglages de Rust Legacy, le jerrycan sort identique à celui de l'outil d'origine.
+
 ## Origine
 
 Sortie de Rust Legacy (`tools/forge`, commit 9994ab1cd du 24/12/2026). La façon de travailler (recette courte, contrôles expliqués en mots, aperçu rapide) vient de [Bob](https://github.com/Bndrwe/bob), sous licence MIT ; LaForge est écrite à part, en Python pour Blender.
