@@ -1,0 +1,108 @@
+@font-face{font-family:Stencil;src:url(fonts/stencil.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Saira;src:url(fonts/saira.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Mono;src:url(fonts/mono.woff2) format("woff2");font-display:swap}
+:root{color-scheme:light;--jaune:#f0b323;--encre:#1b1e14;--olive:#343b27;--kaki:#dcdfcf;--blanc:#fbfbf7;--rouge:#c8371e;--orange:#ff6a2b;--bleu:#2f6fd0}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:16px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--blanc);color:var(--encre);font:17px/1.55 Saira,system-ui,sans-serif;overflow-x:clip}
+section,header,footer{padding:clamp(44px,6vw,92px) max(5vw,16px)}
+section>*,header>*,footer>*{max-width:1240px;margin-inline:auto}
+h1,h2{font-family:Stencil,Impact,sans-serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(36px,5vw,64px)}h2{font-size:clamp(30px,3.6vw,46px)}
+h3{font-size:20px;line-height:1.25;margin:0 0 6px;font-weight:700}
+p{margin:0 0 14px;max-width:66ch}
+.lead{font-size:clamp(18px,1.6vw,21px);margin-top:16px}
+a{color:inherit;text-underline-offset:3px}
+code,pre{font-family:Mono,ui-monospace,monospace;font-size:14px}
+code{overflow-wrap:anywhere}
+button,.btn{font:600 16px/1.2 Saira,sans-serif;min-height:44px;padding:10px 16px;border:2px solid currentColor;border-radius:4px;background:none;color:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+button:hover,.btn:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
+button[aria-pressed=true],.btn.plein{background:var(--encre);border-color:var(--encre);color:var(--blanc)}
+:focus-visible{outline:3px solid var(--bleu);outline-offset:2px}
+.sombre :focus-visible{outline-color:var(--jaune)}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:center}
+.top{margin-top:clamp(24px,3vw,44px)}
+.sombre{background:var(--olive);color:#f3f4ea}.sombre button[aria-pressed=true]{background:var(--jaune);border-color:var(--jaune);color:var(--encre)}
+.kaki{background:var(--kaki)}
+
+/* first screen */
+header{background:var(--jaune);padding-block:20px clamp(20px,3vw,40px)}
+nav{display:flex;gap:4px 22px;align-items:center;margin-bottom:clamp(8px,2vw,24px);overflow-x:auto;white-space:nowrap}
+nav a{text-decoration:none;font-weight:600;padding:10px 0;flex:none}nav a:hover{text-decoration:underline}
+nav b{font:400 22px Stencil,sans-serif;margin-right:auto;padding-right:16px}
+header .two{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}
+header .row{margin-top:24px}
+.vue{position:relative;aspect-ratio:1;width:100%;max-height:640px}
+.vue canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;-webkit-mask:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);touch-action:pan-y!important}
+.vue canvas:active{cursor:grabbing}
+.vue img.repli{width:100%;height:100%;object-fit:contain;border-radius:8px}
+.vue .etat{position:absolute;inset:auto 0 45%;text-align:center;font-weight:600}
+.teintes{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.teintes i{width:18px;height:18px;border-radius:50%;border:2px solid #fff}
+.astuce{font-size:15px;text-align:center;margin:10px auto 0}
+
+/* recipe */
+.etapes{display:grid;gap:4px;list-style:none;margin:0;padding:0}
+.etapes button{display:block;width:100%;text-align:left;border:0;border-left:6px solid transparent;border-radius:0;padding:10px 14px;font-weight:400;line-height:1.45}
+.etapes button[aria-pressed=true]{background:var(--encre);color:#f3f4ea;border-color:var(--jaune)}
+.etapes code{display:block;white-space:pre-wrap;font-size:14px;margin-top:4px;opacity:.95}
+.etapes b{font-weight:700}
+.scene{background:#c9ccba;border-radius:8px}
+
+/* path of a recipe */
+.voie{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;list-style:none;padding:0;margin-bottom:0}
+.voie li{padding:20px 18px 20px 34px;background:#47502f;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 50%,calc(100% - 18px) 100%,0 100%,18px 50%);margin-right:-10px}
+.voie li:nth-child(even){background:#56603a}
+.voie li:last-child{background:var(--jaune);color:var(--encre)}
+.voie p{font-size:15px;line-height:1.45;margin:0}
+.fils{display:grid;gap:14px;margin-top:16px;font-size:15px}
+  .fils div:first-child{width:60%}
+.fils div{border-top:4px solid var(--jaune);padding-top:8px}
+.fichiers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px 28px;margin-block:36px 0}
+.fichiers dt{font-family:Mono,monospace;font-size:15px;color:var(--jaune)}.fichiers dd{margin:2px 0 0;font-size:16px}
+
+/* workshop */
+.atelier{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(20px,3vw,48px);align-items:start}
+.atelier .vue{aspect-ratio:7/6}
+.choix{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.choix button{display:flex;flex-direction:column;align-items:stretch;gap:0;justify-content:flex-start;padding:0;border:3px solid transparent;border-radius:6px;overflow:hidden;font-size:14px;font-weight:600;background:#fff;line-height:1.2;text-align:left}
+.choix button[aria-pressed=true]{border-color:var(--encre);background:#fff;color:var(--encre)}
+.choix img{width:100%;height:auto;aspect-ratio:1;object-fit:cover;display:block}.choix span{display:block;padding:6px 8px 8px}
+.chiffres{display:grid;grid-template-columns:repeat(3,auto);gap:4px 24px;margin:18px 0;justify-content:start}
+.chiffres dt{font-size:14px;order:1}.chiffres dd{margin:0;font:400 26px/1.1 Stencil,sans-serif}.chiffres div{display:flex;flex-direction:column}
+.modes{margin-top:14px;gap:8px}.modes button{padding:8px 13px}
+#dit{min-height:3.2em;margin-top:12px}
+
+/* wear drawing */
+.usure svg{width:100%;height:auto;display:block}
+.usure text{font:600 17px Saira,sans-serif;fill:var(--encre)}
+.usure .petit{font-weight:400;font-size:15px}
+
+.contours{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.contours figure,figure{margin:0}.contours img{width:100%;max-height:440px;object-fit:contain;display:block}
+.contours strong{font:400 clamp(34px,5vw,60px)/1 Stencil,sans-serif;display:block;margin-top:12px}
+figcaption{font-size:15px;margin-top:8px}
+.cle{display:inline-block;width:14px;height:14px;border-radius:3px;margin:0 6px 0 0;vertical-align:-1px}
+pre{margin:0;padding:18px 20px;background:var(--encre);color:#eef0e2;border-radius:6px;overflow-x:auto;line-height:1.6}
+pre .r{color:#ff9a7a}pre .j{color:#ffd36b}pre .d{color:#aeb59a}
+.cmd{position:relative}.cmd button{position:absolute;right:8px;top:8px;background:#3a4030;border:0;color:#fff;font-size:14px;padding:6px 12px}
+.cmd pre{padding-top:62px}
+table{border-collapse:collapse;width:100%;font-size:16px}td,th{text-align:left;padding:11px 14px 11px 0;border-bottom:1px solid color-mix(in srgb,currentColor 28%,transparent);vertical-align:top}
+img.large{width:100%;height:auto;display:block;border-radius:6px}
+.planche{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 16px;font-size:15px;padding:0;margin:12px auto 0;list-style:none}
+.listes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px clamp(24px,4vw,56px)}
+.listes ul{margin:0;padding-left:20px}.listes li{margin-bottom:8px}
+footer{background:var(--encre);color:#e9ebdc;padding-block:36px;font-size:15px}
+@media(max-width:900px){
+ .two,header .two,.atelier{grid-template-columns:minmax(0,1fr)}
+ .voie{grid-template-columns:minmax(0,1fr);gap:6px}.voie li{clip-path:none;margin:0;padding:14px 16px}.fils{display:none}
+ #recette .two{display:block}#recette .vue{position:sticky;top:8px;z-index:2;height:min(40vh,340px);aspect-ratio:auto;margin-bottom:12px;box-shadow:0 6px 18px #1b1e1440}
+ .fichiers{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .listes{grid-template-columns:minmax(0,1fr)}
+ header .vue{max-height:56vh}
+}
+@media(max-width:560px){.fichiers{grid-template-columns:minmax(0,1fr)}nav a:not(:last-child){display:none}.choix{grid-template-columns:repeat(3,minmax(0,1fr))}.contours{gap:12px}.planche{font-size:13px;gap:4px 8px}
+ table,tbody,tr,td{display:block}thead{display:none}tr{padding:10px 0;border-bottom:1px solid color-mix(in srgb,currentColor 28%,transparent)}td{border:0;padding:2px 0}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media(min-width:901px){#recette .vue{order:2}}
