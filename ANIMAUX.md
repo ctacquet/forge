@@ -61,6 +61,9 @@ f.part(skin, "picture", views=[side, head, face, back, top], wear=0, dirt=0, smo
 
 `at` est le pixel où tombe le point `place` du modèle, `scale` les pixels par mètre. Chaque vue peint ce qui lui fait face, et `where` dit où on lui fait confiance : la planche de la tête pour la tête, le dos pour la croupe, le dessus pour l'échine.
 Le fond gris est remplacé par la couleur la plus proche. `clear=[(x0, y0, x1, y1)]` efface ce qui n'est pas de la peau : une défense, l'iris. Les clairs et les sombres de l'image donnent aussi le relief.
+Une image contient déjà sa lumière : éclairée une seconde fois dans le jeu, elle pâlit. `shade=.8` l'assombrit et `rich=1.2` ravive ses couleurs ; ce sont les réglages par défaut.
+
+L'œil ne se peint pas : il ne ferait qu'une dizaine de pixels, flous. Globe, iris, pupille et paupières sont des formes, posées dans l'orbite.
 
 ## 5. Le poil
 
@@ -73,6 +76,7 @@ Des bandes étroites et découpées, posées sur la peau, qui prennent la couleu
 - La peau peinte fait l'essentiel : les bandes cassent le contour et donnent l'épaisseur. En mettre peu sur la figure, et rien autour des yeux.
 - Une série par rôle : flancs, crête, gorge et ventre, pattes, queue, bord des oreilles.
 - Compter 8 triangles par bande avec `steps=2` : 1 500 bandes font 12 000 triangles.
+- De loin, Forge retire des mèches entières et élargit celles qui restent. La simplification automatique de s&box les couperait en miettes : elle est désactivée pour ces modèles.
 - Pas de fourrure en couches (`fur.shader`) pour un animal à soies : de près, elle fait des perles.
 
 ## 6. Bouger
