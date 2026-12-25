@@ -2,7 +2,7 @@
 
 Une recette de 20 à 50 lignes donne tout ce que s&box attend : forme, textures peintes et usées, vrai métal, creux ombrés, relief, collision, versions de loin, `.vmdl` et `.vmat`.
 Elle se construit dans Blender et marche pour n'importe quel projet s&box.
-Pour les objets fixes, ceux dont des pièces bougent (coffre, porte, levier), et les animaux, animés par AnimGraph 2. Un animal part toujours d'images : [ANIMAUX.md](ANIMAUX.md) donne la méthode et les demandes à faire à Nano Banana 3.
+Pour les objets fixes, ceux dont des pièces bougent (coffre, porte, levier), et les animaux, animés par AnimGraph 2. Un animal part toujours d'images : [ANIMAUX.md](ANIMAUX.md) donne la méthode et les demandes à faire à Nano Banana 3. Une statue ou un rocher : partir d'un modèle tout fait, voir « Un modèle tout fait, et Tripo ».
 
 ## Installer
 
@@ -24,6 +24,7 @@ python ../forge check                    contrôle les modèles du projet, sans 
 python ../forge check jerrycan a.obj     contrôle ceux-là
 python ../forge list                     les recettes et leurs variantes
 python ../forge rule "..."               note une correction, relue avant chaque objet ; sans texte, les affiche
+python ../forge tripo                    Tripo est-il utilisé ici ? tripo yes, tripo no ou tripo forget : enregistre le choix
 ```
 
 D'ailleurs : `--project <dossier du .sbproj>`.
@@ -55,6 +56,24 @@ Vue bien à plat, sans perspective, détourée (fond transparent) ou sur fond un
 
 Dans l'ordre : la forme avec `look`, puis les textures avec `make`. Au bout de trois essais, montrer le résultat plutôt que continuer ; `--fresh` repart de un.
 Le contour ne dit rien de ce qui est dessiné à l'intérieur (creux, couleurs, usure) : c'est le travail du relecteur.
+
+## Un modèle tout fait, et Tripo
+
+`f.scan("lion.glb", 1.30, tris=4500, turn=90)` prend un modèle fini et texturé (glb, gltf, fbx, obj), rangé dans `ref/` à côté de la recette, et en fait un objet s&box : à la bonne taille, avec peu de triangles, ses couleurs, ses reflets et son relief fin repeints sur la forme allégée. Collision, versions de loin et contrôles sont les mêmes que pour une recette. À donner à `part` avec la matière `"scan"` :
+
+```python
+f.part(f.scan("lion.glb", 1.30, tris=4500, turn=90), "scan", name="lion", on="ground")
+```
+
+- `1.30` : le plus grand côté, en mètres (ou trois tailles, qui l'étirent). `turn` met l'avant vers +x, `at` le place : le faire ici, car un scan déplacé ensuite perd ses textures (`make` le dit).
+- `wear`, `dirt` et `rust` n'ont pas d'effet dessus ; `mark` marche, et d'autres pièces peuvent l'accompagner.
+
+**[Tripo](https://www.tripo3d.ai) est facultatif.** Ce service payant fait un tel modèle à partir d'une image ou d'une phrase. Tout le reste de Forge sbox marche sans lui.
+
+- **Le choix** se fait une fois par personne : `tripo yes` ou `tripo no`. Il est gardé dans `.forge-sbox.json`, dans le dossier personnel, jamais dans le projet ; il ne contient ni clé ni mot de passe. Après un « no », l'IA n'en parle plus ; `tripo forget` efface la réponse.
+- **Le brancher** : dans son IA, ajouter un connecteur personnalisé avec l'adresse `https://msapi.tripo3d.ai/mcp` ([guide de Tripo](https://www.tripo3d.ai/product-doc/studio/mcp/mcp-guide)), puis se connecter à son compte. Il dépense les crédits de l'abonnement, sans clé. Forge sbox n'appelle jamais Tripo lui-même : c'est l'IA qui le fait, et elle annonce le coût avant.
+- **Quand s'en servir** : pour ce qui se sculpte (statue, rocher, trophée). Une caisse ou un bidon reste mieux en recette : plus léger, plus net, aux cotes exactes, et gratuit.
+- Avant de publier un jeu, vérifier que son forfait Tripo permet l'usage commercial.
 
 ## Règles apprises
 
@@ -108,7 +127,7 @@ def make(f):
 - **`sweep(croquis, chemin, bend=, closed=)`** : un profil tiré le long d'un chemin (rampe, gouttière, cadre). `tube(..., cap="round")` : bouts en demi-boule, qui dépassent du chemin.
 - **Fondus** : `smooth_add`, `smooth_cut`, `smooth_intersect(..., r=.03)`, un arrondi de rayon `r` là où deux formes se rencontrent, comme dans la fonte. Le résultat est ramené à `tris` triangles (1500 par défaut). Ce qui est plus fin que `voxel` (environ un tiers de `r`) se perd : ajouter après, en pièce à part, les petits rebords. Deux faces dans le même plan gonflent : en rentrer une un peu.
 - **`scatter(petit, sur, nombre, faces="top", gap=, sink=)`** : des copies posées au hasard sur une surface (gravier, rivets, débris).
-- **`load("piece.glb", part=, scale=)`** : une forme d'un autre logiciel, rangée dans `ref/` à côté de la recette (glb, gltf, obj, stl, ply, fbx). Réparée et refermée, avec sa couleur unie, sans ses textures. Souvent trop fine : `.decimate(800)`. Vérifier sa licence avant de publier.
+- **`load("piece.glb", part=, scale=)`** : une forme d'un autre logiciel, rangée dans `ref/` à côté de la recette (glb, gltf, obj, stl, ply, fbx). Réparée et refermée, avec sa couleur unie, sans ses textures (pour les garder : `scan`, plus haut). Souvent trop fine : `.decimate(800)`. Vérifier sa licence avant de publier.
 - **Gestes** : `move`, `rot`, `scale`, `mirrored`, `at` (copies), `bevel`, `warp`, `dent`, `shear` (pencher), `noise` (surface irrégulière), `grid`, `decimate`, `repair`, `cut`, `add`. Donner toutes les découpes ensemble, `cut(liste)` : celles qui ne se touchent pas se font d'un coup. Une découpe qui rate ou laisse un trou arrête la recette et dit laquelle.
 - **`part(solides, matière, couleur, wear, dirt, rust)`** : matières dans `looks.py` (paint, steel, gunmetal, rust, wood, plastic, rubber, cloth, concrete). L'usure va aux arêtes, la saleté aux creux et au pied.
 - **`part(..., name="handle", on="body")`** : dit à quoi la pièce est fixée (un nom, plusieurs, ou `"ground"`). Plus de 1 mm d'écart est une erreur, avec la distance. Sans `on`, un écart de 1 à 12 mm donne un avertissement.
@@ -191,7 +210,7 @@ Il lit le `.obj` seul : il ne sait pas ce que la matière cache, ni ce que s&box
 
 ## Fichiers
 
-`kit.py` formes, `sketch.py` croquis, `blend.py` fondus, `gaps.py` distances exactes, `drawing.py` plan coté, `looks.py` matières, `marks.py` marquages, `pack.py` dépliage, cuisson et fichiers s&box, `sheet.py` images, `build.py` ce qui tourne dans Blender, `rig.py` os et clips, `dmx.py` et `graph.py` leurs fichiers, `motion.py` leurs images, `flesh.py` corps sculptés, `views.py` peau peinte par des images, `hair.py` poils découpés, `beast.py` gestes d'un quadrupède, `scene.py` lieux (essai), `audit.py` contrôles (sans Blender), `compare.py` comparaison aux références (sans Blender), `common.py` projet et réglages, `templates/` textes des `.vmdl` et `.vmat`, `recipes/` les exemples (`chest` s'ouvre, `boar` est un sanglier qui marche, court, charge et meurt, `water_pump` montre croquis, fondus, `sweep`, `scatter` et `swing_clear`).
+`kit.py` formes, `sketch.py` croquis, `blend.py` fondus, `gaps.py` distances exactes, `drawing.py` plan coté, `looks.py` matières, `scan.py` modèles tout faits, `marks.py` marquages, `pack.py` dépliage, cuisson et fichiers s&box, `sheet.py` images, `build.py` ce qui tourne dans Blender, `rig.py` os et clips, `dmx.py` et `graph.py` leurs fichiers, `motion.py` leurs images, `flesh.py` corps sculptés, `views.py` peau peinte par des images, `hair.py` poils découpés, `beast.py` gestes d'un quadrupède, `scene.py` lieux (essai), `audit.py` contrôles (sans Blender), `compare.py` comparaison aux références (sans Blender), `common.py` projet et réglages, `templates/` textes des `.vmdl` et `.vmat`, `recipes/` les exemples (`chest` s'ouvre, `boar` est un sanglier qui marche, court, charge et meurt, `water_pump` montre croquis, fondus, `sweep`, `scatter` et `swing_clear`).
 Tests : `python tests/test_forge.py` et `python tests/test_rig.py`, sans Blender ; `python tests/test_shapes.py`, qui lance Blender lui-même.
 
 ## Vu dans s&box

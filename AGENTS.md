@@ -2,7 +2,7 @@
 
 Forge sbox turns a short Python recipe into a prop for s&box: shape, five baked textures with wear, collision, distance versions, `.vmdl` and `.vmat`. Parts can move: lids, doors, levers, played by AnimGraph 2. It drives Blender without a window. MIT licence: the tool, its example recipes and the props it makes may be used in commercial games.
 
-It makes objects built from parts (crates, cans, barrels, furniture, pumps, sandbags, chests that open). It also makes four-legged animals, but only from generated pictures: read `ANIMALS.md` (https://forge.ctacquet.com/animals.md) first. It does not make human characters or held weapons. Say so rather than trying.
+It makes objects built from parts (crates, cans, barrels, furniture, pumps, sandbags, chests that open). It also makes four-legged animals, but only from generated pictures: read `ANIMALS.md` (https://forge.ctacquet.com/animals.md) first. It does not make human characters or held weapons. Say so rather than trying. For a fixed sculpted object (a statue, a rock, a trophy), a finished model from elsewhere can be turned into a prop: see "A finished model, and Tripo".
 
 `README.md` (in French) holds every detail. This file is enough for most props.
 
@@ -27,6 +27,7 @@ Run them from the s&box project (the folder that holds the `.sbproj`), or add `-
 | `python ../forge make NAME --out FOLDER` | the same, elsewhere |
 | `python ../forge check` | checks the models of the project, without Blender |
 | `python ../forge rule "..."` | records a correction from the person; without text, prints them all; with `--here`, for this project only |
+| `python ../forge tripo` | whether this person uses Tripo (optional); `tripo yes`, `tripo no` or `tripo forget` saves it on their computer |
 
 The exit code is 1 when a model has an error. The picture is `.forge/NAME.png` in the project.
 
@@ -131,6 +132,34 @@ f.toggle("b_open", on="open", off="close")           # or f.play("spin") for a c
 - Two surfaces in the same plane flicker: move one by a millimetre.
 - Good examples to read before starting: `recipes/weapon_crate.py` (boards and `PARTS`), `recipes/jerrycan.py` (sheet metal), `recipes/water_pump.py` (joined shapes, sketches), `recipes/barrel.py` (ready-made shapes), `recipes/sandbag_wall.py`.
 
+## A finished model, and Tripo
+
+`f.scan` turns a finished model with its textures (glb, gltf, fbx, obj) into a prop: fewer triangles, right size, its colours, shine and fine relief painted again on the light shape, then the same collision, distance versions and checks as any recipe. The file goes in `forge/ref/`.
+
+```python
+"""Stone lion."""
+SIZE = (1.10, .52, 1.30)    # what `look` measures, once you agree with it
+TRIS = 5000
+
+
+def make(f):
+    f.part(f.scan("stone_lion.glb", 1.30, tris=4500, turn=90), "scan", name="lion", on="ground")
+    f.hull(f.box(1.05, .50, .30), f.box(.60, .45, 1.25, at=(.1, 0, 0)))
+```
+
+The second argument is its longest side in metres (or three sizes, which stretch it). `turn` brings its front to +x, `at` places it: do it there, because a scan moved afterwards loses its textures, and `make` says so. `wear`, `dirt` and `rust` do nothing on a scan; `f.mark` works, and other parts can stand beside it.
+
+**Tripo is optional.** It is a paid service that makes such models from a picture or a sentence. Forge sbox works fully without it, and never calls it by itself: you do, through its connector.
+
+1. Run `tripo`. "Not asked yet": the first time a shape would need it, ask the person once whether they have a subscription and want to use it, then save `tripo yes` or `tripo no`. "No": do not mention it again; build with shapes, or say it cannot be done.
+2. "Yes": use it for what Forge sbox cannot build, or when the person asks. Crates, cans and furniture stay recipes: lighter, sharper, with exact sizes, and free.
+3. You need the tools of Tripo's connector (`tripo_image_to_model`, `tripo_text_to_model`, `tripo_export_model`...). Missing? The person adds a custom connector with the address `https://msapi.tripo3d.ai/mcp` and signs in themselves; it uses their Studio credits, without a key. In Claude Code: `claude mcp add --transport http tripo https://msapi.tripo3d.ai/mcp`. Never ask for a password or a key. If they cannot now, go on without it and leave the saved answer as it is.
+4. Say the cost in credits before each model and wait for a yes, unless they already gave one. Every try is paid at full price: never start again because an answer is late, look the task up first.
+5. Ask for a textured model with its PBR maps, one object, without a base or a ground. Export it as glb and save it at once in `forge/ref/NAME.glb`: the links expire. Leave the reduction of triangles to `scan`, it is free.
+6. Then write the recipe above, and `look`.
+
+Before a model goes in a published game, the person checks that their Tripo plan allows commercial use. The same goes for the licence of any other downloaded model.
+
 ## Errors
 
 | Message | Meaning |
@@ -143,6 +172,7 @@ f.toggle("b_open", on="open", off="close")           # or f.play("spin") for a c
 | `PARTS: no ...` | a planned part is missing |
 | `marking ... falls on the model` | a marking beside the object |
 | `the cut by ... removes nothing` | the cutting shape misses |
+| `moved or bent after f.scan` | place a scan with its own `turn=` and `at=` |
 | `the result leaks` | two shapes share a face: move one by a millimetre |
 
 Warnings (too many triangles, stretched texture, collision far from the drawing) are worth reading, but do not stop anything.
