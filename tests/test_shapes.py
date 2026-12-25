@@ -243,6 +243,13 @@ def run():
             shirt = f.cloth("torso", "arms", "legs", cuts=[((0, 0, .9), (0, 0, -1)), ((0, 0, 1.45), (0, 0, 1)), *(him.across(f"arm_lower_{s}", f"hand_{s}", .5) for s in "LR")], gap=.01)
             self.assertEqual(shirt.leaks(), 0)
             self.near([shirt.box()[0][2], shirt.box()[1][2]], (.9, 1.45), .03)
+            ring = np.flatnonzero(np.abs(him.points[:, 2] - 1.05) < .03)            # a flap under the skin, as at the waist of the real one
+            on = him.faces[np.isin(him.faces, ring).all(1)][:6]
+            tip = len(him.points)
+            him.points = np.concatenate([him.points, him.points[on].mean(1) * (.7, .7, 1)])
+            him.index, him.weight = (np.concatenate([v, v[on[:, 0]]]) for v in (him.index, him.weight))
+            him.faces = np.concatenate([him.faces, np.stack([on[:, 0], on[:, 1], tip + np.arange(len(on))], 1)])
+            self.assertEqual(f.cloth("torso", "arms", "legs", cuts=[((0, 0, .9), (0, 0, -1)), ((0, 0, 1.45), (0, 0, 1))], gap=.01).leaks(), 0)
             him.gesture("point", 1, [(0, {}), (.5, dict(right=(.40, -.2, 1.4))), (1, {})])
             self.near(f.rig.world(f.rig.clips["point"], .5)[0][f.rig.index("hand_R")], (.40, -.2, 1.4), .004)
             with self.assertRaises(Exception):

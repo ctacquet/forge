@@ -176,6 +176,23 @@ class Person:
         self.rig.graph = ("gestures", [(p, c) for p, c in self.gestures.items()])
 
 
+def patches(bm, through=lambda e: True):
+    """The faces, by groups that hold together; through(edge): whether one goes on past an edge."""
+    left, groups = set(bm.faces), []
+    while left:
+        one, todo = set(), [left.pop()]
+        while todo:
+            f = todo.pop()
+            one.add(f)
+            for e in f.edges:
+                for g in e.link_faces if through(e) else ():
+                    if g in left:
+                        left.discard(g)
+                        todo.append(g)
+        groups.append(one)
+    return groups
+
+
 def cloth(person, zones, cuts, gap, thick, smooth, tris, loose):
     """(points, faces) of a garment: the skin of these zones, cut, smoothed, held off the body, and given a back."""
     import bmesh
@@ -189,6 +206,10 @@ def cloth(person, zones, cuts, gap, thick, smooth, tris, loose):
             bm.faces.new([made[i] for i in f])
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=2e-4)
+    # the parts of the body overlap at the waist: the hidden flap goes, so that no edge has three faces
+    while any(len(e.link_faces) > 2 for e in bm.edges):
+        on = [g for g in patches(bm, lambda e: len(e.link_faces) == 2) if any(len(e.link_faces) > 2 for f in g for e in f.edges)]
+        bmesh.ops.delete(bm, geom=list(min(on, key=len)), context="FACES")
     for _ in range(smooth):
         bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts if not v.is_boundary], factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     for at, way in cuts:
@@ -196,18 +217,7 @@ def cloth(person, zones, cuts, gap, thick, smooth, tris, loose):
     if not bm.faces:
         raise R.RigError("the cuts leave nothing of the cloth")
     # crumbs the cuts left apart
-    left, groups = set(bm.faces), []
-    while left:
-        one, todo = set(), [left.pop()]
-        while todo:
-            f = todo.pop()
-            one.add(f)
-            for e in f.edges:
-                for g in e.link_faces:
-                    if g in left:
-                        left.discard(g)
-                        todo.append(g)
-        groups.append(one)
+    groups = patches(bm)
     most = max(len(g) for g in groups)
     bmesh.ops.delete(bm, geom=[f for g in groups if len(g) < most * .05 for f in g], context="FACES")
     bmesh.ops.triangulate(bm, faces=bm.faces)

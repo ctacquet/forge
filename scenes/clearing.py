@@ -1,4 +1,4 @@
-"""A clearing after the rain: a boar in the high grass, a chest at an old camp."""
+"""A clearing after the rain: a boar in the high grass, a chest at an old camp, a player in the field jacket."""
 
 
 def scene(s):
@@ -14,5 +14,5 @@ def scene(s):
     s.grass(per_m2=9)
     s.rain(.5)
     s.lamp(-.3, .2, up=.5, radius=5)
-    s.player(-4.5, -3.0, turn=35)
-    s.camera(-5.5, -4.2, up=1.7, look=(2, 1.2, .5))
+    s.player(-4.5, -3.0, turn=35, wears=("field_jacket", "trousers/jeans/jeans", "shoes/boots/army_boots"))
+    s.camera(-4.6, -5.4, up=1.6, look=(2, 1.2, .5))

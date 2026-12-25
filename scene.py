@@ -18,9 +18,10 @@ from rig import INCH
 SPACE = uuid.UUID("3f0c5f0e-7a53-4b0c-8a4e-0f6b7f0c2d19")
 SKIES = {"day": "materials/skybox/skybox_day_01.vmat", "overcast": "materials/skybox/skybox_overcast_01.vmat", "sunrise": "materials/skybox/skybox_sunrise_01.vmat",
          "night": "materials/skybox/skybox_dark_01.vmat"}
-# sky: (the sun's colour and strength, its height, its way, the light from the sky, how far one sees in metres, the colour of the distance)
-LIGHTS = {"day": ("fff1dc", 1.0, 48, 140, 400, "b9c7d2"), "overcast": ("c9d3dc", .35, 60, 120, 160, "a9b1b6"), "sunrise": ("ffc793", .9, 14, 150, 220, "d9b79c"),
-          "night": ("8fa7d6", .12, 40, 200, 90, "141a26")}
+# sky: (the sun's colour and strength, its height, its way, the light from the sky, how far one sees in metres, how much the camera opens)
+# sunrise was set by eye in s&box (its sun is where the sky paints it); the three others are not seen there yet
+LIGHTS = {"day": ("fff1dc", 1.0, 48, 140, 400, 0), "overcast": ("c9d3dc", .35, 60, 120, 160, 0), "sunrise": ("ffc793", 2.25, 14, 140, 220, 1),
+          "night": ("8fa7d6", .12, 40, 200, 90, 0)}
 
 
 class SceneError(Exception):
@@ -146,7 +147,7 @@ class Scene:
         a, b = (np.array(lin(c)) ** 2.2 for c in (dirt, grass))
         tone = a * (.55 + .9 * mid * (.6 + .8 * fine))[..., None] * (1 - cover[..., None]) + b * (.45 + 1.1 * blades * (.5 + mid))[..., None] * cover[..., None]
         high = mid * .5 + fine * .35 * (1 + cover) + cover * .35
-        slope = [(np.roll(high, 1, k) - np.roll(high, -1, k)) * 7 for k in (1, 0)]
+        slope = [(np.roll(high, 1, k) - np.roll(high, -1, k)) * 2 for k in (1, 0)]
         flat = np.stack([slope[0], -slope[1], np.ones_like(high)], -1)                       # green up, as the other maps of Forge
         flat /= np.linalg.norm(flat, axis=-1, keepdims=True)
         byte = lambda v: (np.clip(v, 0, 1) * 255).round().astype(np.uint8)
@@ -159,17 +160,17 @@ class Scene:
         """day, overcast, sunrise or night: the sky, the sun and the haze that go together. height, way: degrees of the sun; far: metres one sees."""
         if kind not in SKIES:
             raise SceneError(f"sky {kind}: {', '.join(SKIES)}")
-        colour, power, up, round_, clear, haze = LIGHTS[kind]
+        colour, power, up, round_, clear, open_ = LIGHTS[kind]
         power, up, round_, clear = (d if v is None else v for v, d in ((strength, power), (height, up), (way, round_), (far, clear)))
-        self.sky_said = dict(kind=kind, up=up, way=round_)
+        self.sky_said = dict(kind=kind, up=up, way=round_, open=open_)
         self.add("Sky", (0, 0, 20), self.part("SkyBox2D", SkyMaterial=SKIES[kind], SkyIndirectLighting=True, Tint="1,1,1,1"))
         self.add("Sun", (0, 0, 20), self.part("DirectionalLight", LightColor=said([c * power * 2 for c in lin(colour)] + [1]), Shadows=True, SkyColor="0,0,0,1", FogMode="Enabled", FogStrength=1),
                  turn=spin(round_ + 180, up))
-        self.add("Haze", (0, 0, 0), self.part("Fog", FogEnabled=True, DistanceEnabled=True, Mode="Exponential", StartDistance=round(clear * .04 * INCH), AttenuationDistance=round(clear * .4 * INCH),
-                                             MaximumOpacity=.92, ColorSource="Constant", Color=said([*lin(haze), 1]), SunLightingEnabled=True, SkyAffect=.35))
+        self.add("Haze", (0, 0, 0), self.part("Fog", FogEnabled=True, DistanceEnabled=True, Mode="Exponential", StartDistance=round(clear * .04 * INCH), AttenuationDistance=round(clear * 1.04 * INCH),
+                                             MaximumOpacity=.92, ColorSource="SceneSky", SunLightingEnabled=True, SkyAffect=0))
         half = 60 * INCH
-        self.add("Reflections", (0, 0, 3), self.part("EnvmapProbe", Bounds={"Mins": said([-half] * 3), "Maxs": said([half] * 3)}, UpdateStrategy="OnEnabled", Projection="Box", MultiBounce=False,
-                                                    RenderDynamically=False, TintColor="1,1,1,1", ZNear=16, ZFar=8192))
+        self.add("Reflections", (0, 0, 3), self.part("EnvmapProbe", __version=2, Mode="Realtime", Bounds={"Mins": said([-half] * 3), "Maxs": said([half] * 3)}, UpdateStrategy="OnEnabled", Projection="Box", MultiBounce=False,
+                                                    TintColor="1,1,1,1", ZNear=16, ZFar=8192))
 
     def put(self, model, x, y, turn=0.0, up=0.0, scale=1.0, name=None, tilt=0.0):
         """A model of Forge by its name, or any .vmdl or .prefab by its path. turn: degrees to the left; up: metres above the ground."""
@@ -181,13 +182,13 @@ class Scene:
             if not found or not found.exists():
                 raise SceneError(f"no {path} in Assets")
             root = self.renewed(json.loads(found.read_text(encoding="utf-8"))["RootObject"])
-            root.update(Name=name or root["Name"], Position=said(np.array(at) * INCH), Rotation=said(spin(turn, tilt)), Scale=said([scale] * 3))
+            root.update(Name=name or root["Name"], Position=said(np.array(at) * INCH), Rotation=said(spin(turn, tilt)), Scale=said([scale] * 3), Tags="clutter")
             self.objects.append(root)
         else:
             path = path or f"{folder}/{self.project.prefix}{model}.vmdl"
             if self.project.assets and "/" not in model and not (self.project.assets / path).exists():
                 self.missing.append(model)
-            self.add(name or model, at, self.part("ModelRenderer", Model=path), self.part("ModelCollider", Model=path, Static=True), turn=spin(turn, tilt), scale=scale)
+            self.add(name or model, at, self.part("ModelRenderer", Model=path), self.part("ModelCollider", Model=path, Static=True), turn=spin(turn, tilt), scale=scale, tags="clutter")            # so that no grass grows on it
         self.placed.append((name or model, x, y))
         return self.objects[-1]
 
@@ -233,7 +234,7 @@ class Scene:
         tone = tone * (1 - dry * .6) + np.array(lin("b59d63")) * dry * .6 * (.4 + .6 * t[..., None])
         self.files["grass_color.png"] = (np.clip(tone, 0, 1) * 255).astype(np.uint8)
         self.fill("grass.vmat", (HERE / "templates" / "grass.vmat").read_text(encoding="utf-8"))
-        self.scatter("Grass", [(f"{self.base}/{k}.vmdl", 1) for k in kinds], per_m2, (.7, 1.25), far, solid=False, shadows=False, seed=seed)
+        self.scatter("Grass", [(f"{self.base}/{k}.vmdl", 1) for k in kinds], per_m2, (.7, 1.25), far, solid=False, shadows=False, sink=.02, lean=False, seed=seed)
 
     def scatter(self, name, models, per_m2, size=(.8, 1.2), far=60, solid=True, shadows=True, sink=0.0, lean=True, seed=1):
         """Models strewn on the ground round the camera, by s&box itself (its Clutter). models: [(name or path, how often)]."""
@@ -251,8 +252,8 @@ class Scene:
     def rain(self, amount=1.0, wind=(.8, .3)):
         """Falls round the player or the camera. amount: 1 is a good shower; wind: metres per second."""
         self.wet = max(self.wet, .8 * min(1, amount))
-        self.weather("Rain", 2600 * amount, 1.1, (wind[0], wind[1], -11), "textures/particles/fluid/rain_streak.vtex", (.25, .35), dict(Alpha=.35),
-                     dict(FaceVelocity=True, MotionBlur=False, Lighting=False))
+        self.weather("Rain", 2600 * amount, 1.1, (wind[0], wind[1], -11), "textures/particles/base_sprite.vtex", (.044, .044), dict(Alpha=.35),
+                     dict(FaceVelocity=True, VelocityStretch=True, StretchTime=.03, MotionBlur=False, Lighting=False))
 
     def snow(self, amount=1.0, wind=(.5, .2)):
         self.weather("Snow", 900 * amount, 7, (wind[0], wind[1], -1.3), "textures/particles/base_sprite.vtex", (.5, 1.1), dict(Alpha=.85, Scale_=(.5, 1.1)), dict(Lighting=False))
@@ -262,7 +263,7 @@ class Scene:
         look.pop("Scale_", None)
         effect = self.part("ParticleEffect", __version=2, MaxParticles=round(rate * life * 1.2), Lifetime=life, PreWarm=life, ApplyAlpha=True, ApplyShape=True, ApplyColor=True, Tint="1,1,1,1", Alpha=look["Alpha"],
                            Scale={"Type": "Range", "Evaluation": "Seed", "Constants": f"{scale[0] * 8:g},{scale[1] * 8:g},0,0"},
-                           ConstantMovement={"X": round(fall[0] * INCH, 1), "Y": round(fall[1] * INCH, 1), "Z": round(fall[2] * INCH, 1)}, StartVelocity=0,
+                           InitialVelocity={"X": round(fall[0] * INCH, 1), "Y": round(fall[1] * INCH, 1), "Z": round(fall[2] * INCH, 1)}, StartVelocity=0,
                            Collision=name == "Rain", CollisionRadius=1, DieOnCollisionChance=1, Space="World")
         draw = self.part("ParticleSpriteRenderer", Texture=picture, Scale=1, Alignment="LookAtCamera", SortMode="Unsorted", Additive=False, Shadows=False, Opaque=False, FogStrength=1, **drawn)
         box = self.part("ParticleBoxEmitter", Size=said(np.array([26, 26, 1]) * INCH), Loop=True, Duration=10, Rate=round(rate), Burst=0, OnEdge=False)
@@ -270,7 +271,7 @@ class Scene:
 
     def lamp(self, x, y, up=2.0, colour="ffc27a", radius=6.0, strength=1.0):
         """A light at a place, in metres above the ground."""
-        self.add("Lamp", (x, y, self.height(x, y) + up), self.part("PointLight", LightColor=said([c * strength * 4 for c in lin(colour)] + [1]), Radius=round(radius * INCH), Shadows=True, Attenuation=1, FogMode="Enabled",
+        self.add("Lamp", (x, y, self.height(x, y) + up), self.part("PointLight", LightColor=said([c * strength * 1.4 for c in lin(colour)] + [1]), Radius=round(radius * INCH), Shadows=True, Attenuation=1, FogMode="Enabled",
                                                                  FogStrength=1))
 
     def camera(self, x, y, up=1.6, look=(0, 0, .5), fov=60):
@@ -281,13 +282,22 @@ class Scene:
         self.seen = True
         self.add("Main Camera", eye, self.part("CameraComponent", BackgroundColor="0.33,0.46,0.52,1", ClearFlags="All", EnablePostProcessing=True, FieldOfView=fov, FovAxis="Horizontal", IsMainCamera=True,
                                                Orthographic=False, Priority=1, RenderExcludeTags="", RenderTags="", TargetEye="None", Viewport="0,0,1,1", ZFar=20000, ZNear=4),
-                 self.part("Tonemapping"), turn=turn, tags="maincamera")
+                 self.part("Tonemapping", ExposureCompensation=(self.sky_said or {}).get("open", 0)), turn=turn, tags="maincamera")
 
-    def player(self, x, y, turn=0.0, third=True):
-        """The s&box human with its own controller: walks, runs, jumps."""
+    def player(self, x, y, turn=0.0, third=True, wears=("shirt/tshirt/tshirt", "trousers/jeans/jeans", "shoes/boots/army_boots")):
+        """The s&box human with its own controller: walks, runs, jumps. wears: clothes that come with s&box, or the name of one made with Forge;
+        nothing in it: what the player chose in their own s&box."""
         root = self.renewed(json.loads((HERE / "templates" / "player.json").read_text(encoding="utf-8")))
-        root.update(Name="Player", Position=said(np.array([x, y, self.height(x, y) + .05]) * INCH), Rotation=said(spin(turn)))
+        root.update(Name="Player", Tags="player", Position=said(np.array([x, y, self.height(x, y) + .05]) * INCH), Rotation=said(spin(turn)))
         root["Components"][0]["ThirdPerson"] = third
+        dresser = next(c for c in root["Components"] if c["__type"] == "Sandbox.Dresser")
+        if wears:
+            dresser["Source"] = "Manual"
+            for w in wears:
+                own = f"{self.project.folder}/{self.project.prefix}{w}/{self.project.prefix}{w}.clothing"
+                if "/" not in w and self.project.assets and not (self.project.assets / own).exists():
+                    self.missing.append(w)
+                dresser["Clothing"].append({"Clothing": own if "/" not in w else f"models/citizen_clothes/{w}.clothing", "Tint": .5})
         self.objects.append(root)
         self.walks = root
         return root
