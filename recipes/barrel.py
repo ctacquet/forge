@@ -16,5 +16,5 @@ def make(f, colour="80593a", wear=.6, rust=.5, rope=True):
         for z in (.425, .447):
             n = 36
             turn = [((r * belly + .0065) * f.math.cos(2 * f.math.pi * i / n), (r * belly + .0065) * f.math.sin(2 * f.math.pi * i / n), z) for i in range(n + 1)]
-            f.part(f.rope(turn, .010, segs=5, step=.024), "cloth", "a08c62", wear=.2, name="rope", on="staves")
+            f.part(f.rope(turn, .010, segs=5, step=.024), "burlap", "a08c62", wear=.2, name="rope", on="staves")
     f.hull(f.lathe([(r, 0), (r * 1.11, h * .22), (r * belly, h * .5), (r * 1.11, h * .78), (r, h)], 16))

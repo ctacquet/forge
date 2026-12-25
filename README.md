@@ -110,7 +110,7 @@ def make(f):
 - **`scatter(petit, sur, nombre, faces="top", gap=, sink=)`** : des copies posées au hasard sur une surface (gravier, rivets, débris).
 - **`load("piece.glb", part=, scale=)`** : une forme d'un autre logiciel, rangée dans `ref/` à côté de la recette (glb, gltf, obj, stl, ply, fbx). Réparée et refermée, avec sa couleur unie, sans ses textures. Souvent trop fine : `.decimate(800)`. Vérifier sa licence avant de publier.
 - **Gestes** : `move`, `rot`, `scale`, `mirrored`, `at` (copies), `bevel`, `warp`, `dent`, `shear` (pencher), `noise` (surface irrégulière), `grid`, `decimate`, `repair`, `cut`, `add`. Donner toutes les découpes ensemble, `cut(liste)` : celles qui ne se touchent pas se font d'un coup. Une découpe qui rate ou laisse un trou arrête la recette et dit laquelle.
-- **`part(solides, matière, couleur, wear, dirt, rust)`** : matières dans `looks.py` (paint, steel, gunmetal, rust, wood, plastic, rubber, cloth, concrete). L'usure va aux arêtes, la saleté aux creux et au pied.
+- **`part(solides, matière, couleur, wear, dirt, rust)`** : matières dans `looks.py` (paint, steel, gunmetal, rust, wood, plastic, rubber, cloth, burlap (toile de jute, corde), concrete). L'usure va aux arêtes, la saleté aux creux et au pied.
 - **`part(..., name="handle", on="body")`** : dit à quoi la pièce est fixée (un nom, plusieurs, ou `"ground"`). Plus de 1 mm d'écart est une erreur, avec la distance. Sans `on`, un écart de 1 à 12 mm donne un avertissement.
 - **Contrôles dans la recette** : `assert f.clearance(lid, box) > .002, "le couvercle frotte"` arrête la recette avec ce message. `clearance` (jeu exact en mètres, 0 si ça se touche), `swing_clear(a, b, origin, axis, deg)` et `slide_clear(a, b, way, dist)` (le plus petit jeu pendant que `a` tourne ou glisse), `connected`, `grounded`, et `size()`, `volume()` d'une forme.
 - **`hull(...)`** : la collision, une enveloppe convexe par appel.
@@ -164,11 +164,11 @@ Le corps reste celui de s&box, lu dans le jeu installé (trouvé tout seul par S
 def scene(s):
     s.ground(size=70, hills=1.1, flat=[(0, 0, 4.6)])       # mètres ; `flat` : des endroits plats
     s.sky("sunrise")                                       # day, overcast, sunrise, night
-    s.put("chest", 1.2, .6, turn=200, clear=(.72, 1.06))    # `clear` : pas d'herbe à travers le fond du coffre ouvert
+    s.put("chest", 1.2, .6, turn=200, clear=(.60, .95))     # `clear` : pas d'herbe à travers le fond du coffre ouvert
     s.grass(per_m2=9)
     s.rain(.5)                                             # ou s.snow()
     s.player(-4.5, -3, turn=35)
-    s.camera(-7.4, -5.6, up=1.7, look=(-.2, .6, .8))
+    s.camera(-6.9, -6.2, up=1.7, look=(-.8, 1.0, .8))
 ```
 
 ## Ce que `check` trouve

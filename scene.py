@@ -28,6 +28,9 @@ class SceneError(Exception):
     pass
 
 
+LEAN = .20              # metres: how far a tuft beside a thing reaches into it
+
+
 def lin(hexa):
     """0 to 1, as s&box writes colours: it takes them as sRGB."""
     return [int(hexa[i:i + 2], 16) / 255 for i in (0, 2, 4)]
@@ -189,9 +192,9 @@ class Scene:
 
     def put(self, model, x, y, turn=0.0, up=0.0, scale=1.0, name=None, tilt=0.0, clear=None):
         """A model of Forge by its name, or any .vmdl or .prefab by its path. turn: degrees to the left; up: metres above the ground.
-        clear: (deep, wide) in metres, where no grass grows: for a chest that opens, whose bottom the blades would come through."""
+        clear: its size (deep, wide) in metres, where no grass grows: for a chest that opens, whose bottom the blades would come through."""
         if clear:
-            self.cleared.append((x, y, turn, *clear))
+            self.cleared.append((x, y, turn, *(v + 2 * LEAN for v in clear)))
         at = (x, y, self.height(x, y) + up)
         folder = f"{self.project.folder}/{self.project.prefix}{model}"
         path = model if "/" in model else None
@@ -318,6 +321,10 @@ class Scene:
                 own = f"{self.project.folder}/{self.project.prefix}{w}/{self.project.prefix}{w}.clothing"
                 if "/" not in w and self.project.assets and not (self.project.assets / own).exists():
                     self.missing.append(w)
+                if "/" not in w and self.project.assets and (self.project.assets / own).with_suffix(".ag").exists():      # it came with gestures
+                    body = next(c for o in root["Children"] for c in o["Components"] if c["__type"] == "Sandbox.SkinnedModelRenderer")
+                    body.pop("AnimationGraph", None)
+                    body["Animation"] = {"Graph": own.replace(".clothing", ".ag")}
                 dresser["Clothing"].append({"Clothing": own if "/" not in w else f"models/citizen_clothes/{w}.clothing", "Tint": .5})
         self.objects.append(root)
         self.walks = root

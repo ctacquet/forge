@@ -16,7 +16,7 @@ PARTS = [
     ("post", 6, (.075, .022, .262), (.001, .000, .171), "6d6946", "wood"),
     ("corner", 4, (.034, .030, .255), (.000, .000, .178), "4d4f48", "steel"),
     ("eye", 4, (.022, .032, .032), (.005, .000, .215), None, "steel"),
-    ("rope", 2, (.049, .221, .076), (.000, .000, .184), "a08c62", "cloth"),
+    ("rope", 2, (.049, .221, .076), (.000, .000, .184), "a08c62", "burlap"),
     ("hasp", 4, (.045, .010, .085), (.000, .000, .307), "4d4f48", "steel"),
     ("knuckle", 4, (.050, .016, .015), (.000, .000, .306), "4d4f48", "steel"),
 ]
@@ -50,7 +50,7 @@ def make(f, stencil=("RIFLES", "CAL .30", "LOT 0417", "GROSS 62 KG")):
         for y in (-.10, .10):
             f.part(f.cyl(.016, .022, at=(.598 * x, y, .215), axis="x", segs=12, name="eye").move(-.011 if x < 0 else 0), "steel", rust=.5)
         path = [(.612 * x, -.10, .215), (.640 * x, -.085, .18), (.642 * x, 0, .150), (.640 * x, .085, .18), (.612 * x, .10, .215)]
-        f.part(f.tube(path, .011, 8, bend=.04, name="rope"), "cloth", "a08c62", wear=.2)
+        f.part(f.tube(path, .011, 8, bend=.04, name="rope"), "burlap", "a08c62", wear=.2)
     for y in (-.262, .262):                                                 # two hasps on the front, hinges behind
         for x in (-.21, .21):
             f.part(f.box(.045, .010, .085, at=(x, y - .014 * (1 if y > 0 else -1), .265), name="hasp").bevel(.002, 1), "steel", "4d4f48", rust=.5)
