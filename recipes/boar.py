@@ -98,5 +98,5 @@ def make(f):
     b.walk(.40, 1.0)
     b.run(.60, .50)
     b.attack(toss=26)
-    b.death(half=.21)
+    b.death()
     b.play()

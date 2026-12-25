@@ -86,8 +86,10 @@ Narrow cut-out strips laid on the skin, which take the colour of the place they 
 ```csharp
 Renderer.Animation.Parameters.Set( "move_groundspeed", speed );        // units per second: walk and run follow by themselves
 Renderer.Animation.Parameters.Trigger( "b_attack" );                   // once; Set( ..., true ) would repeat without end
-Renderer.Animation.Parameters.Set( "b_dead", true );
+Renderer.Animation.Parameters.Set( "b_dead", true );               // shot where it stands; at a run: "b_dead_run" instead
 ```
+
+Death is not drawn, it is worked out (`fall.py`): the weight of each bone, the stops of the joints, the muscles that let go one after the other, and the ground. Write `b.death()` after the skin (`f.part`), because the animal falls on it, and after `b.run(...)`, from which `death_run` starts. The body goes forward in the clip itself: when it dies, the game stops moving the animal. The ground is taken as flat.
 
 ## 7. Look before showing
 

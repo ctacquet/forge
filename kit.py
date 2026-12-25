@@ -1006,9 +1006,12 @@ class Kit:
         self.rig.graph = ("toggle", parameter, on, off)
 
     def quadruped(self, hips, chest, neck, head, nose, tail, hind, front):
-        """The bones of a four-legged animal, from its joints: beast.py. Its movements: idle, walk, run, gait, attack, death; then `play`.
+        """The bones of a four-legged animal, from its joints: beast.py. Its movements: idle, walk, run, gait, attack, death (after its parts:
+        it falls on its skin); then `play`.
         Its skin: part(..., bone=animal.bones)."""
-        return beast.Beast(self.rig, hips, chest, neck, head, nose, tail, hind, front)
+        def skin():
+            return [(np.array([v.co for v in p["solid"].me.vertices]), p["bone"], p["soft"]) for p in self.parts if p["bone"] != "root" and p["follow"] is None]
+        return beast.Beast(self.rig, hips, chest, neck, head, nose, tail, hind, front, skin)
 
     def person(self):
         """The human of s&box, to dress and to give gestures: person.py. The model is then a garment it wears, not an object."""
