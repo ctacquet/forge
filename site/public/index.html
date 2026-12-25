@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-v="f8bbc39719">
+<html lang="en" data-v="105b6c1555">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -15,22 +15,22 @@
 <link rel="alternate" type="text/markdown" href="docs.md" title="Documentation in plain text">
 <link rel="preload" href="fonts/anybody.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/instrument.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=f8bbc39719">
+<link rel="stylesheet" href="style.css?v=105b6c1555">
 <script>{const c=document.documentElement.classList;let m;try{m=localStorage.motion}catch{}c.add('js');if(m==='off'||m!=='on'&&matchMedia('(prefers-reduced-motion:reduce)').matches)c.add('still')}</script>
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./fr.js":"./fr.js?v=f8bbc39719","./glyphs.js":"./glyphs.js?v=f8bbc39719","./story.js":"./story.js?v=f8bbc39719","./viewer.js":"./viewer.js?v=f8bbc39719"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./fr.js":"./fr.js?v=105b6c1555","./glyphs.js":"./glyphs.js?v=105b6c1555","./story.js":"./story.js?v=105b6c1555","./viewer.js":"./viewer.js?v=105b6c1555"}}</script>
 </head>
 <body>
 <a class="skip" href="#build" data-t="skip">Skip to the build</a>
 <nav aria-label="Sections" data-tl="nav">
-  <a class="logo" href="#top"><svg><use href="icons.svg?v=f8bbc39719#anvil"/></svg>Forge sbox</a>
+  <a class="logo" href="#top"><svg><use href="icons.svg?v=105b6c1555#anvil"/></svg>Forge sbox</a>
   <div class="links"><a href="#build" data-t="n1">The build</a><a href="#objects" data-t="n3">Props</a><a href="#moves" data-t="n2">Movement</a><a href="#tripo" data-t="n7">Tripo</a><a href="#world" data-t="n5">In the game</a><a href="#checks" data-t="n4">Checks</a><a href="#start" class="go" data-t="n6">Get started</a></div>
-  <button type="button" class="gear" id="gear" popovertarget="settings" aria-label="Settings and language" data-tl="set"><svg class="cog"><use href="icons.svg?v=f8bbc39719#gear"/></svg><svg class="flag" id="flag" aria-hidden="true"><use href="icons.svg?v=f8bbc39719#flag-en"/></svg></button>
+  <button type="button" class="gear" id="gear" popovertarget="settings" aria-label="Settings and language" data-tl="set"><svg class="cog"><use href="icons.svg?v=105b6c1555#gear"/></svg><svg class="flag" id="flag" aria-hidden="true"><use href="icons.svg?v=105b6c1555#flag-en"/></svg></button>
   <i class="read" aria-hidden="true"></i>
 </nav>
 <div id="settings" popover>
   <h2 data-t="set.h">Settings</h2>
   <h3 data-t="set.l">Language</h3>
-  <div class="opts two-up" id="langs" role="group" aria-label="Language" data-tl="set.ll"><button type="button" data-lang="en" lang="en"><svg class="flag"><use href="icons.svg?v=f8bbc39719#flag-en"/></svg>English</button><button type="button" data-lang="fr" lang="fr"><svg class="flag"><use href="icons.svg?v=f8bbc39719#flag-fr"/></svg>Français</button></div>
+  <div class="opts two-up" id="langs" role="group" aria-label="Language" data-tl="set.ll"><button type="button" data-lang="en" lang="en"><svg class="flag"><use href="icons.svg?v=105b6c1555#flag-en"/></svg>English</button><button type="button" data-lang="fr" lang="fr"><svg class="flag"><use href="icons.svg?v=105b6c1555#flag-fr"/></svg>Français</button></div>
   <h3 data-t="set.m">Animations</h3>
   <div class="opts two-up" id="motion" role="group" aria-label="Animations" data-tl="set.ml"><button type="button" data-v="on" data-t="set.on">On</button><button type="button" data-v="off" data-t="set.off">Off</button></div>
   <h3 data-t="set.q">3D quality</h3>
@@ -41,18 +41,18 @@
 
 <header id="top">
   <div class="word" id="word" aria-hidden="true"><b>F</b><b>O</b><b>R</b><b>G</b><b>E</b></div>
-  <div class="view" id="hero" data-label="20 litre jerrycan made by Forge sbox, in 3D"><img class="spare" src="img/jerrycan.webp?v=f8bbc39719" alt="Green jerrycan made by Forge sbox"></div>
+  <div class="view" id="hero" data-label="20 litre jerrycan made by Forge sbox, in 3D"><img class="spare" src="img/jerrycan.webp?v=105b6c1555" alt="Green jerrycan made by Forge sbox"></div>
   <div class="pitch">
-    <div><a class="plug" href="#tripo"><svg><use href="icons.svg?v=f8bbc39719#plug"/></svg><span data-t="tr.top">Works with Tripo, if you have it</span></a><h1 data-t="h1">Props for s&amp;box, forged from a few lines of Python</h1></div>
+    <div><a class="plug" href="#tripo"><svg><use href="icons.svg?v=105b6c1555#plug"/></svg><span data-t="tr.top">Works with Tripo, if you have it</span></a><h1 data-t="h1">Props for s&amp;box, forged from a few lines of Python</h1></div>
     <div><p class="lead" data-t="lead">Write a short recipe, or let your AI write it. Forge sbox builds the shape, paints it, ages it, and saves the files s&amp;box loads.</p>
-    <div class="row"><a class="btn full" href="#start"><span data-t="cta2">Get started</span></a><a class="btn" href="#build"><svg><use href="icons.svg?v=f8bbc39719#play"/></svg><span data-t="cta1">Watch one being built</span></a></div></div>
+    <div class="row"><a class="btn full" href="#start"><span data-t="cta2">Get started</span></a><a class="btn" href="#build"><svg><use href="icons.svg?v=105b6c1555#play"/></svg><span data-t="cta1">Watch one being built</span></a></div></div>
     <div class="paint"><div class="swatches" id="swatches" role="group" aria-label="Paint variants" data-tl="sw"></div><p data-t="free">Free, MIT licence. Fine for commercial games.</p></div>
   </div>
 </header>
 
 <section id="build" aria-labelledby="build-h">
   <div class="pin">
-    <div class="view" id="story" data-label="A cast iron water pump being built, step by step, in 3D"><img class="spare" src="img/water_pump.webp?v=f8bbc39719" alt="Red cast iron water pump on a concrete slab"><span class="tag" id="story-tag"></span></div>
+    <div class="view" id="story" data-label="A cast iron water pump being built, step by step, in 3D"><img class="spare" src="img/water_pump.webp?v=105b6c1555" alt="Red cast iron water pump on a concrete slab"><span class="tag" id="story-tag"></span></div>
     <div class="side">
       <h2 id="build-h" data-t="b.h">Watch a pump being forged</h2>
       <div class="now"><h3 id="step-name"></h3><p id="step-text"></p></div>
@@ -66,7 +66,7 @@
   <div class="top"><h2 class="up" data-t="o.h">Look under the paint</h2>
   <p class="lead up" data-t="o.p">These props came out of the tool untouched. Pick one, turn it, then peel it layer by layer.</p></div>
   <div class="booth" id="booth">
-    <div class="view" id="big" data-label="The chosen prop, in 3D"><img class="spare" src="img/weapon_crate.webp?v=f8bbc39719" alt="Wooden weapon crate made by Forge sbox"></div>
+    <div class="view" id="big" data-label="The chosen prop, in 3D"><img class="spare" src="img/weapon_crate.webp?v=105b6c1555" alt="Wooden weapon crate made by Forge sbox"></div>
     <div class="plate"><h3 id="thing-name"></h3><p id="thing-text"></p></div>
     <dl class="figures" id="figures"></dl>
     <div class="dock"><p id="mode-text"></p><div class="modes"><button type="button" class="round tour" id="tour"></button><div id="modes" role="group" aria-label="What is shown" data-tl="o.modes"></div></div></div>
@@ -86,7 +86,7 @@
 
 <section id="years">
   <div class="age-word" id="age-word" aria-hidden="true"></div>
-  <div class="view" id="can" data-label="The jerrycan at the chosen age, in 3D"><img class="spare" src="img/jerrycan_rusty.webp?v=f8bbc39719" alt="Worn jerrycan"></div>
+  <div class="view" id="can" data-label="The jerrycan at the chosen age, in 3D"><img class="spare" src="img/jerrycan_rusty.webp?v=105b6c1555" alt="Worn jerrycan"></div>
   <div class="years-text">
     <h2 class="up" data-t="y.h">Drag it from new to wreck</h2>
     <p class="up" data-t="y.p">Wear goes where it would in real life. The tool measures the shape: an edge that sticks out chips to bare metal, a recess keeps its dirt.</p>
@@ -115,13 +115,13 @@
 
 <section id="marks">
   <div class="two">
-    <div class="view" id="box" data-label="Ammo box with your text, in 3D"><img class="spare" src="img/ammo_box.webp?v=f8bbc39719" alt="Ammo box"></div>
+    <div class="view" id="box" data-label="Ammo box with your text, in 3D"><img class="spare" src="img/ammo_box.webp?v=105b6c1555" alt="Ammo box"></div>
     <div>
       <h2 class="up" data-t="m.h">Stencil your own words</h2>
       <p class="up" data-t="m.p">One line paints a text, a lot number or a logo. It lives in the texture, so it chips and rusts with the rest and costs no triangle.</p>
       <label class="field"><span data-t="m.l">Type something</span><input id="words" type="text" maxlength="12" value="CAL .50" autocomplete="off" spellcheck="false"></label>
       <pre id="mark-code" tabindex="0"></pre>
-      <div class="stamps"><img src="img/marque-caisse.webp?v=f8bbc39719" width="640" height="480" loading="lazy" alt="Close-up of the weapon crate: RIFLES and CAL .30 stencilled on the boards"><img src="img/marque-jerrycan.webp?v=f8bbc39719" width="640" height="480" loading="lazy" alt="Close-up of the jerrycan: FUEL 20 L stencilled on its side"></div>
+      <div class="stamps"><img src="img/marque-caisse.webp?v=105b6c1555" width="640" height="480" loading="lazy" alt="Close-up of the weapon crate: RIFLES and CAL .30 stencilled on the boards"><img src="img/marque-jerrycan.webp?v=105b6c1555" width="640" height="480" loading="lazy" alt="Close-up of the jerrycan: FUEL 20 L stencilled on its side"></div>
       <p class="small" data-t="m.n">Your text is a preview drawn by the browser. The two photos show the real result, worn with the paint. A logo works the same way: <code>f.mark(image="logo.png", ...)</code>.</p>
     </div>
   </div>
@@ -145,7 +145,7 @@ f.toggle("b_open", on="open", off="close")</pre>
       <p class="gap small" data-t="v.o">The same lines make a door, a drawer, a lever or a fan that never stops.</p>
     </div>
     <div>
-      <div class="view" id="chest" data-label="Wooden chest whose lid opens, in 3D"><img class="spare" src="img/chest.webp?v=f8bbc39719" alt="Wooden chest with iron straps, made by Forge sbox"><span class="tag" id="lid"></span></div>
+      <div class="view" id="chest" data-label="Wooden chest whose lid opens, in 3D"><img class="spare" src="img/chest.webp?v=105b6c1555" alt="Wooden chest with iron straps, made by Forge sbox"><span class="tag" id="lid"></span></div>
       <div class="row mid"><button type="button" class="hotbtn" id="open"></button><button type="button" id="axis" aria-pressed="false"></button><button type="button" id="hulls" aria-pressed="false"></button></div>
     </div>
   </div>
@@ -155,18 +155,18 @@ f.toggle("b_open", on="open", off="close")</pre>
   <div class="top"><h2 class="up" data-t="w.h">Animals start from pictures</h2>
   <p class="lead up" data-t="w.p">An image model, Nano Banana 3, first draws the animal from every side. The recipe follows those pictures, and the same pictures paint its skin.</p></div>
   <div class="meadow">
-    <div class="view" id="boar" data-label="Wild boar with its movements, in 3D"><img class="spare" src="img/boar.webp?v=f8bbc39719" alt="Wild boar made by Forge sbox"></div>
+    <div class="view" id="boar" data-label="Wild boar with its movements, in 3D"><img class="spare" src="img/boar.webp?v=105b6c1555" alt="Wild boar made by Forge sbox"></div>
     <div class="row mid" id="gaits" role="group" aria-label="Movements" data-tl="w.g"></div>
   </div>
   <div class="two start">
     <div>
       <div class="versus wide" id="sheetcmp">
-        <img src="img/boar-model.webp?v=f8bbc39719" width="1200" height="753" loading="lazy" alt="The wild boar made by Forge sbox, from the side">
-        <img class="over" src="img/boar-sheet.webp?v=f8bbc39719" width="1200" height="753" loading="lazy" alt="The wild boar drawn by the image model, from the side">
+        <img src="img/boar-model.webp?v=105b6c1555" width="1200" height="753" loading="lazy" alt="The wild boar made by Forge sbox, from the side">
+        <img class="over" src="img/boar-sheet.webp?v=105b6c1555" width="1200" height="753" loading="lazy" alt="The wild boar drawn by the image model, from the side">
         <input type="range" id="sheetslide" min="0" max="100" value="50" aria-label="Generated picture or finished model" data-tl="w.sl">
         <div class="ends"><span data-t="w.a">Finished model</span><span data-t="w.b">Generated picture</span></div>
       </div>
-      <figure class="gap"><img class="large" src="img/boar-head.webp?v=f8bbc39719" width="1200" height="380" loading="lazy" alt="Second sheet: the head from the side, three-quarter, front and top"><figcaption data-t="w.f">The second sheet, the head alone, drawn with the first one as a reference.</figcaption></figure>
+      <figure class="gap"><img class="large" src="img/boar-head.webp?v=105b6c1555" width="1200" height="380" loading="lazy" alt="Second sheet: the head from the side, three-quarter, front and top"><figcaption data-t="w.f">The second sheet, the head alone, drawn with the first one as a reference.</figcaption></figure>
     </div>
     <ol class="way">
       <li><h3 data-t="w.1">Ask for two sheets</h3><p data-t="w.1t">The body, then the head, on plain grey, with no perspective and no shadow.</p></li>
@@ -177,7 +177,7 @@ f.toggle("b_open", on="open", off="close")</pre>
       <li><h3 data-t="w.6">Make it move</h3><p data-t="w.6t">Standing, walking, running, charging and falling come ready for anything on four legs.</p></li>
     </ol>
   </div>
-  <a class="shortcut" href="#tripo"><img src="img/versus-head-tripo.webp?v=f8bbc39719" width="640" height="640" loading="lazy" alt=""><div><h3 class="big" data-t="w.s1">Have Tripo? Skip steps 3 to 5</h3><p data-t="w.s2">It sculpts and paints the animal from the same pictures. Forge sbox still gives it bones and makes it walk. Optional, and paid to Tripo.</p></div><span class="btn full" data-t="w.s3">See the Tripo boar</span></a>
+  <a class="shortcut" href="#tripo"><img src="img/versus-head-tripo.webp?v=105b6c1555" width="640" height="640" loading="lazy" alt=""><div><h3 class="big" data-t="w.s1">Have Tripo? Skip steps 3 to 5</h3><p data-t="w.s2">It sculpts and paints the animal from the same pictures. Forge sbox still gives it bones and makes it walk. Optional, and paid to Tripo.</p></div><span class="btn full" data-t="w.s3">See the Tripo boar</span></a>
   <div class="askbox">
     <div>
       <h3 class="big" data-t="w.q">Ask for your own animal</h3>
@@ -205,7 +205,7 @@ f.toggle("b_open", on="open", off="close")</pre>
   </div>
   <div class="two start">
     <div>
-      <div class="versus wide" id="duel"><img src="img/versus-side-tripo.webp?v=f8bbc39719" width="640" height="640" loading="lazy" alt="Wild boar modelled by Tripo, reduced by Forge sbox"><img class="over" src="img/versus-side-forge.webp?v=f8bbc39719" width="640" height="640" loading="lazy" alt="Wild boar written as a recipe">
+      <div class="versus wide" id="duel"><img src="img/versus-side-tripo.webp?v=105b6c1555" width="640" height="640" loading="lazy" alt="Wild boar modelled by Tripo, reduced by Forge sbox"><img class="over" src="img/versus-side-forge.webp?v=105b6c1555" width="640" height="640" loading="lazy" alt="Wild boar written as a recipe">
         <input type="range" id="duelslide" min="0" max="100" value="50" aria-label="Tripo model or recipe" data-tl="t.sl">
         <div class="ends"><span data-t="t.a">With Tripo</span><span data-t="t.c">Recipe alone</span></div></div>
       <div class="row tabs" id="angles" role="group" aria-label="Angle" data-tl="t.an"></div>
@@ -237,7 +237,7 @@ b.play()</pre>
 <section id="world">
   <div class="top"><h2 class="up" data-t="q.h">Then play in it</h2>
   <p class="lead up" data-t="q.p">A scene is a short recipe too: hills, grass, light, rain, and your props set on the ground. These pictures were taken in s&amp;box.</p></div>
-  <figure class="scene" id="scene"><img src="img/game-clearing.webp?v=f8bbc39719" width="1920" height="1080" loading="lazy" alt="In s&amp;box: a player in a field jacket faces a clearing with a boar, a crate, a barrel, a chest and sandbags"><div class="dock"><p id="way-note" aria-live="polite"></p><div class="modes" id="way" role="group" aria-label="How the props were made" data-tl="q.w" hidden></div><div class="modes" id="shots" role="group" aria-label="Pictures of the scene" data-tl="q.s"></div></div></figure>
+  <figure class="scene" id="scene"><img src="img/game-clearing.webp?v=105b6c1555" width="1920" height="1080" loading="lazy" alt="In s&amp;box: a player in a field jacket faces a clearing with a boar, a crate, a barrel, a chest and sandbags"><div class="dock"><p id="way-note" aria-live="polite"></p><div class="modes" id="way" role="group" aria-label="How the props were made" data-tl="q.w" hidden></div><div class="modes" id="shots" role="group" aria-label="Pictures of the scene" data-tl="q.s"></div></div></figure>
   <div class="two start">
     <div>
       <h3 class="big" data-t="q.1">Eighteen lines for the whole place</h3>
@@ -250,7 +250,7 @@ s.grass(per_m2=9)
 s.rain(.5)
 s.player(-4.5, -3.0, turn=35)</pre>
     </div>
-    <div class="wear"><img src="img/game-wave.webp?v=f8bbc39719" width="550" height="588" loading="lazy" alt="The s&amp;box human in the field jacket, waving while walking">
+    <div class="wear"><img src="img/game-wave.webp?v=105b6c1555" width="550" height="588" loading="lazy" alt="The s&amp;box human in the field jacket, waving while walking">
       <div><h3 class="big" data-t="q.2">Dress the player, teach it to wave</h3>
       <p class="gap" data-t="q.2t">The body stays the s&amp;box one. Forge sbox cuts the jacket on it and writes three gestures: wave, salute, point. The legs keep walking.</p></div></div>
   </div>
@@ -260,14 +260,14 @@ s.player(-4.5, -3.0, turn=35)</pre>
   <div class="top"><h2 class="up" data-t="c.h">It tells you what is wrong, in words</h2>
   <p class="lead up" data-t="c.p">This box was botched on purpose. Its lid floats 5 mm off the body: easy to miss by eye, impossible for the tool.</p></div>
   <div class="bento">
-    <div class="tile lilac w7"><div class="view" id="faulty" data-label="Box with a floating lid and a handle in the air, in 3D"><img class="spare" src="img/erreurs.webp?v=f8bbc39719" alt="Box with a floating lid and handle"><span class="pinned" id="pin-lid">5.0 mm</span><span class="pinned" id="pin-handle">49.1 mm</span></div></div>
+    <div class="tile lilac w7"><div class="view" id="faulty" data-label="Box with a floating lid and a handle in the air, in 3D"><img class="spare" src="img/erreurs.webp?v=105b6c1555" alt="Box with a floating lid and handle"><span class="pinned" id="pin-lid">5.0 mm</span><span class="pinned" id="pin-handle">49.1 mm</span></div></div>
     <div class="tile ink w5 report"><pre class="term" id="report" tabindex="0" aria-live="polite"></pre><button type="button" class="hotbtn" id="fix"></button></div>
     <ul class="faults w12" id="faults"></ul>
     <div class="tile orange w5 judge">
       <h3 class="big" data-t="r.h">A photo of the real thing is the judge</h3>
       <div class="versus" id="versus">
-        <img src="img/contour-new.webp?v=f8bbc39719" alt="Outline of the corrected jerrycan, almost entirely on the photo's">
-        <img class="over" src="img/contour-old.webp?v=f8bbc39719" alt="Outline of the first jerrycan: large red areas at the top and left">
+        <img src="img/contour-new.webp?v=105b6c1555" alt="Outline of the corrected jerrycan, almost entirely on the photo's">
+        <img class="over" src="img/contour-old.webp?v=105b6c1555" alt="Outline of the first jerrycan: large red areas at the top and left">
         <strong id="score">97%</strong>
       </div>
       <input type="range" id="slide" min="0" max="100" value="50" aria-label="First version or corrected version" data-tl="r.sl">
@@ -281,7 +281,7 @@ s.player(-4.5, -3.0, turn=35)</pre>
       <pre tabindex="0">python ../forge look water_pump <span class="j">--draw</span></pre></div>
     </div>
     <div class="looks w12"><p class="lead" data-t="k.p">Checks can't judge beauty. So each try also renders these six pictures, to look at before you keep the prop.</p></div>
-    <figure class="six w12"><img src="img/planche.webp?v=f8bbc39719" width="1920" height="1280" loading="lazy" alt="Sheet of the weapon crate: two views, a comparison with a player, two close-ups, the bare shape">
+    <figure class="six w12"><img src="img/planche.webp?v=105b6c1555" width="1920" height="1280" loading="lazy" alt="Sheet of the weapon crate: two views, a comparison with a player, two close-ups, the bare shape">
       <figcaption><span data-t="k.1">Front</span><span data-t="k.2">Back</span><span data-t="k.3">Next to a 1.80 m player, collision in orange</span><span data-t="k.4">Close-up</span><span data-t="k.5">Another close-up</span><span data-t="k.6">Bare shape and edges</span></figcaption></figure>
   </div>
 </section>
@@ -323,14 +323,14 @@ python ../forge make weapon_crate</pre><button type="button" data-copy="cmd"></b
         <div><dt>rule "..."</dt><dd data-t="g.6">keeps a correction, shown again before each prop</dd></div>
       </dl>
       <p class="small" data-t="g.w"><code>make</code> replaces the model of the same name in <code>Assets/</code>. With <code>--out folder</code> it writes elsewhere.</p>
-      <a class="btn full" href="https://github.com/ctacquet/forge"><svg><use href="icons.svg?v=f8bbc39719#code"/></svg><span data-t="g.b">Code on GitHub</span></a>
+      <a class="btn full" href="https://github.com/ctacquet/forge"><svg><use href="icons.svg?v=105b6c1555#code"/></svg><span data-t="g.b">Code on GitHub</span></a>
     </div>
   </div>
   <div class="more"><h3 class="big up" data-t="a.4">The more it knows, the closer it gets</h3>
   <p class="up" data-t="a.4t">With a short request, the assistant first asks a few questions: size, model, period, condition, what makes it recognisable. Describe your game's world once, and one line per prop is enough afterwards.</p></div>
   <div class="asks">
-    <figure><img src="img/ask-short.webp?v=f8bbc39719" width="1280" height="640" loading="lazy" alt="Ammunition box covered in rust, with the word AMMUNITION"><figcaption data-t="a.s">"a rusty ammunition box"</figcaption></figure>
-    <figure><img src="img/ask-long.webp?v=f8bbc39719" width="1280" height="640" loading="lazy" alt="Green army ammunition box with worn corners, an end latch and CAL .50 on its side"><figcaption data-t="a.t">"an army ammunition box from the 1960s, 30 × 15 × 19 cm. Green metal, paint worn at the corners, a little rust at the foot. Hinged lid, handle on top, CAL .50 stencilled on the side."</figcaption></figure>
+    <figure><img src="img/ask-short.webp?v=105b6c1555" width="1280" height="640" loading="lazy" alt="Ammunition box covered in rust, with the word AMMUNITION"><figcaption data-t="a.s">"a rusty ammunition box"</figcaption></figure>
+    <figure><img src="img/ask-long.webp?v=105b6c1555" width="1280" height="640" loading="lazy" alt="Green army ammunition box with worn corners, an end latch and CAL .50 on its side"><figcaption data-t="a.t">"an army ammunition box from the 1960s, 30 × 15 × 19 cm. Green metal, paint worn at the corners, a little rust at the foot. Hinged lid, handle on top, CAL .50 stencilled on the side."</figcaption></figure>
   </div>
   <p class="small" data-t="a.u">An illustration, not a test: the same AI made both, one after the other, knowing they would be compared. Neither has been tried in s&amp;box yet.</p>
 </section>
@@ -340,7 +340,7 @@ python ../forge make weapon_crate</pre><button type="button" data-copy="cmd"></b
   <div class="three">
     <div class="up"><h3 data-t="l.1">Good at</h3><ul class="yes"><li data-t="l.1a">Crates, cans, barrels, baskets, pumps</li><li data-t="l.1b">Tarps, ropes, sandbags</li><li data-t="l.1c">Any scenery you can build from parts</li><li data-t="l.1e">Four-legged animals, from generated pictures</li><li data-t="l.1d">Things that open or turn: chest, door, lever</li><li data-t="l.1g">A finished model, from Tripo or elsewhere, made light enough for a game</li><li data-t="l.1f">Scenes, clothes and gestures</li></ul></div>
     <div class="up"><h3 data-t="l.2">Not made for</h3><ul class="no"><li data-t="l.2a">Human characters: the body is the s&amp;box one, Forge sbox dresses it</li><li data-t="l.2b">Weapons and items held in hand</li><li data-t="l.2c">Sculpting from words alone: it needs pictures, or a finished model</li></ul></div>
-    <div class="up"><h3 data-t="l.3">Tried in s&amp;box so far</h3><ul class="yes"><li data-t="l.3a">Jerrycan, weapon crate, barrel, ammo box, sandbags, chest that opens, wild boar, field jacket and its gestures, a whole scene</li></ul><ul class="wait"><li data-t="l.3b">Not yet: water pump, basket, tarps, a logo as marking, the jacket on the female body, the Tripo boar</li></ul></div>
+    <div class="up"><h3 data-t="l.3">Tried in s&amp;box so far</h3><ul class="yes"><li data-t="l.3a">Jerrycan, weapon crate, barrel, ammo box, sandbags, chest that opens, wild boar, Tripo boar with its movements, field jacket and its gestures, a whole scene</li></ul><ul class="wait"><li data-t="l.3b">Not yet: water pump, basket, tarps, a logo as marking, the jacket on the female body, animals dying on a slope</li></ul></div>
   </div>
   <p class="small" data-t="l.f">Pictures under "Then play in it" were taken in s&amp;box on 25 December 2026. The others come from Blender, from the image model or from your browser.</p>
 </section>
@@ -353,6 +353,6 @@ python ../forge make weapon_crate</pre><button type="button" data-copy="cmd"></b
   <p class="small credit" data-t="foot">The way of working comes from <a href="https://github.com/Bndrwe/bob">Bob</a> (MIT licence). Forge sbox is written separately, in Python for Blender. 3D views: <a href="https://threejs.org">three.js</a>. Hobby project, not affiliated with Facepunch, the makers of s&amp;box, nor with Tripo.</p>
   <div class="word" id="word2" aria-hidden="true"><b>F</b><b>O</b><b>R</b><b>G</b><b>E</b></div>
 </footer>
-<script type="module" src="app.js?v=f8bbc39719"></script>
+<script type="module" src="app.js?v=105b6c1555"></script>
 </body>
 </html>
