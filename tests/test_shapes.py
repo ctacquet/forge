@@ -1,0 +1,238 @@
+"""The shapes and checks of a recipe, against sizes and volumes worked out by hand. Needs Blender: `python tests/test_shapes.py` starts it."""
+import math
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+
+def run():
+    import bpy
+
+    import kit as K
+    from sketch import SketchError
+
+    class Shapes(unittest.TestCase):
+        def setUp(self):
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            self.folder = tempfile.TemporaryDirectory()
+            self.addCleanup(self.folder.cleanup)
+            self.f = K.Kit(1, Path(self.folder.name))
+
+        def closed(self, s, volume, slack=.01):
+            self.assertEqual(s.leaks(), 0)
+            self.assertAlmostEqual(s.volume() / volume, 1, delta=slack)
+
+        def near(self, got, want, slack=1e-5):
+            for a, b in zip(got, want, strict=True):
+                self.assertAlmostEqual(a, b, delta=slack)
+
+        # ---- sketches
+        def test_sketch_area(self):
+            f = self.f
+            plate = f.rect2d(6, 4).fillet(.5, 16).cut(f.circle2d(1, segs=64), f.rect2d(1, 1, at=(2, 0)))
+            self.assertAlmostEqual(plate.area(), 24 - (4 - math.pi) * .25 - math.pi - 1, delta=.01)
+            self.assertEqual(len(plate.loops), 3)
+            for plane, size in (("xy", (6, 4, .5)), ("xz", (6, .5, 4)), ("yz", (.5, 6, 4))):
+                s = f.outline(plate, .5, plane=plane)
+                self.closed(s, plate.area() * .5, 1e-3)
+                self.near(s.size(), size)
+
+        def test_sketch_together(self):
+            f = self.f
+            a = f.rect2d(2, 2)
+            self.assertAlmostEqual(a.copy().add(f.rect2d(2, 2, at=(1, 1))).area(), 7, 4)
+            self.assertAlmostEqual(a.copy().intersect(f.rect2d(2, 2, at=(1, 1))).area(), 1, 4)
+            self.assertAlmostEqual(a.copy().add(f.rect2d(2, 2, at=(2, 0))).area(), 8, 4)       # a whole side in common
+            self.assertAlmostEqual(a.area(), 4, 6)
+            for bad in (lambda: a.copy().cut(f.rect2d(3, 3)), lambda: a.copy().add(f.rect2d(2, 2, at=(2, 2))), lambda: f.poly2d((0, 0), (1, 0), (2, 0))):
+                with self.assertRaises(SketchError):
+                    bad()
+
+        def test_sketch_offset_and_corners(self):
+            f = self.f
+            ring = f.rect2d(4, 4).cut(f.rect2d(2, 2))
+            self.assertAlmostEqual(ring.copy().offset(.5).area(), 25 - 1, 4)
+            self.assertAlmostEqual(ring.copy().offset(-.25).area(), 3.5 ** 2 - 2.5 ** 2, 4)
+            self.assertAlmostEqual(ring.copy().offset(1.2).area(), 6.4 ** 2, 3)                # the hole closes
+            with self.assertRaises(SketchError):
+                f.rect2d(1, 1).offset(-.6)
+            self.assertAlmostEqual(f.rect2d(2, 2).chamfer(.5).area(), 3.5, 5)
+            corner = f.poly2d((0, 0), (2, 0), (2, 1), (1, 1), (1, 2), (0, 2)).fillet(.2, 12)   # five round out, one rounds in
+            self.assertAlmostEqual(corner.area(), 3 - 4 * (1 - math.pi / 4) * .04, delta=.001)
+            self.assertAlmostEqual(f.slot2d(3, 1, segs=64).area(), 2 + math.pi / 4, delta=.01)
+
+        # ---- smooth
+        def test_smooth_add(self):
+            """A post on a plate: the round adds what is under a quarter circle turned about the post, and nothing elsewhere."""
+            f = self.f
+            plate, post = f.box(1, 1, .2), f.cyl(.15, .5, at=(0, 0, .15), segs=64)
+            hard = plate.copy().add(post).volume()
+            s = plate.copy().smooth_add(post, r=.1, tris=4000)
+            round_ = 2 * math.pi * (.15 * .1 ** 2 * (1 - math.pi / 4) + .1 ** 3 * (5 / 6 - math.pi / 4))
+            self.assertEqual(s.leaks(), 0)
+            self.assertAlmostEqual(s.volume() - hard, round_, delta=round_ * .12)
+            self.near(s.size(), (1, 1, .65), .003)
+            self.assertAlmostEqual(plate.volume(), .2, 5)
+
+        def test_smooth_cut_and_intersect(self):
+            f = self.f
+            hard = f.box(1, 1, .4).cut(f.cyl(.2, 1, at=(0, 0, -.2), segs=64)).volume()
+            s = f.box(1, 1, .4).smooth_cut(f.cyl(.2, 1, at=(0, 0, -.2), segs=64), r=.08, tris=4000)
+            self.assertEqual(s.leaks(), 0)
+            self.assertTrue(.93 * hard < s.volume() < .995 * hard, (s.volume(), hard))
+            s = f.box(1, 1, 1).smooth_intersect(f.box(1, 2, 2, at=(.5, 0, -.5)), r=.1)
+            self.assertEqual(s.leaks(), 0)
+            self.near(s.size(), (.5, 1, 1), .01)
+
+        def test_smooth_refuses(self):
+            with self.assertRaises(K.RecipeError):
+                self.f.box(1, 1, 1).smooth_add(self.f.box(1, 1, 1), r=0)
+
+        # ---- cuts at once
+        def test_many_cuts(self):
+            f = self.f
+            holes = [f.box(.05, .05, .3, at=(-1.9 + .2 * i, -.9 + .24 * j, -.1)) for i in range(20) for j in range(8)]
+            self.closed(f.box(4, 2, .1).cut(holes), .8 - 160 * .05 ** 2 * .1, 1e-4)
+            pins = [f.box(.05, .05, .3, at=(-1.9 + .2 * i, 0, .05)) for i in range(20)]
+            self.closed(f.box(4, 2, .1).add(pins), .8 + 20 * .05 ** 2 * .25, 1e-4)
+
+        def test_a_miss_among_many_is_named(self):
+            f = self.f
+            holes = [f.box(.05, .05, .3, at=(x, 0, -.1), name="hole") for x in (-1, 0, 1)]
+            for miss in ((0, 0, 5), (0, .6, .1), (0, .5, 0)):                                    # far, on top, and against the side
+                with self.assertRaisesRegex(K.RecipeError, "cut by lost removes nothing"):
+                    f.box(4, 1, .1).cut(holes, f.box(.2, .2, .1, at=miss, name="lost").move(0, .1 if miss[1] == .5 else 0))
+
+        def test_cuts_over_one_another(self):
+            f = self.f
+            self.closed(f.box(1, 1, 1).cut([f.box(.4, 2, .2, at=(x, 0, .9)) for x in (-.2, 0, .2)]), 1 - .8 * .1, 1e-4)
+
+        # ---- other shapes
+        def test_sweep(self):
+            f = self.f
+            bar = f.rect2d(.1, .2)
+            self.closed(f.sweep(bar, [(0, 0, 0), (1, 0, 0), (1, 1, 0)]), .02 * 2, 1e-4)          # a mitre keeps the length of the middle
+            s = f.sweep(bar, [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)], closed=True)
+            self.closed(s, .02 * 4, 1e-4)
+            self.near(s.size(), (1.1, 1.1, .2))
+            s = f.sweep(bar, [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)], bend=.2, closed=True)
+            self.closed(s, .02 * (4 - 8 * .2 + 2 * math.pi * .2), .01)
+            self.near(f.sweep(f.rect2d(.1, .2, at=(0, .1)), [(0, 0, 0), (1, 0, 0)]).box()[0], (0, -.05, 0))      # y of the sketch is up
+            s = f.sweep(bar, [(math.cos(a), math.sin(a), .3 * math.sin(2 * a)) for a in (math.pi * i / 16 for i in range(32))], closed=True)
+            self.assertEqual(s.leaks(), 0)
+            with self.assertRaises(K.RecipeError):
+                f.sweep(bar, [(0, 0, 0), (0, 0, 1)])
+
+        def test_round_ends(self):
+            f = self.f
+            s = f.tube([(0, 0, 0), (1, 0, 0)], .1, 32, cap="round")
+            self.closed(s, math.pi * .01 + 4 / 3 * math.pi * .001, .03)
+            self.near(s.size(), (1.2, .2, .2), .002)
+
+        def test_shear_and_noise(self):
+            f = self.f
+            s = f.box(1, 1, 1).shear(45)
+            self.closed(s, 1, 1e-4)
+            self.near(s.size(), (2, 1, 1))
+            a, b, c = (f.box(1, 1, 1).grid(.1).noise(.02, .3, seed=n) for n in (1, 1, 2))
+            self.assertEqual((a.leaks(), a.volume()), (0, b.volume()))
+            self.assertNotEqual(a.volume(), c.volume())
+            self.assertTrue(1 < a.size()[0] < 1.0401 or .9599 < a.size()[0] < 1)
+
+        def test_scatter(self):
+            f = self.f
+            table = f.box(1, 1, .5)
+            got = f.scatter(f.box(.02, .02, .02, name="nut"), table, 40, gap=.05, seed=3)
+            self.assertEqual(len(got), 40)
+            for s in got:
+                self.assertAlmostEqual(s.box()[0][2], .5, 5)
+            self.assertTrue(all(abs(s.box()[0][2] - .5) > 1e-3 for s in f.scatter(f.box(.02, .02, .02), table, 9, faces="sides")))
+            with self.assertRaisesRegex(K.RecipeError, "of 40 nut fit"):
+                f.scatter(f.box(.02, .02, .02, name="nut"), table, 40, gap=.5)
+
+        # ---- checks
+        def test_clearance(self):
+            f = self.f
+            self.assertAlmostEqual(f.clearance(f.box(1, 1, 1), f.box(1, 1, 1, at=(1.25, 0, 0))), .25, 5)
+            self.assertAlmostEqual(f.clearance(f.box(4, .1, .1), f.box(.1, 4, .1, at=(0, 0, .3))), .2, 5)      # bars that cross: no corner is near
+            self.assertEqual(f.clearance(f.box(1, 1, 1), f.box(.1, .1, .1, at=(0, 0, .4))), 0)                 # inside
+            self.assertEqual(f.clearance(f.box(4, .1, .1), f.box(.1, 4, .1)), 0)
+            self.assertAlmostEqual(f.clearance(f.box(1, 1, 1), [f.box(1, 1, 1, at=(9, 0, 0)), f.box(1, 1, 1, at=(3, 0, 0))]), 2, 5)
+
+        def test_holds_and_moves(self):
+            f = self.f
+            a, b, c = f.box(1, 1, 1), f.box(1, 1, 1, at=(1.0005, 0, 0)), f.box(1, 1, 1, at=(2.01, 0, 0))
+            self.assertTrue(f.connected(a, b))
+            self.assertFalse(f.connected(a, b, c))
+            self.assertTrue(f.grounded(a, b) and not f.grounded(a.copy().move(z=.01)))
+            hand, post = f.box(1, .1, .1, at=(.5, 0, 0)), f.box(.1, .1, 1, at=(0, .8, 0))
+            self.assertEqual(f.swing_clear(hand, post, deg=90), 0)
+            self.assertAlmostEqual(f.swing_clear(hand, post, deg=-90), f.clearance(hand, post), 5)
+            self.assertEqual(f.slide_clear(a, f.box(.1, .1, .1, at=(2, 0, 0)), dist=2), 0)
+            self.assertAlmostEqual(f.slide_clear(a, f.box(.1, .1, .1, at=(2, 0, 0)), dist=1), .45, 5)
+
+        # ---- files
+        def test_load(self):
+            f, folder = self.f, Path(self.folder.name)
+            m = bpy.data.materials.new("red")
+            m.use_nodes = True
+            m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (1, 0, 0, 1)
+            for name, x in (("near", 0), ("far", 3)):
+                me = f.box(1, 2, 3, at=(x, 0, 0)).me
+                me.materials.append(m)
+                K.link(me, name)
+            bpy.ops.export_scene.gltf(filepath=str(folder / "two.glb"))
+            bpy.ops.wm.stl_export(filepath=str(folder / "two.stl"))
+            bpy.ops.wm.obj_export(filepath=str(folder / "two.obj"))
+            for o in list(bpy.data.objects):
+                bpy.data.objects.remove(o)
+            for name in ("two.glb", "two.stl", "two.obj"):
+                s = f.load(name)
+                self.closed(s, 12, 1e-4)
+                self.near(s.size(), (4, 2, 3), 1e-4)
+            one = f.load("two.glb", part="far", scale=.5)
+            self.near(one.box()[0], (1.25, -.5, 0), 1e-4)
+            self.assertEqual((one.colour, len(bpy.data.objects)), ("ff0000", 0))
+            f.part(one, "paint")
+            self.assertEqual(f.parts[0]["colour"], "ff0000")
+            for bad, said in ((dict(file="two.glb", part="lid"), "far, near"), (dict(file="none.glb"), "no such file"), (dict(file="two.step"), "only")):
+                with self.assertRaisesRegex(K.RecipeError, said):
+                    f.load(**bad)
+
+        def test_repair(self):
+            import bmesh
+            s = self.f.box(1, 1, 1)
+            bm = s.bm()
+            bm.faces.ensure_lookup_table()
+            bmesh.ops.delete(bm, geom=[bm.faces[0]], context="FACES")
+            s._set(bm)
+            self.assertGreater(s.leaks(), 0)
+            self.closed(s.repair(), 1, 1e-5)
+
+        def test_drawing(self):
+            """A box in front of a smaller one: from the front the small one is all dashed; the sizes are said."""
+            import drawing
+            said = drawing.svg([self.f.box(.1, 1, 1, at=(1, 0, 0)).me, self.f.box(.1, .5, .5, at=(0, 0, .2)).me], "a & b")
+            import xml.etree.ElementTree as ET
+            paths = [p for p in ET.fromstring(said).iter() if p.tag.endswith("path")]
+            dashed, plain = paths[0].get("d"), paths[1].get("d")
+            self.assertEqual((dashed.count("M"), plain.count("M")), (4, 4))
+            for words in ("100.0 cm", "110.0 cm", "a &amp; b"):
+                self.assertIn(words, said)
+
+    return unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromTestCase(Shapes)).wasSuccessful()
+
+
+if __name__ == "__main__":
+    try:
+        import bpy  # noqa: F401
+    except ImportError:
+        import subprocess
+
+        import common
+        sys.exit(subprocess.run([*common.load(ROOT / "__main__.py").blender(), __file__]).returncode)
+    sys.exit(not run())

@@ -5,12 +5,17 @@ turning up as a hole in game. `Kit.part` gives a solid its material and adds it 
 """
 import math
 import random
+from pathlib import Path
 
 import bmesh
 import bpy
-from mathutils import Matrix, Vector
+import numpy as np
+from mathutils import Matrix, Vector, noise
 
+import blend
+import gaps
 import marks
+from sketch import Sketch
 
 
 class RecipeError(Exception):
@@ -24,6 +29,8 @@ def turn(rot):
 
 class Solid:
     """A closed mesh. Operations change it and return it, so that they chain; `copy` first to keep the original."""
+
+    colour = None                # what a loaded file says; `part` uses it when the recipe gives none
 
     def __init__(self, bm, name):
         self.name = name
@@ -44,7 +51,7 @@ class Solid:
 
     def copy(self):
         s = object.__new__(Solid)
-        s.name, s.me = self.name, self.me.copy()
+        s.name, s.me, s.colour = self.name, self.me.copy(), self.colour
         return s
 
     # ---- place
@@ -131,9 +138,138 @@ class Solid:
                 bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-6, plane_co=co, plane_no=no)
         return self._set(bm)
 
+    def shear(self, angle, axis="z", way="x"):
+        """Leans it: the higher along `axis`, the further along `way`; its foot stays in place."""
+        if axis == way:
+            raise RecipeError(f"{self.name}: shear along {axis} needs another way than {way}")
+        a, w = "xyz".index(axis), "xyz".index(way)
+        foot, k = self.box()[0][a], math.tan(math.radians(angle))
+        for v in self.me.vertices:
+            v.co[w] += (v.co[a] - foot) * k
+        return self
+
+    def noise(self, amount, scale=.1, seed=0, octaves=3):
+        """An uneven surface, like rock or cast iron: up to `amount` metres in or out, in bumps about `scale` metres wide. Needs points: see `grid`."""
+        off = Vector((seed * 17.31, seed * 5.77, seed * 11.13))
+        moves = [v.normal * amount * max(-1, min(1, noise.fractal(v.co / scale + off, 1, 2, octaves))) for v in self.me.vertices]
+        for v, m in zip(self.me.vertices, moves):
+            v.co += m
+        return self
+
+    def decimate(self, tris):
+        """Fewer triangles, `tris` at most, where they are missed least."""
+        self.me.calc_loop_triangles()
+        have = len(self.me.loop_triangles)
+        if have > tris:
+            ob = link(self.me, self.name)
+            m = ob.modifiers.new("d", "DECIMATE")
+            m.ratio, m.use_collapse_triangulate = tris / have, True
+            self.me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+            bpy.data.objects.remove(ob)
+        return self
+
+    def repair(self, weld=1e-5):
+        """Tidies a loaded mesh: double points, faces without area, holes, faces turned the wrong way."""
+        bm = self.bm()
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=weld)
+        bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=weld)
+        bmesh.ops.delete(bm, geom=[e for e in bm.edges if not e.link_faces], context="EDGES")
+        bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        return self._set(bm)
+
+    # ---- measure
+    def leaks(self):
+        """Edges that do not have a face on each side: 0 for a closed solid."""
+        bm = self.bm()
+        n = sum(not e.is_manifold for e in bm.edges)
+        bm.free()
+        return n
+
+    def size(self):
+        lo, hi = self.box()
+        return tuple(b - a for a, b in zip(lo, hi))
+
+    def volume(self):
+        return volume(self.me)
+
     # ---- together
-    def _boolean(self, others, op):
+    def _smooth(self, others, r, how, voxel, tris):
         for other in flat(others):
+            size = min(max(self.size()), max(other.size())) if how == "add" else max(other.size())
+            v = voxel or max(min(r / 3, size / 24), max(self.size()) / 160)
+            if r <= 0 or v > r:
+                raise RecipeError(f"{self.name}: a round of {r} m needs voxel= under it, and r above 0")
+            for fine in (1, .93, .81):                   # two points in one cell can pinch: another grid does not
+                points, faces = blend.blend(self.me, other.me, r, how, v * fine)
+                if not len(faces):
+                    raise RecipeError(f"{self.name}: smooth_{how} with {other.name} leaves nothing")
+                me = bpy.data.meshes.new(self.name)
+                me.from_pydata(points.tolist(), [], faces.tolist())
+                got = self.copy()
+                got.me = me
+                if not got.leaks() and not got.decimate(tris).leaks():
+                    break
+            else:
+                raise RecipeError(f"{self.name}: smooth_{how} with {other.name} leaks: try another voxel= (it was {v:.4f}) or more tris=")
+            self.me = got.me
+        return self
+
+    def smooth_add(self, *others, r, voxel=None, tris=1500):
+        """Joined, with a round of radius r in the corner between them. A fine mesh brought back to `tris`; what is thinner than `voxel` metres is lost,
+        and two faces in one plane swell: let one of the solids stand a little further in."""
+        return self._smooth(others, r, "add", voxel, tris)
+
+    def smooth_cut(self, *others, r, voxel=None, tris=1500):
+        """Cut, the rim of the hole rounded."""
+        return self._smooth(others, r, "cut", voxel, tris)
+
+    def smooth_intersect(self, *others, r, voxel=None, tris=1500):
+        """Only what both have, the edge between them rounded."""
+        return self._smooth(others, r, "intersect", voxel, tris)
+
+    def _at_once(self, others, op):
+        """Pieces that stand apart go in one operation, many times faster; what is left is done one by one, where a mistake can be named."""
+        left = []
+        boxes = [np.array(o.box()) for o in others]
+        rounds = []
+        for i, b in enumerate(boxes):
+            for one in rounds:
+                if all((b[0] > boxes[j][1] + 1e-5).any() or (b[1] < boxes[j][0] - 1e-5).any() for j in one):
+                    one.append(i)
+                    break
+            else:
+                rounds.append([i])
+        for one in rounds:
+            if len(one) > 2:
+                # each has to bite: a hair smaller, it still crosses the surface or lies inside
+                body, ok = blend.tree(self.me), True
+                bm = bmesh.new()
+                for i in one:
+                    bm.from_mesh(others[i].me)
+                    if op == "DIFFERENCE":
+                        small = others[i].copy()
+                        small.me.transform(Matrix.Translation(c := Vector(boxes[i].mean(0))) @ Matrix.Scale(.9999, 4) @ Matrix.Translation(-c))
+                        ok = ok and bool(body.overlap(blend.tree(small.me)))
+                many = object.__new__(Solid)
+                many.name, many.me = others[one[0]].name, bpy.data.meshes.new("many")
+                bm.to_mesh(many.me)
+                bm.free()
+                was = self.me
+                try:
+                    if ok:
+                        self._boolean([many], op, one_by_one=True)
+                        continue
+                except RecipeError:
+                    self.me = was
+            left += one
+        return [others[i] for i in left]
+
+    def _boolean(self, others, op, one_by_one=False):
+        others = list(flat(others))
+        if len(others) > 2 and not one_by_one:
+            others = self._at_once(others, op)
+        for other in others:
             before = volume(self.me)
             for solver in ("MANIFOLD", "EXACT"):
                 a, b = link(self.me.copy(), self.name), link(other.me, other.name)
@@ -255,10 +391,70 @@ def shell(rings, thick, name):
     return skin([*rings, *inner[::-1]], name)
 
 
+def triangles(solids):
+    """All the triangles of some solids, as numbers."""
+    out = []
+    for s in flat([solids]):
+        s.me.calc_loop_triangles()
+        v, t = np.empty(len(s.me.vertices) * 3), np.empty(len(s.me.loop_triangles) * 3, int)
+        s.me.vertices.foreach_get("co", v)
+        s.me.loop_triangles.foreach_get("vertices", t)
+        out.append(v.reshape(-1, 3)[t.reshape(-1, 3)])
+    return np.concatenate(out)
+
+
+def slab(sketch, near, far, name):
+    """A solid between two copies of a sketch; near, far: ( x, y ) -> a point in space."""
+    if len(sketch.loops) == 1:
+        return skin([[near(*p) for p in sketch.loops[0]], [far(*p) for p in sketch.loops[0]]], name)
+    points, tris = sketch.filled()
+    bm = bmesh.new()
+    a, b = ([bm.verts.new(fn(*map(float, p))) for p in points] for fn in (near, far))
+    count = {}
+    for t in tris:
+        bm.faces.new([a[i] for i in reversed(t)])
+        bm.faces.new([b[i] for i in t])
+        for i in range(3):
+            e = int(t[i]), int(t[(i + 1) % 3])
+            count[e] = count.get(e, 0) + 1
+    for i, j in count:
+        if (j, i) not in count:
+            bm.faces.new((a[i], a[j], b[j], b[i]))
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bmesh.ops.dissolve_limit(bm, angle_limit=.001, verts=bm.verts, edges=bm.edges)
+    return Solid(bm, name)
+
+
 class Kit:
     math = math                  # for recipes: f.math.sin
     def __init__(self, seed=0, folder="."):
         self.parts, self.hulls, self.marks, self.random, self.folder = [], [], [], random.Random(seed), folder
+
+    # ---- flat shapes, for `outline` and `sweep`; their gestures are in sketch.py
+    def poly2d(self, *points):
+        return Sketch(points)
+
+    def rect2d(self, w, h, at=(0, 0), r=0):
+        s = Sketch([(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)])
+        return (s.fillet(r) if r else s).move(*at)
+
+    def ellipse2d(self, rx, ry, at=(0, 0), segs=32):
+        return Sketch([(rx * math.cos(2 * math.pi * i / segs) + at[0], ry * math.sin(2 * math.pi * i / segs) + at[1]) for i in range(segs)])
+
+    def circle2d(self, r, at=(0, 0), segs=32):
+        return self.ellipse2d(r, r, at, segs)
+
+    def regpoly2d(self, n, r, at=(0, 0), rot=0):
+        """A regular outline of n sides, r from its middle to a corner."""
+        return self.circle2d(r, segs=n).rot(rot).move(*at)
+
+    def slot2d(self, long, wide, at=(0, 0), segs=16):
+        """A long hole with round ends, `long` from end to end."""
+        r, k = wide / 2, long / 2 - wide / 2
+        if k <= 0:
+            raise RecipeError("slot2d: longer than wide")
+        half = [(k + r * math.cos(a), r * math.sin(a)) for a in (math.pi * (i / (segs // 2) - .5) for i in range(segs // 2 + 1))]
+        return Sketch(half + [(-x, -y) for x, y in half]).move(*at)
 
     # ---- shapes
     def box(self, sx, sy, sz, at=(0, 0, 0), rot=(0, 0, 0), name="box"):
@@ -276,9 +472,17 @@ class Kit:
         return Solid(bm, name)
 
     def outline(self, points, depth, at=(0, 0, 0), plane="xz", name="outline"):
-        """A flat outline given thickness, centred on it. plane xz: seen from the side, xy: from above, yz: from the front."""
+        """A flat outline (points, or a sketch) given thickness, centred on it. plane xz: seen from the side, xy: from above, yz: from the front."""
         i, j = "xyz".index(plane[0]), "xyz".index(plane[1])
         k = 3 - i - j
+        if isinstance(points, Sketch):
+            def level(s):
+                def place(a, b):
+                    p = [0, 0, 0]
+                    p[i], p[j], p[k] = a, b, s * depth
+                    return tuple(p[n] + at[n] for n in range(3))
+                return place
+            return slab(points, level(-.5), level(.5), name)
         rings = []
         for s in (-.5, .5):
             ring = []
@@ -298,8 +502,96 @@ class Kit:
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=3e-5)
         return s._set(bm)
 
-    def tube(self, path, r, segs=10, bend=0.0, name="tube"):
-        """A round bar along points; bend: radius of its corners."""
+    def sweep(self, sketch, path, bend=0.0, up=(0, 0, 1), closed=False, name="sweep"):
+        """A sketch without holes pulled along points: a rail, a gutter, a frame (closed: the end meets the start).
+        The sketch's y starts towards `up`, its x to the right of the way; bend: radius of the corners, which are mitred without it."""
+        if len(sketch.loops) != 1:
+            raise RecipeError(f"{name}: sweep takes a sketch in one piece without a hole; sweep the hole too, and cut it")
+        p = [Vector(q) for q in path]
+        if closed and bend:
+            half = (p[-1] + p[0]) / 2                    # starts in the middle of a side, so that every corner is rounded
+            p = rounded([half, *p, half], bend)[:-1]
+        elif bend:
+            p = rounded(p, bend)
+        n = len(p)
+        legs = [(p[(i + 1) % n] - p[i]).normalized() for i in range(n)]
+        side, frames = None, []
+        for i in range(n):
+            before, after = legs[i - 1] if closed or i else legs[0], legs[i] if closed or i < n - 1 else legs[n - 2]
+            way = (before + after).normalized()
+            if way.length < .5:
+                raise RecipeError(f"{name}: the path turns back on itself at point {i}")
+            if side is None:
+                side = way.cross(Vector(up))
+                if side.length < 1e-3:
+                    raise RecipeError(f"{name}: the path starts along up={tuple(up)}: give another up")
+            else:
+                side = frames[-1][1].rotation_difference(way) @ side
+            side = (side - way * side.dot(way)).normalized()
+            corner = after - before
+            frames.append((p[i], way, side.copy(), corner.normalized(), 1 / max(.2, way.dot(after)) - 1))
+        twist = 0
+        if closed:                                       # what the frame turned on its way round, given back little by little
+            _, way, first, *_ = frames[0]
+            last = frames[-1][1].rotation_difference(way) @ side
+            twist = math.atan2(last.cross(first).dot(way), last.dot(first))
+        rings = []
+        for i, (c, way, across, corner, longer) in enumerate(frames):
+            across = Matrix.Rotation(twist * i / n, 3, way) @ across
+            high, ring = across.cross(way), []
+            for x, y in sketch.loops[0]:
+                q = across * x + high * y
+                ring.append(c + q + corner * q.dot(corner) * longer)      # a mitred corner keeps the width
+            rings.append(ring)
+        return skin(rings, name, closed_ends=not closed)
+
+    def load(self, file, part=None, scale=1, name=None):
+        """The shape of a file of `ref/` beside the recipe (glb, gltf, obj, stl, ply, fbx), tidied and closed, in metres, its ends up as in the file.
+        part: one object of it, by name. Its plain colour comes along, its textures do not. Often far too fine: `decimate`."""
+        path = Path(file) if Path(file).is_absolute() else Path(self.folder) / file
+        kind = path.suffix.lower()
+        how = {".glb": lambda p: bpy.ops.import_scene.gltf(filepath=p), ".gltf": lambda p: bpy.ops.import_scene.gltf(filepath=p),
+               ".obj": lambda p: bpy.ops.wm.obj_import(filepath=p), ".stl": lambda p: bpy.ops.wm.stl_import(filepath=p),
+               ".ply": lambda p: bpy.ops.wm.ply_import(filepath=p), ".fbx": lambda p: bpy.ops.wm.fbx_import(filepath=p)}
+        if kind not in how:
+            raise RecipeError(f"load {file}: only {', '.join(sorted(how))}")
+        if not path.exists():
+            raise RecipeError(f"load {file}: no such file in {path.parent}")
+        was = set(bpy.data.objects)
+        try:
+            how[kind](str(path))
+        except RuntimeError as e:
+            raise RecipeError(f"load {file}: {e}") from None
+        new = [o for o in bpy.data.objects if o not in was]
+        bpy.context.view_layer.update()
+        meshes = {o.name: o for o in new if o.type == "MESH"}
+        if part is not None and part not in meshes:
+            raise RecipeError(f"load {file}: no part {part}: {', '.join(sorted(meshes))}")
+        bm, colour = bmesh.new(), None
+        for o in [meshes[part]] if part is not None else meshes.values():
+            me = o.data.copy()
+            me.transform(o.matrix_world)
+            if o.matrix_world.determinant() < 0:
+                me.flip_normals()
+            bm.from_mesh(me)
+            for m in o.data.materials:
+                shader = m and m.node_tree and next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+                if shader and not colour and not shader.inputs["Base Color"].links:
+                    colour = "".join(f"{round(255 * max(0, min(1, 12.92 * c if c <= .0031308 else 1.055 * c ** (1 / 2.4) - .055))):02x}"
+                                     for c in shader.inputs["Base Color"].default_value[:3])
+        for o in new:
+            bpy.data.objects.remove(o)
+        s = Solid(bm, name or part or path.stem)
+        s.colour = colour
+        if not len(s.me.polygons):
+            raise RecipeError(f"load {file}: no surface in it")
+        s.scale(scale).repair()
+        if s.leaks():
+            raise RecipeError(f"load {file}: {s.leaks()} edges stay open or have more than two faces, even once repaired: close it in Blender first")
+        return s
+
+    def tube(self, path, r, segs=10, bend=0.0, name="tube", cap="flat"):
+        """A round bar along points; bend: radius of its corners; cap="round": half a ball past each end."""
         p = [Vector(q) for q in path]
         if bend:
             p = rounded(p, bend)
@@ -313,6 +605,13 @@ class Kit:
             if 0 < i < len(p) - 1:         # a mitred corner keeps the bar's width
                 rr /= max(.5, math.cos((p[i] - p[i - 1]).angle(p[i + 1] - p[i], 0) / 2))
             rings.append([c + (side * math.cos(2 * math.pi * k / segs) + up * math.sin(2 * math.pi * k / segs)) * rr for k in range(segs)])
+        if cap == "round":
+            for end, c, n in ((0, p[0], -d[0]), (-1, p[-1], d[-1])):
+                rr, base = (r[end] if isinstance(r, (list, tuple)) else r), rings[end]
+                ball = [[c + (q - c) * math.cos(a) + n * rr * math.sin(a) for q in base] for a in (math.radians(w) for w in (30, 60, 84))]
+                rings = rings + ball if end else ball[::-1] + rings
+        elif cap != "flat":
+            raise RecipeError(f"{name}: cap is flat or round, not {cap}")
         return skin(rings, name)
 
     def sack(self, sx, sy, sz, seed=0, name="sack"):
@@ -481,13 +780,90 @@ class Kit:
             rings.append(ring)
         return shell([[Vector(p) + Vector(at) for p in r] for r in rings], thick, name)
 
+    # ---- spread about
+    def scatter(self, solid, on, count, faces="top", seed=0, gap=0.0, size=(.8, 1.2), sink=0.0, upright=False):
+        """Copies of a solid (made standing on z = 0) laid at random on the surface of another: gravel, rivets, debris.
+        faces: top, sides, all, or a function of a face's way out; gap: metres between two middles at least; size: smallest and largest;
+        sink: how deep they sit; upright: they stand straight even on a slope."""
+        rnd = random.Random(seed)
+        fits = {"top": lambda n: n[2] > .7, "sides": lambda n: abs(n[2]) < .5, "all": lambda n: True}.get(faces, faces)
+        if not callable(fits):
+            raise RecipeError(f"scatter: faces is top, sides, all or a function, not {faces}")
+        t = triangles(on)
+        n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+        area = np.linalg.norm(n, axis=1)
+        n /= np.maximum(area, 1e-15)[:, None]
+        good = [i for i in range(len(t)) if area[i] > 1e-12 and fits(tuple(n[i]))]
+        if not good:
+            raise RecipeError(f"scatter on {next(flat([on])).name}: no face there for faces={faces}")
+        out, places = [], []
+        for _ in range(count * 60):
+            if len(out) == count:
+                break
+            i = rnd.choices(good, area[good])[0]
+            u, v = rnd.random(), rnd.random()
+            if u + v > 1:
+                u, v = 1 - u, 1 - v
+            p = Vector(t[i, 0] + u * (t[i, 1] - t[i, 0]) + v * (t[i, 2] - t[i, 0]))
+            if any((p - q).length < gap for q in places):
+                continue
+            places.append(p)
+            way = Vector((0, 0, 1)) if upright else Vector(n[i])
+            s = solid.copy().scale(rnd.uniform(*size)).rot(z=rnd.uniform(0, 360))
+            s.me.transform(Matrix.Translation(p - way * sink) @ Vector((0, 0, 1)).rotation_difference(way).to_matrix().to_4x4())
+            out.append(s)
+        if len(out) < count:
+            raise RecipeError(f"scatter: only {len(out)} of {count} {solid.name} fit {gap} m apart")
+        return out
+
+    # ---- checks, for `assert f.clearance(lid, box) >= .002, "the lid needs room"`: the recipe stops with that message
+    def clearance(self, a, b):
+        """The gap between two solids (or lists of them) in metres, exact; 0 when they touch, cross, or one is inside the other."""
+        return gaps.clearance(triangles(a), triangles(b))
+
+    def connected(self, *solids):
+        """Do they all hold together, 1 mm apart at most?"""
+        left = [triangles(s) for s in flat(solids)]
+        edge = [left.pop()]
+        while edge and left:
+            a = edge.pop()
+            near = [gaps.clearance(a, b) <= .001 for b in left]
+            edge += [b for b, n in zip(left, near) if n]
+            left = [b for b, n in zip(left, near) if not n]
+        return not left
+
+    def grounded(self, *solids, z=0.0):
+        """Is the lowest point at height z, to the millimetre?"""
+        return abs(float(triangles(solids)[:, :, 2].min()) - z) <= .001
+
+    def swing_clear(self, a, b, origin=(0, 0, 0), axis="z", deg=90, steps=24):
+        """The least gap between a and b while a turns round an axis through origin; 0 if it hits. Its start counts too."""
+        t, rest, c = triangles(a), triangles(b), np.array(origin, float)
+        least = np.inf
+        for i in range(steps + 1):
+            q = np.array(Matrix.Rotation(math.radians(deg * i / steps), 3, axis.upper()))
+            least = min(least, gaps.clearance((t - c) @ q.T + c, rest))
+            if not least:
+                break
+        return float(least)
+
+    def slide_clear(self, a, b, way=(1, 0, 0), dist=1.0, steps=24):
+        """The least gap between a and b while a moves `dist` metres along a way; 0 if it hits. Its start counts too."""
+        t, rest, w = triangles(a), triangles(b), np.array(Vector(way).normalized())
+        least = np.inf
+        for i in range(steps + 1):
+            least = min(least, gaps.clearance(t + w * dist * i / steps, rest))
+            if not least:
+                break
+        return float(least)
+
     # ---- the model
     def part(self, solids, look, colour=None, wear=.5, dirt=.5, rust=0.0, smooth=35, name=None, on=None):
         """Adds solids to the model. look: a material of looks.py; colour: "4a5238"; wear, dirt, rust: 0 to 1.
         on: the name of the part it is attached to (or several, or "ground"): checked to the millimetre."""
         on = (on,) if isinstance(on, str) else tuple(on or ())
         for s in flat([solids]):
-            self.parts.append(dict(solid=s, look=look, colour=colour, wear=wear, dirt=dirt, rust=rust, smooth=smooth, name=name or s.name, on=on))
+            self.parts.append(dict(solid=s, look=look, colour=colour or s.colour, wear=wear, dirt=dirt, rust=rust, smooth=smooth, name=name or s.name, on=on))
 
     def mark(self, text=None, at=(0, 0, 0), facing="right", height=None, width=None, image=None, colour=None, wear=.5, on=None, rot=0, stencil=True, font=None, depth=.02):
         """Paints words or a picture on the model, before the wear. at: its middle, on the surface; facing: front, back, left, right or top.
