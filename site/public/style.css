@@ -63,7 +63,7 @@ nav{position:fixed;z-index:20;top:max(12px,env(safe-area-inset-top));left:50%;tr
 #word{position:absolute;inset:0 0 auto;top:calc(50svh - 84px - 10.5vw)}
 #hero{position:absolute;left:50%;translate:-50%;top:58px;height:calc(100% - 284px);width:min(860px,100%);aspect-ratio:auto}
 .pitch{grid-row:2;position:relative;z-index:1;pointer-events:none;display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr) auto;gap:20px clamp(28px,3vw,60px);align-items:end;padding:0 var(--side) clamp(24px,3.4vw,44px)}.pitch a,.pitch button{pointer-events:auto}
-.pitch p{margin:0}.pitch .lead{font-size:18px}.paint p{font-weight:600;font-size:15px;margin-top:14px;text-align:right}
+.pitch p{margin:0}.pitch .lead{font-size:18px}.paint{max-width:240px}.paint p{font-weight:600;font-size:15px;line-height:1.35;margin-top:14px;text-align:right}
 .swatches{display:flex;gap:10px;justify-content:flex-end}.swatches button{padding:0;width:52px;height:52px;border:0;position:relative;background:none}.swatches i{width:40px;height:40px;border-radius:50%;border:3px solid var(--ink);transition:scale .3s var(--ease)}.swatches button[aria-pressed=true]{background:none}.swatches [aria-pressed=true] i{scale:1.22;box-shadow:inset 0 0 0 3px #fff}
 .swatches span{position:absolute;clip-path:inset(50%);white-space:nowrap}
 
