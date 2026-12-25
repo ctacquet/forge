@@ -19,6 +19,7 @@ import gaps
 import marks
 import person
 import rig
+import scan
 import views
 from sketch import Sketch
 
@@ -36,6 +37,7 @@ class Solid:
     """A closed mesh. Operations change it and return it, so that they chain; `copy` first to keep the original."""
 
     colour = None                # what a loaded file says; `part` uses it when the recipe gives none
+    source = None                # the full model a `scan` comes from, with its textures
 
     def __init__(self, bm, name):
         self.name = name
@@ -56,7 +58,7 @@ class Solid:
 
     def copy(self):
         s = object.__new__(Solid)
-        s.name, s.me, s.colour = self.name, self.me.copy(), self.colour
+        s.name, s.me, s.colour, s.source = self.name, self.me.copy(), self.colour, self.source
         return s
 
     # ---- place
@@ -588,25 +590,30 @@ class Kit:
             raise RecipeError(f"hair on {on}: needs a model with bones")
         self.hairs.append(dict(on=on, count=count, long=long, lie=lie, wide=wide, lift=lift, where=where, tone=tone, steps=steps))
 
-    def load(self, file, part=None, scale=1, name=None):
-        """The shape of a file of `ref/` beside the recipe (glb, gltf, obj, stl, ply, fbx), tidied and closed, in metres, its ends up as in the file.
-        part: one object of it, by name. Its plain colour comes along, its textures do not. Often far too fine: `decimate`."""
+    def _opened(self, file, what):
+        """The objects of a file of `ref/`, just brought in."""
         path = Path(file) if Path(file).is_absolute() else Path(self.folder) / file
         kind = path.suffix.lower()
         how = {".glb": lambda p: bpy.ops.import_scene.gltf(filepath=p), ".gltf": lambda p: bpy.ops.import_scene.gltf(filepath=p),
                ".obj": lambda p: bpy.ops.wm.obj_import(filepath=p), ".stl": lambda p: bpy.ops.wm.stl_import(filepath=p),
                ".ply": lambda p: bpy.ops.wm.ply_import(filepath=p), ".fbx": lambda p: bpy.ops.wm.fbx_import(filepath=p)}
         if kind not in how:
-            raise RecipeError(f"load {file}: only {', '.join(sorted(how))}")
+            raise RecipeError(f"{what} {file}: only {', '.join(sorted(how))}")
         if not path.exists():
-            raise RecipeError(f"load {file}: no such file in {path.parent}")
+            raise RecipeError(f"{what} {file}: no such file in {path.parent}")
         was = set(bpy.data.objects)
         try:
             how[kind](str(path))
         except RuntimeError as e:
-            raise RecipeError(f"load {file}: {e}") from None
+            raise RecipeError(f"{what} {file}: {e}") from None
         new = [o for o in bpy.data.objects if o not in was]
         bpy.context.view_layer.update()
+        return new
+
+    def load(self, file, part=None, scale=1, name=None):
+        """The shape of a file of `ref/` beside the recipe (glb, gltf, obj, stl, ply, fbx), tidied and closed, in metres, its ends up as in the file.
+        part: one object of it, by name. Its plain colour comes along, its textures do not. Often far too fine: `decimate`."""
+        new = self._opened(file, "load")
         meshes = {o.name: o for o in new if o.type == "MESH"}
         if part is not None and part not in meshes:
             raise RecipeError(f"load {file}: no part {part}: {', '.join(sorted(meshes))}")
@@ -624,13 +631,31 @@ class Kit:
                                      for c in shader.inputs["Base Color"].default_value[:3])
         for o in new:
             bpy.data.objects.remove(o)
-        s = Solid(bm, name or part or path.stem)
+        s = Solid(bm, name or part or Path(file).stem)
         s.colour = colour
         if not len(s.me.polygons):
             raise RecipeError(f"load {file}: no surface in it")
         s.scale(scale).repair()
         if s.leaks():
             raise RecipeError(f"load {file}: {s.leaks()} edges stay open or have more than two faces, even once repaired: close it in Blender first")
+        return s
+
+    def scan(self, file, size, tris=3000, turn=0, at=(0, 0, 0), name=None):
+        """A finished model of `ref/`, from Tripo or elsewhere, brought down to `tris` triangles. Give it to `part` with the look "scan": it keeps its own
+        colours, shine and fine relief. size: its longest side in metres, or (x, y, z) to stretch it to those; turn: degrees round z, its front to +x;
+        at: where its foot stands. Place it here: moved afterwards, it would lose its textures."""
+        new = self._opened(file, "scan")
+        meshes = [o for o in new if o.type == "MESH" and len(o.data.polygons)]
+        if not meshes:
+            raise RecipeError(f"scan {file}: no surface in it")
+        full = scan.one(meshes)
+        for o in new:
+            bpy.data.objects.remove(o)
+        scan.placed(full, size, turn, at)
+        s = object.__new__(Solid)                           # its faces already look the right way: `Solid` would guess again, wrongly on an open one
+        s.name, s.me = name or Path(file).stem, bpy.data.meshes.new(name or Path(file).stem)
+        s._set(scan.welded(full)).decimate(tris)
+        s.source = full
         return s
 
     def tube(self, path, r, segs=10, bend=0.0, name="tube", cap="flat"):
@@ -930,6 +955,8 @@ class Kit:
             self.rig.index(b)
         on = (on,) if isinstance(on, str) else tuple(on or ())
         for s in flat([solids]):
+            if (look == "scan") != (s.source is not None):
+                raise RecipeError(f"part {name or s.name}: the look \"scan\" goes with f.scan(...), and only with it")
             self.parts.append(dict(solid=s, look=look, colour=colour or s.colour, wear=wear, dirt=dirt, rust=rust, smooth=smooth, name=name or s.name, on=on, bone=bone, soft=soft, follow=follow, views=views))
 
     def mark(self, text=None, at=(0, 0, 0), facing="right", height=None, width=None, image=None, colour=None, wear=.5, on=None, rot=0, stencil=True, font=None, depth=.02):

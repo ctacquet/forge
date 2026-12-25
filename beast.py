@@ -42,7 +42,7 @@ def keyed(t, *keys):
 
 class Beast:
     """joints, each (x, y, z): hips, chest (where the spine ends), neck, head (where it turns), nose; tail: two points; hind and front: the
-    left leg, (top, middle, ankle, sole)."""
+    left leg, (top, middle, ankle, sole), the right one being its mirror; or both, (left, right), for a finished model that stands with one ahead."""
 
     def __init__(self, bones, hips, chest, neck, head, nose, tail, hind, front):
         self.rig = bones
@@ -59,12 +59,14 @@ class Beast:
         bones.bone("tail", tail[0], "hips", tip=tail[1])
         for side, s in SIDES:
             for end, parent, names, leg in (("hind", "hips", ("thigh", "shin", "foot"), hind), ("front", "chest", ("arm", "fore", "hand"), front)):
-                p = [np.array(q, float) * (1, s, 1) for q in leg]
+                both = np.ndim(leg) == 3                 # each its own, as they are
+                p = [np.array(q, float) * (1, 1 if both else s, 1) for q in (leg[s < 0] if both else leg)]
                 up = parent
                 for i, n in enumerate(names):
                     bones.bone(f"{n}_{side}", p[i], up, tip=p[i + 1])
                     up = f"{n}_{side}"
                 self.legs[f"{end}_{side}"] = ([f"{n}_{side}" for n in names], parent, p)
+        self.even = {leg: float(np.mean([self.legs[f"{leg[:-1]}{s}"][2][3][0] for s, _ in SIDES]) - p[3][0]) for leg, (_, _, p) in self.legs.items()}      # to walk level
         self.bones = [n for n in bones.names if n not in ("root", "tail")]
         self.soft = .12 * hips[2]
 
@@ -133,7 +135,8 @@ class Beast:
             else:
                 body = {"body": ((0, 0, 0), (0, 0, bob * math.cos(2 * w) - dip)), "hips": (0, 0, swing * .5 * math.sin(w)), "chest": (0, 0, -swing * .5 * math.sin(w)),
                         "neck": (0, swing * math.sin(2 * w + .6), 0), "head": (0, -swing * .5 * math.sin(2 * w), 0), "tail": (8 * math.sin(w), 0, 0)}
-            return self.stand(body, {leg: self.step(t, at, down, reach, lift, 70 if leg[0] == "h" else 85) for leg, at in lands.items()})
+            feet = {leg: self.step(t, at, down, reach, lift, 70 if leg[0] == "h" else 85) for leg, at in lands.items()}
+            return self.stand(body, {leg: (ahead + self.even[leg], up, tilt) for leg, (ahead, up, tilt) in feet.items()})
         self.add(name, seconds, pose, True, reach / (down * seconds))
 
     def walk(self, reach, seconds=1.0, **more):
