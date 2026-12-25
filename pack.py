@@ -9,15 +9,23 @@ import numpy as np
 from bpy_extras.mesh_utils import mesh_linked_uv_islands
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
+import dmx
+import graph
+import hair
 import looks
+import person
+import views
 from kit import RecipeError, link
+from rig import INCH
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 
 
-def hidden(parts):
-    """Drops the faces buried in another part: nobody sees them, and they would take triangles and texture."""
+def hidden(parts, rig):
+    """Drops the faces buried in another part: nobody sees them, and they would take triangles and texture. Not those that a movement uncovers."""
+    groups = [rig.group(p["bone"] if isinstance(p["bone"], str) else p["bone"][0]) for p in parts]
     trees = []      # one per closed piece, not per part: a face across the gap between two planks of a part is seen
     for owner, p in enumerate(parts):
         for points, faces in pieces(p["solid"].me):
@@ -40,7 +48,7 @@ def hidden(parts):
     for k, p in enumerate(parts):
         me = p["solid"].me
         lo, hi = map(Vector, p["solid"].box())
-        near = [j for j in range(len(trees)) if trees[j][3] != k and all(trees[j][1][i] < hi[i] and trees[j][2][i] > lo[i] for i in range(3))]
+        near = [j for j in range(len(trees)) if trees[j][3] != k and groups[trees[j][3]] == groups[k] and all(trees[j][1][i] < hi[i] and trees[j][2][i] > lo[i] for i in range(3))]
         drop = []
         for f in me.polygons:
             c = f.center
@@ -94,11 +102,11 @@ def assemble(kit, key, width, baked, metal=True, seed=0):
         ob = link(me, p["name"])
         look = (p["look"], p["colour"], p["wear"], p["dirt"], p["rust"])
         mine = [m for m in kit.marks if not m["on"] or p["name"] in m["on"]]
-        kind = (look, tuple(id(m) for m in mine))
+        kind = (look, tuple(id(m) for m in mine), id(p["views"]))
         if p["look"] not in looks.LOOKS:
             raise RecipeError(f"unknown look {p['look']}: {', '.join(looks.LOOKS)}")
         if kind not in made:
-            made[kind] = looks.material(key, *look, width, len(made) * 3.7 + seed * 11.3, metal, min(.3, max(.03, size * .15)), mine) if baked else plain(key, *look, marks=mine)
+            made[kind] = looks.material(key, *look, width, len(made) * 3.7 + seed * 11.3, metal, min(.3, max(.03, size * .15)), mine, p["views"]) if baked else plain(key, *look, marks=mine, seen=p["views"])
         me.materials.clear()
         me.materials.append(made[kind])
         while me.uv_layers:
@@ -112,8 +120,12 @@ def assemble(kit, key, width, baked, metal=True, seed=0):
         axes = np.linalg.svd(c - 0, full_matrices=False)[2]
         g = c @ axes.T / (.45, .022, .022) + [rnd.uniform(0, 90) for _ in range(3)]
         me.attributes.new("grain", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", g.ravel())
+        me.attributes.new("rest", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", v.ravel())
+        me.attributes.new("owner", "INT", "POINT").data.foreach_set("value", np.full(len(v), i))
         me.attributes.new("part", "INT", "FACE").data.foreach_set("value", np.full(len(me.polygons), i))
         me.attributes.new("piece", "FLOAT", "POINT").data.foreach_set("value", np.full(len(v), rnd.random()))
+        if p["views"]:
+            views.lay(me, p["views"])
         select(ob)
         bpy.ops.object.shade_smooth_by_angle(angle=math.radians(p["smooth"]))
         obs.append(ob)
@@ -130,12 +142,14 @@ def assemble(kit, key, width, baked, metal=True, seed=0):
     return ob, set(made.values())
 
 
-def plain(name, look, colour, *_, marks=()):
+def plain(name, look, colour, *_, marks=(), seen=None):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     b = m.node_tree.nodes["Principled BSDF"]
     b.inputs["Base Color"].default_value = looks.rgb(colour or looks.LOOKS[look][0])
     b.inputs["Roughness"].default_value = looks.LOOKS[look][3]
+    if seen:
+        m.node_tree.links.new(views.tone(m.node_tree, seen), b.inputs["Base Color"])
     if marks:
         m.node_tree.links.new(looks.stamp(m.node_tree, tuple(b.inputs["Base Color"].default_value), marks)[0], b.inputs["Base Color"])
     return m
@@ -251,8 +265,34 @@ def finished(ob, key, folder, maps):
     ob.data.polygons.foreach_set("material_index", [0] * len(ob.data.polygons))
 
 
-def obj_text(ob, key):
-    """The game's axes: ModelDoc turns (a, b, c) into (c, a, b), so (y, z, x) is written."""
+def points(ob, name=None):
+    """The points of the model, or one of their attributes."""
+    me = ob.data
+    if name == "owner":
+        out = np.empty(len(me.vertices), int)
+        me.attributes[name].data.foreach_get("value", out)
+        return out
+    out = np.empty(len(me.vertices) * 3)
+    me.vertices.foreach_get("co", out)
+    return out.reshape(-1, 3)
+
+
+def place(ob, at):
+    ob.data.vertices.foreach_set("co", at.ravel())
+    ob.data.update()
+
+
+def spread_out(ob, kit):
+    """Moves the pieces that come apart away from the rest, unturned, so that the inside of a box is not painted dark. Returns the points at rest."""
+    at = points(ob)
+    groups = np.array([kit.rig.group(p["bone"] if isinstance(p["bone"], str) else p["bone"][0]) for p in kit.parts])[points(ob, "owner")]
+    far = np.ptp(at, axis=0).max() * 3 + 1
+    place(ob, at + np.c_[groups * far, groups * 0, groups * 0])
+    return at
+
+
+def corners(ob):
+    """(place, texture place and normal of each different corner; which of them each triangle uses; which point each one is)."""
     me = ob.data
     n = len(me.loops)
     co, at, no, uv = np.empty(len(me.vertices) * 3), np.empty(n, int), np.empty(n * 3), np.empty(n * 2)
@@ -261,34 +301,274 @@ def obj_text(ob, key):
     me.corner_normals.foreach_get("vector", no)
     me.uv_layers["UVMap"].data.foreach_get("uv", uv)
     corner = np.c_[co.reshape(-1, 3)[at].round(5), uv.reshape(-1, 2).round(5), no.reshape(-1, 3).round(3)]
-    corner, index = np.unique(corner, axis=0, return_inverse=True)
+    corner, first, index = np.unique(corner, axis=0, return_index=True, return_inverse=True)
+    index = index.reshape(-1, 3)
+    kept = (index[:, 0] != index[:, 1]) & (index[:, 1] != index[:, 2]) & (index[:, 0] != index[:, 2])
+    return corner, index[kept], at[first]
+
+
+def obj_text(ob, key):
+    """The game's axes: ModelDoc turns (a, b, c) into (c, a, b), so (y, z, x) is written."""
+    corner, index, _ = corners(ob)
     out = [f"# {key}, made by Forge sbox\n"]
     out += [f"v {y:.5f} {z:.5f} {x:.5f}\n" for x, y, z in corner[:, :3]]
     out += [f"vt {u:.5f} {v:.5f}\n" for u, v in corner[:, 3:5]]
     out += [f"vn {y:.3f} {z:.3f} {x:.3f}\n" for x, y, z in corner[:, 5:]]
     out.append(f"usemtl {key}\n")
-    out += ["f " + " ".join(f"{i}/{i}/{i}" for i in t) + "\n" for t in index.reshape(-1, 3) + 1 if len(set(t)) == 3]
+    out += ["f " + " ".join(f"{i}/{i}/{i}" for i in t) + "\n" for t in index + 1]
     return "".join(out)
 
 
-def solid_text(kit, key):
+def solid_text(kit, key, bone=None):
+    """The collision, or the part of it that one bone carries."""
     if not kit.hulls:
         box = [p["solid"].box() for p in kit.parts]
         lo, hi = [min(b[0][i] for b in box) for i in range(3)], [max(b[1][i] for b in box) for i in range(3)]
-        kit.hull(kit.box(*(b - a for a, b in zip(lo, hi)), at=((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2])))
+        kit.hull(kit.box(*(b - a for a, b in zip(lo, hi)), at=((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2])), bone="pelvis" if kit.wearer else "root")
     v, f = [], []
-    for s in kit.hulls:
+    for s, mine in zip(kit.hulls, kit.hull_bones):
+        if bone and mine != bone:
+            continue
         base = len(v) + 1
         v += [tuple(p.co) for p in s.me.vertices]
         f += [[base + i for i in q.vertices] for q in s.me.polygons]
-    return (f"# collision of {key}\n" + "".join(f"v {y:.4f} {z:.4f} {x:.4f}\n" for x, y, z in v) + "usemtl collision\n"
+    k = INCH if bone else 1                              # with a bone, import_scale would move the bone's place too: inches then
+    return (f"# collision of {key}\n" + "".join(f"v {y * k:.4f} {z * k:.4f} {x * k:.4f}\n" for x, y, z in v) + "usemtl collision\n"
             + "".join("f " + " ".join(map(str, t)) + "\n" for t in f))
 
 
-def write(ob, kit, key, assets, folder, surface, material):
-    """Writes the text files; the maps are already there. folder: from Assets; material: the .vmat template."""
+def blocks(name, **said):
+    """A template with as many copies of its repeated block as `each` has lines, between two %% lines."""
+    text = (TEMPLATES / name).read_text(encoding="utf-8")
+    each = said.pop("each", None)
+    if each is not None:
+        head, block, tail = text.split("%%\n")
+        text = head + "".join(Template(block).safe_substitute(e) for e in each) + tail
+    return Template(text).substitute(said)
+
+
+LODS = '''					{
+						_class = "LODGroup"
+						switch_threshold = 0.0
+						auto_simplify_mode = 1
+						auto_reduction = 0.5
+						auto_max_error = 0.02
+						auto_lock_border_vertices = false
+						auto_permissive_simplification = true
+						auto_protect_uv_seams = true
+						auto_prune_isolated_components = false
+						meshes = [  ]
+					},
+					{
+						_class = "LODGroup"
+						switch_threshold = 0.0
+						auto_simplify_mode = 1
+						auto_reduction = 0.5
+						auto_max_error = 0.08
+						auto_lock_border_vertices = false
+						auto_permissive_simplification = true
+						auto_protect_uv_seams = true
+						auto_prune_isolated_components = true
+						meshes = [  ]
+					},
+'''
+LOD = '''					{
+						_class = "LODGroup"
+						switch_threshold = $far
+						meshes = [ "body$n", "hair$n" ]
+					},
+'''
+# with hair, s&box must not simplify by itself: it would cut the locks to crumbs. (from which size on screen, share of the triangles, one lock in how many)
+FAR = ((12.0, .45, 3), (30.0, .16, 9))
+HAIR_MESH = '''					{
+						_class = "RenderMeshFile"
+						name = "$name"
+						filename = "$at_$name.dmx"
+						import_translation = [ 0.0, 0.0, 0.0 ]
+						import_rotation = [ 0.0, 0.0, 0.0 ]
+						import_scale = 1.0
+						align_origin_x_type = "None"
+						align_origin_y_type = "None"
+						align_origin_z_type = "None"
+						parent_bone = ""
+						import_filter =
+						{
+							exclude_by_default = false
+							exception_list = [  ]
+						}
+					},
+'''
+HAIR_PAINT = '''							{
+								from = "$key_hair.vmat"
+								to = "$at_hair.vmat"
+							},
+'''
+
+
+def skins(kit):
+    """Notes the skins that carry hair, before the parts become one."""
+    for h in kit.hairs:
+        me = next(p["solid"].me for p in kit.parts if p["name"] == h["on"])
+        p, no = np.empty(len(me.vertices) * 3), np.empty(len(me.vertices) * 3)
+        me.vertices.foreach_get("co", p)
+        me.vertex_normals.foreach_get("vector", no)
+        me.calc_loop_triangles()
+        h["skin"] = p.reshape(-1, 3), no.reshape(-1, 3), np.array([f.vertices[:] for f in me.loop_triangles])
+
+
+def hairy(ob, kit, links):
+    """The cards of a model and its bones for them, or None: dict(points, uv, normals, triangles, links) and the picture they wear. See hair.py."""
+    if not kit.hairs:
+        return None
+    r, made, inks = np.random.default_rng(5), [], []
+    at, owner = points(ob), points(ob, "owner")
+    names = [p["name"] for p in kit.parts]
+    many = lambda v, q: np.array([v(*p) for p in q.tolist()], float) if callable(v) else np.broadcast_to(np.array(v, float), (len(q), *np.shape(v)))
+    for h in kit.hairs:
+        k = names.index(h["on"])
+        p, no, t = h["skin"]
+        tree = BVHTree.FromPolygons(p.tolist(), t.tolist())
+
+        def nearest(q, p=p, no=no, t=t, tree=tree):
+            on, _, f, _ = tree.find_nearest(Vector(q))
+            a, b, c = p[t[f]]
+            n = np.array(corner_weights(np.array(on), a, b, c)) @ no[t[f]]
+            return np.array(on), n / max(np.linalg.norm(n), 1e-9)
+        roots, out, _ = hair.scattered(p, no, t, h["count"], h["where"], r)
+        if not len(roots):
+            raise RecipeError(f"hair on {h['on']}: where= leaves no place for it")
+        long, wide = many(h["long"], roots) * r.uniform(.75, 1.2, len(roots)), many(h["wide"], roots) * r.uniform(.8, 1.2, len(roots))
+        lie = hair.unit(many(h["lie"], roots)) + r.normal(0, .16, (len(roots), 3))
+        seen = kit.parts[k]["views"]
+        if seen:                                         # the mean of the skin that the lock covers: one pixel says little
+            ink = np.mean([views.colours(seen, roots + r.normal(0, .015, roots.shape), out) for _ in range(16)], 0)
+        else:
+            ink = np.tile(looks.rgb(kit.parts[k]["colour"] or looks.LOOKS[kit.parts[k]["look"]][0])[:3], (len(roots), 1)) * r.uniform(.7, 1.3, (len(roots), 1))
+        tone = many(h["tone"], roots)
+        made.append((roots, out, lie, long, wide, many(h["lift"], roots) * r.uniform(.5, 1.5, len(roots)), nearest, h["steps"], np.flatnonzero(owner == k)))
+        inks.append(ink * tone[:, None])
+    tones, which = hair.palette(np.concatenate(inks))
+    parts, base, first = [], 0, 0
+    for (roots, out, lie, long, wide, lift, nearest, steps, mine) in made:
+        c = hair.cards(roots, out, lie, long, wide, lift, which[first:first + len(roots)], nearest, r, steps)
+        # every card moves as the point of the skin it grows on
+        close = np.array([mine[((at[mine] - q) ** 2).sum(1).argmin()] for q in roots])[c["root"]]
+        parts.append((c["points"], c["uv"], c["normals"], c["triangles"] + base, close, c["root"] + first))
+        base, first = base + len(c["points"]), first + len(roots)
+    co, uv, no, tri, close, root = (np.concatenate(x) for x in zip(*parts))
+    return dict(points=co, uv=uv, normals=no, triangles=tri, root=root, links=(links[0][close], links[1][close]) if links else None, picture=hair.picture(tones))
+
+
+def corner_weights(q, a, b, c):
+    """What each corner of a triangle counts for at a point of it."""
+    u, v, w = b - a, c - a, q - a
+    uu, uv, vv, wu, wv = u @ u, u @ v, v @ v, w @ u, w @ v
+    d = uu * vv - uv * uv
+    if d < 1e-20:
+        return 1.0, 0.0, 0.0
+    y, z = (vv * wu - uv * wv) / d, (uu * wv - uv * wu) / d
+    return 1 - y - z, y, z
+
+
+def shown_hair(made, folder, key):
+    """The cards as an object, for the pictures; and their two maps in the folder."""
+    a = made["picture"]
+    (folder / f"{key}_hair_color.png").write_bytes(hair.png(a[..., :3]))
+    (folder / f"{key}_hair_mask.png").write_bytes(hair.png(a[..., 3]))
+    me = bpy.data.meshes.new("hair")
+    one = len(made["triangles"])
+    me.from_pydata(made["points"].tolist(), [], made["triangles"].tolist())
+    me.uv_layers.new(name="UVMap").data.foreach_set("uv", made["uv"][made["triangles"].ravel()].astype(np.float32).ravel())
+    me.polygons.foreach_set("use_smooth", [True] * one)
+    me.normals_split_custom_set_from_vertices(made["normals"].tolist())
+    ob = link(me, "hair")
+    m = bpy.data.materials.new("hair")
+    m.use_nodes = True
+    N, L = m.node_tree.nodes, m.node_tree.links
+    b, back = N["Principled BSDF"], N.new("ShaderNodeNewGeometry")
+    b.inputs["Roughness"].default_value = .95
+    ink, mask = N.new("ShaderNodeTexImage"), N.new("ShaderNodeTexImage")
+    ink.image, mask.image = (bpy.data.images.load(str(folder / f"{key}_hair_{w}.png"), check_existing=False) for w in ("color", "mask"))
+    mask.image.colorspace_settings.name = "Non-Color"
+    cut = N.new("ShaderNodeMath")                        # as the game does: there or not; and only the face turned to the eye
+    cut.operation, cut.inputs[1].default_value = "GREATER_THAN", .4
+    front = N.new("ShaderNodeMath")
+    front.operation = "MULTIPLY"
+    other = N.new("ShaderNodeMath")
+    other.operation, other.inputs[0].default_value = "SUBTRACT", 1.0
+    L.new(back.outputs["Backfacing"], other.inputs[1])
+    L.new(mask.outputs[0], cut.inputs[0])
+    L.new(cut.outputs[0], front.inputs[0])
+    L.new(other.outputs[0], front.inputs[1])
+    L.new(ink.outputs[0], b.inputs["Base Color"])
+    L.new(front.outputs[0], b.inputs["Alpha"])
+    me.materials.append(m)
+    return ob
+
+
+def lesser(ob, share, links):
+    """(corner, triangles, bones) of the model with fewer triangles, on the same texture."""
+    m = ob.modifiers.new("far", "DECIMATE")
+    m.ratio, m.use_collapse_triangulate = share, True
+    less = bpy.data.objects.new("far", bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get())))
+    ob.modifiers.remove(m)
+    corner, index, which = corners(less)
+    tree = KDTree(len(ob.data.vertices))
+    for i, p in enumerate(points(ob)):
+        tree.insert(p, i)
+    tree.balance()
+    near = np.array([tree.find(p)[1] for p in points(less)])[which]
+    bpy.data.objects.remove(less)
+    return corner, index, (links[0][near], links[1][near])
+
+
+def moving(ob, kit, key, assets, folder, links, wears=None, cards=None):
+    """What a model with bones has more: its mesh with them, its clips, its graph, and a prefab that plays them."""
+    rig, out, at = kit.rig, assets / folder, f"{folder}/{key}"
+    corner, index, which = corners(ob)
+    dmx.mesh(out / f"{key}.dmx", key, rig.bones(), corner[:, :3] * INCH, corner[:, 5:], corner[:, 3:5], index, (links[0][which], links[1][which]), key)
+    if cards:
+        dmx.mesh(out / f"{key}_hair.dmx", f"{key}_hair", rig.bones(), cards["points"] * INCH, cards["normals"], cards["uv"], cards["triangles"], cards["links"], f"{key}_hair")
+        for n, (_, share, one) in enumerate(FAR, 1):
+            c, f, bones = lesser(ob, share, links)
+            dmx.mesh(out / f"{key}_body{n}.dmx", key, rig.bones(), c[:, :3] * INCH, c[:, 5:], c[:, 3:5], f, bones, key)
+            p, f = hair.fewer(cards, one)
+            dmx.mesh(out / f"{key}_hair{n}.dmx", f"{key}_hair", rig.bones(), p * INCH, cards["normals"], cards["uv"], f, cards["links"], f"{key}_hair")
+    skel = person.SKEL if kit.wearer else f"{at}.skel"
+    files = {} if kit.wearer else {f"{key}.skel": graph.skeleton(f"{at}.dmx")}
+    clips = {}
+    for c in rig.clips.values():
+        rig.write_clip(out / f"{key}_{c.name}.dmx", c)
+        files[f"{key}_{c.name}.anim"] = graph.animation(f"{at}_{c.name}.dmx", skel)
+        clips[c.name] = f"{at}_{c.name}.anim", c.loop
+    if kit.wearer:
+        if rig.graph:
+            files[f"{key}.ag"] = graph.written(rig.graph, person.MODEL, skel, clips)
+        files[f"{key}.clothing"] = graph.clothing(key, f"{at}.vmdl", wears or {})
+        files[f"{key}.prefab"] = graph.worn(key, f"{at}.vmdl", person.MODEL, f"{at}.ag" if rig.graph else person.GRAPH)
+    elif rig.graph:
+        files[f"{key}.ag"] = graph.written(rig.graph, f"{at}.vmdl", f"{at}.skel", clips)
+        files[f"{key}.prefab"] = graph.prefab(key, f"{at}.vmdl", f"{at}.ag")
+    return files
+
+
+def write(ob, kit, key, assets, folder, surface, material, links=None, wears=None, cards=None):
+    """Writes the text files; the maps are already there. folder: from Assets; material: the .vmat template; links: the bones of each point."""
     said = dict(key=key, folder=folder, surface=surface)
-    for name, text in ((f"{key}.obj", obj_text(ob, key)), (f"{key}_col.obj", solid_text(kit, key)),
-                       (f"{key}.vmdl", Template((TEMPLATES / "model.vmdl").read_text(encoding="utf-8")).substitute(said)),
-                       (f"{key}.vmat", Template(Path(material).read_text(encoding="utf-8")).substitute(said))):
+    solid = solid_text(kit, key)                         # first: it makes the box of a recipe without hull
+    if links:
+        held = list(dict.fromkeys(kit.hull_bones))
+        at = f"{folder}/{key}"
+        names = ["hair", *(f"{w}{n}" for n in range(1, len(FAR) + 1) for w in ("body", "hair"))]
+        said_more = dict(hair_mesh="".join(HAIR_MESH.replace("$at", at).replace("$name", n) for n in names) if cards else "",
+                         lods="".join(LOD.replace("$far", str(far)).replace("$n", str(n)) for n, (far, _, _) in enumerate(FAR, 1)) if cards else LODS, hair_material=HAIR_PAINT.replace("$key", key).replace("$at", at) if cards else "",
+                         hair_shown=', "hair"' if cards else "")
+        files = {f"{key}.vmdl": blocks("rigged.vmdl", **said, **said_more, each=[dict(bone=b) for b in held]), **moving(ob, kit, key, assets, folder, links, wears, cards),
+                 **{f"{key}_col_{b}.obj": solid_text(kit, key, b) for b in held}}
+        if cards:
+            files[f"{key}_hair.vmat"] = Template((TEMPLATES / "hair.vmat").read_text(encoding="utf-8")).substitute(said)
+    else:
+        files = {f"{key}.vmdl": blocks("model.vmdl", **said)}
+    files.update({f"{key}.obj": obj_text(ob, key), f"{key}_col.obj": solid, f"{key}.vmat": Template(Path(material).read_text(encoding="utf-8")).substitute(said)})
+    for name, text in files.items():
         (assets / folder / name).write_text(text, encoding="utf-8", newline="\n")

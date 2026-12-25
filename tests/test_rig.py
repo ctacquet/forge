@@ -1,0 +1,276 @@
+"""Bones, clips and the files of AnimGraph 2, without Blender."""
+import json
+import struct
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import numpy as np  # noqa: E402
+
+import beast  # noqa: E402
+import dmx  # noqa: E402
+import flesh  # noqa: E402
+import graph  # noqa: E402
+import hair  # noqa: E402
+import rig  # noqa: E402
+
+
+def read(path):
+    """The elements of a binary DMX: [(type, name, {attribute: value})]; a reader apart from the writer, to catch a slip in either."""
+    b = Path(path).read_bytes()
+    at = b.index(b"\0") + 1
+
+    def take(form):
+        nonlocal at
+        v = struct.unpack_from("<" + form, b, at)
+        at += struct.calcsize("<" + form)
+        return v if len(v) > 1 else v[0]
+
+    def text():
+        nonlocal at
+        end = b.index(b"\0", at)
+        s, at = b[at:end].decode(), end + 1
+        return s
+    assert take("i") == 0
+    words = [text() for _ in range(take("i"))]
+    heads = []
+    for _ in range(take("i")):
+        heads.append(take("ii"))
+        at += 16
+    forms = {1: "i", 2: "i", 3: "f", 4: "?", 7: "i", 8: "4B", 9: "2f", 10: "3f", 11: "4f", 13: "4f"}
+
+    def value(kind, listed):
+        nonlocal at
+        if kind == 5:
+            return text() if listed else words[take("i")]
+        if kind == 6:
+            n = take("i")
+            at += n
+            return b[at - n:at]
+        return take(forms[kind])
+    out = []
+    for kind, name in heads:
+        said = {}
+        for _ in range(take("i")):
+            n, t = take("iB")
+            said[words[n]] = value(t, False) if t < 32 else [value(t - 32, True) for _ in range(take("i"))]
+        out.append((words[kind], words[name], said))
+    assert at == len(b)
+    return out
+
+
+class Moves(unittest.TestCase):
+    def setUp(self):
+        self.rig = rig.Rig()
+        self.rig.bone("arm", (1, 0, 0), tip=(2, 0, 0))
+        self.rig.bone("hand", (2, 0, 0), parent="arm", tip=(3, 0, 0))
+
+    def test_a_child_follows_and_turns_with_its_parent(self):
+        r = self.rig
+        r.clip("up", 1, {"arm": [(0, (0, 0, 0)), (1, (0, -90, 0))], "hand": [(0, (0, 0, 0)), (1, (0, 0, 90))]})
+        p = np.array([[3.0, 0, 0]])
+        links = r.weights(p, np.array([0]), ["hand"])
+        np.testing.assert_allclose(r.posed(p, links, None, 0), p, atol=1e-9)
+        # the arm points up: the hand is 1 m above; its own turn about z comes first, so it points left
+        np.testing.assert_allclose(r.posed(p, links, r.clips["up"], 1), [[1, 1, 1]], atol=1e-9)
+
+    def test_a_point_is_shared_between_the_nearest_bones(self):
+        index, w = self.rig.weights(np.array([[1.5, .1, 0], [2, .1, 0], [2.9, .1, 0]]), np.zeros(3, int), [("arm", "hand")])
+        np.testing.assert_allclose(w.sum(1), 1)
+        self.assertEqual([index[0, w[0].argmax()], index[2, w[2].argmax()]], [1, 2])
+        np.testing.assert_allclose(sorted(w[1])[-2:], [.5, .5])
+
+    def test_quaternions(self):
+        for rot in ((0, 0, 0), (180, 0, 0), (0, -107, 0), (20, 30, 200)):
+            m = rig.turned(rot)
+            x, y, z, w = dmx.quat(m)
+            np.testing.assert_allclose([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                                        [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]], m, atol=1e-9)
+
+    def test_what_is_wrong_is_said(self):
+        r = self.rig
+        for bad in (lambda: r.bone("arm", (0, 0, 0)), lambda: r.bone("x", (0, 0, 0), parent="leg"), lambda: r.clip("c", 1, {"leg": [(0, (0, 0, 0))]})):
+            with self.assertRaises(rig.RigError):
+                bad()
+        r.clip("jumps", 1, {"arm": [(0, (0, 0, 0)), (1, (0, 40, 0))]}, loop=True)
+        p = np.array([[2.0, 0, 0]])
+        errors, warnings = r.problems(p, r.weights(p, np.array([0]), ["arm"]))
+        self.assertIn("jumps loops, but its end is 684 mm", errors[0])
+        self.assertIn("under the ground", warnings[0])
+        self.assertIn("no graph", warnings[1])
+
+    def test_clip_file(self):
+        r = self.rig
+        r.clip("up", .5, {"arm": dict(rot=[(0, (0, 0, 0)), (.5, (0, 0, 90))], move=[(0, (0, 0, 0)), (.5, (0, 0, 1))])})
+        with tempfile.TemporaryDirectory() as folder:
+            r.write_clip(Path(folder) / "a.dmx", r.clips["up"])
+            made = read(Path(folder) / "a.dmx")
+        logs = {name: made[said["log"]][2] for kind, name, said in made if kind == "DmeChannel"}
+        layer = {k: made[v["layers"][0]][2] for k, v in logs.items()}
+        self.assertEqual(len(layer["arm_p"]["values"]), 16)
+        self.assertEqual(layer["arm_p"]["times"][-1], 5000)
+        np.testing.assert_allclose(layer["arm_p"]["values"][-1], (39.37, 0, 39.37), rtol=1e-5)
+        np.testing.assert_allclose(layer["arm_o"]["values"][-1], (0, 0, .5 ** .5, .5 ** .5), atol=1e-6)
+
+    def test_mesh_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            links = np.array([[1, 0, 0, 0]] * 3), np.array([[1.0, 0, 0, 0]] * 3)
+            dmx.mesh(Path(folder) / "a.dmx", "a", self.rig.bones(), np.eye(3), np.eye(3), np.zeros((3, 2)), np.array([[0, 1, 2]]), links, "a")
+            made = read(Path(folder) / "a.dmx")
+        data = next(said for kind, _, said in made if kind == "DmeVertexData")
+        self.assertEqual(data["blendindices$0"][:4], [2, 1, 1, 1])                   # 0 is the model, 1 the root
+        self.assertEqual(next(said for kind, _, said in made if kind == "DmeFaceSet")["faces"], [0, 1, 2, -1])
+        joints = {name: [made[i][1] for i in said["children"]] for kind, name, said in made if kind == "DmeJoint"}
+        self.assertEqual(joints, {"root": ["arm"], "arm": ["hand"], "hand": []})
+
+
+class Beasts(unittest.TestCase):
+    def setUp(self):
+        self.rig = rig.Rig()
+        self.b = beast.Beast(self.rig, (-.44, 0, .60), (.26, 0, .60), (.36, 0, .66), (.56, 0, .63), (.91, 0, .44), ((-.62, 0, .64), (-.70, 0, .40)),
+                             ((-.44, .11, .54), (-.36, .125, .35), (-.52, .125, .20), (-.47, .125, 0)), ((.28, .115, .48), (.23, .125, .33), (.28, .125, .17), (.29, .125, 0)))
+
+    def soles(self, clip, t):
+        places, turns = self.rig.world(clip, t)
+        out = {}
+        for leg, (names, _, p) in self.b.legs.items():
+            i = self.rig.index(names[2])
+            out[leg] = places[i] + turns[i] @ (p[3] - p[2])
+        return out
+
+    def test_standing_still_is_the_shape_that_was_drawn(self):
+        for name, (turn, move) in self.b.stand({}, {}).items():
+            np.testing.assert_allclose((*turn, *move), 0, atol=.5, err_msg=name)
+
+    def test_a_foot_that_is_down_goes_with_the_ground(self):
+        self.b.walk(.40, 1.0)
+        self.b.run(.60, .5)
+        for name, clip in self.rig.clips.items():
+            speed, kept = self.b.speeds[name], 0
+            for f in range(100):
+                a, b = self.soles(clip, f / 100), self.soles(clip, (f + 1) / 100)
+                for leg in a:
+                    self.assertGreater(a[leg][2], -.002, f"{name} {leg}")
+                    if a[leg][2] < .001 and b[leg][2] < .001:
+                        kept += 1
+                        self.assertAlmostEqual((a[leg] - b[leg])[0] / (clip.seconds / 100), speed, delta=speed * .06, msg=f"{name} {leg} {f}")
+            self.assertGreater(kept, 85)          # 4 feet x 100 x its part of the cycle, less the end of a gallop, on tiptoe
+
+    def test_its_graph(self):
+        self.b.idle()
+        self.b.walk(.40, 1.0)
+        self.b.attack()
+        self.b.death()
+        self.b.play()
+        said = json.loads(graph.written(self.rig.graph, "a.vmdl", "a.skel", {n: (n + ".anim", c.loop) for n, c in self.rig.clips.items()}))
+        self.assertEqual([p["Name"] for p in said["parameters"]], ["move_groundspeed", "b_dead", "b_attack"])
+        known, asked = links(said)
+        self.assertEqual(len(known), len(set(known)))
+        self.assertLessEqual({a for a in asked if a}, set(known))
+
+
+def links(said):
+    """(identifiers given, identifiers asked for) in a graph."""
+    known, asked = [], []
+
+    def walk(v):
+        if isinstance(v, list):
+            for x in v:
+                walk(x)
+        elif isinstance(v, dict):
+            if set(v) == {"Identifier", "Output"}:
+                asked.append(v["Identifier"])
+            elif "Identifier" in v:
+                known.append(v["Identifier"])
+            asked.extend([v["ParameterIdentifier"]] if "ParameterIdentifier" in v else [])
+            for x in v.values():
+                walk(x)
+    walk(said)
+    return known, asked
+
+
+class Hair(unittest.TestCase):
+    def cards(self):
+        """Two locks lying back on a flat ground."""
+        flat = lambda q: (np.array([q[0], q[1], 0]), np.array([0.0, 0, 1]))
+        up = np.array([[0.0, 0, 1]] * 2)
+        return hair.cards(np.array([[0.0, 0, 0], [1, 0, 0]]), up, np.array([[-1.0, 0, 0]] * 2), [.1, .2], [.03, .03], [.3, .3], [0, 4], flat, np.random.default_rng(1), 2)
+
+    def test_both_faces_share_their_normals(self):
+        c = self.cards()
+        self.assertEqual((len(c["points"]), len(c["triangles"])), (24, 16))
+        self.assertTrue(np.allclose(c["normals"][:6], c["normals"][6:12]))
+        a, b = c["triangles"][0], c["triangles"][4]
+        way = lambda t: np.cross(c["points"][t[1]] - c["points"][t[0]], c["points"][t[2]] - c["points"][t[0]])
+        self.assertTrue(np.allclose(way(a), -way(b)))
+
+    def test_lies_back_and_leaves_the_skin(self):
+        p = self.cards()["points"][:6]
+        self.assertTrue((np.diff(p[::2, 0]) < 0).all() and (np.diff(p[::2, 2]) > 0).all())
+        self.assertLess(p[0, 2], 0)                                  # rooted in the skin
+
+    def test_picture(self):
+        a = hair.picture(np.full((hair.TONES, 3), .2))
+        self.assertTrue(all(n & (n - 1) == 0 for n in a.shape[:2]), a.shape)         # s&box refuses any other
+        self.assertEqual(a.shape, (hair.LONG, hair.STRIP * hair.SHAPES * hair.TONES, 4))
+        self.assertLess(a[:6, :, 3].mean(), 90)                      # no straight edge at the roots
+        self.assertLess(a[-3:, :, 3].mean(), 20)
+
+    def test_from_afar(self):
+        """Whole locks go, none is cut."""
+        c = self.cards()
+        p, t = hair.fewer(c, 2)
+        self.assertEqual((len(t), set(c["root"][t.ravel()])), (8, {0}))
+        self.assertGreater(np.linalg.norm(p[1] - p[0]), np.linalg.norm(c["points"][1] - c["points"][0]) * 1.3)
+
+    def test_palette(self):
+        inks = np.concatenate([np.full((9, 3), v) for v in (.1, .2, .3, .4)])
+        tones, which = hair.palette(inks)
+        self.assertTrue(np.allclose(tones[which], inks))
+
+
+class Flesh(unittest.TestCase):
+    def test_front_and_back(self):
+        """A leg thicker behind than in front, wide of its own, its end cut flat."""
+        leg = flesh.Limb([(0, 0, 1, .1, .2, .3), (0, 0, 0, .1, .2, .3)], (1, 0, 0), end=.01)
+        far = leg.far(np.array([[.2, 0, .5], [-.3, 0, .5], [0, .1, .5], [0, 0, -.01], [0, 0, .5]]))
+        self.assertTrue(np.allclose(far[:4], 0, atol=1e-6) and far[4] < 0)
+
+    def test_no_shared_edge(self):
+        """A thin wall left by a cut: every edge still has two faces."""
+        plate = flesh.Limb([(0, 0, 0, .2, .02, .02), (0, 0, .4, .2, .02, .02)], (1, .4, 0))
+        cup = flesh.Limb([(.02, .0, .1, .1, .03, .03), (.02, .0, .3, .1, .03, .03)], (1, .4, 0), .01, True)
+        _, q = flesh.surface([plate, cup], .01, .011)
+        count = {}
+        for f in q.tolist():
+            for a, b in zip(f, f[1:] + f[:1]):
+                count[min(a, b), max(a, b)] = count.get((min(a, b), max(a, b)), 0) + 1
+        self.assertEqual(set(count.values()), {2})
+
+
+class Gaits(unittest.TestCase):
+    def test_paces(self):
+        """Each clip is said slower and faster, in order, and one takes over from the other within a fifth."""
+        said = [(n, s * f) for n, s, f in graph.paces([("idle", 0), ("walk", .62), ("run", 4.0)])]
+        speeds = [s for _, s in said]
+        self.assertEqual(speeds, sorted(speeds))
+        last, first = max(s for n, s in said if n == "walk"), min(s for n, s in said if n == "run")
+        self.assertLess(first / last, 1.2)
+
+
+class Graphs(unittest.TestCase):
+    def test_links_lead_somewhere(self):
+        text = graph.written(("toggle", "b_open", "open", "close"), "a.vmdl", "a.skel", {"open": ("o.anim", False), "close": ("c.anim", False)})
+        said = json.loads(text)
+        known, asked = links(said)
+        self.assertEqual(len(known), len(set(known)))
+        self.assertLessEqual({a for a in asked if a}, set(known))
+        self.assertEqual(said["nodes"][0]["DefaultState"], "Rest")
+        self.assertEqual(text, graph.written(("toggle", "b_open", "open", "close"), "a.vmdl", "a.skel", {"open": ("o.anim", False), "close": ("c.anim", False)}))
+
+
+if __name__ == "__main__":
+    unittest.main()

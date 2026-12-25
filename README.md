@@ -2,7 +2,7 @@
 
 Une recette de 20 à 50 lignes donne tout ce que s&box attend : forme, textures peintes et usées, vrai métal, creux ombrés, relief, collision, versions de loin, `.vmdl` et `.vmat`.
 Elle se construit dans Blender et marche pour n'importe quel projet s&box.
-Pour les objets fixes. Pas pour ce qui bouge ou se tient en main, ni pour ce qui se sculpte (visage, animal).
+Pour les objets fixes, ceux dont des pièces bougent (coffre, porte, levier), et les animaux, animés par AnimGraph 2. Un animal part toujours d'images : [ANIMAUX.md](ANIMAUX.md) donne la méthode et les demandes à faire à Nano Banana 3.
 
 ## Installer
 
@@ -119,6 +119,60 @@ def make(f):
 - **Variantes** : `make(f, colour="4a5238", rust=.35)` et `VARIANTS = {"rusty": dict(rust=1)}`. Les noms en minuscules vont à `make`, ceux en majuscules remplacent un réglage (`SIZE`, `TRIS`, `SEED` pour une autre usure).
 - Autres réglages : `CLOSE = [(x, y, z, largeur)]` (choisir les gros plans), `WEAR_WIDTH` (largeur de l'usure), `HANGS = True` (objet suspendu ou en morceaux : ne pas chercher de pièce en l'air).
 
+## Ce qui bouge
+
+Exemple complet : `recipes/chest.py`. Dans `make(f)` :
+
+```python
+f.bone("lid", at=(-.286, 0, .36), apart=True)            # l'os tourne autour de ce point ; un parent et une pointe sont possibles
+f.part(planche, "wood", bone="lid")                      # la pièce suit cet os (sinon : "root", qui ne bouge pas)
+f.hull(couvercle, bone="lid")                            # sa collision aussi
+f.clip("open", .9, {"lid": [(0, (0, 0, 0)), (.9, (0, -107, 0))]})      # secondes, puis degrés autour de x, y, z
+f.clip("close", .7, {"lid": [(0, (0, -107, 0)), (.7, (0, 0, 0))]})
+f.toggle("b_open", on="open", off="close")
+```
+
+- **`bone(nom, at, parent="root", tip=None, apart=False)`** : `apart=True` pour ce qui découvre un intérieur en bougeant (couvercle, porte, tiroir). Les faces cachées dessous sont gardées, et peintes comme si c'était ouvert.
+- **`part(..., bone=("a", "b"))`** : la pièce plie entre plusieurs os, chaque point suit les plus proches (quatre au plus).
+- **`clip(nom, secondes, gestes, loop=False, ease="smooth")`** : pour glisser au lieu de tourner, `{"lid": dict(move=[(0, (0, 0, 0)), (1, (.3, 0, 0))])}`, en mètres. Une fonction du temps (de 0 à 1) marche aussi.
+- **`toggle(paramètre, on=, off=)`** : au repos, l'objet est à la fin de `off`. **`play(clip)`** : ce clip en continu (ventilateur, drapeau).
+- Une boucle qui saute est une erreur ; une pièce qui passe sous le sol, un avertissement. Pour ce qui frotte : `swing_clear`.
+
+Images en plus : `.forge/<nom>_clips.png` (six moments de chaque clip) et `.forge/<nom>_<clip>.gif`.
+Fichiers en plus, dans le dossier du modèle : `.dmx` (forme avec os, et un par clip), `.skel`, `.anim`, `.ag` (le graphe) et `.prefab`, l'objet prêt à poser dans une scène, dont la collision suit les pièces. Dans le jeu :
+
+```csharp
+Renderer.Animation.Parameters.Set( "b_open", true );
+```
+
+C'est l'interface d'AnimGraph 2. L'ancienne, `Renderer.Set( "b_open", true )`, ne fait rien ici.
+
+## Habiller et animer l'humain de s&box
+
+Le corps reste celui de s&box, lu dans le jeu installé (trouvé tout seul par Steam, sinon `"game"` dans `forge.json`) : Forge n'écrit que le vêtement et les gestes. Exemple : `recipes/field_jacket.py`.
+
+- **`b = f.person()`**, en premier, puis **`f.cloth("torso", "arms", "legs", cuts=[...], gap=.012)`** : un vêtement taillé dans la peau de ces zones, décollé d'elle. Chaque coupe `(place, direction)` enlève ce qui est au-delà ; `b.across("arm_lower_L", "hand_L", .92)` donne celle d'une manche. Prendre aussi la zone voisine (ici `legs`) et couper droit, sinon l'ourlet suit la peau.
+- **`f.part(..., bone=b.bones, soft=.02)`** : la pièce suit le corps.
+- **`b.gesture("wave", 2.4, [(0, {}), (.5, dict(right=(.2, -.3, 1.64), right_fist=0)), ...])`** : des poses à des instants, la main va à une place en mètres, le coude se plie seul. Joué sur le haut du corps par `b_wave`, pendant que les jambes marchent. `Parameters.Trigger("b_wave")` le joue une fois, `Set(..., true)` le répète.
+- Fichiers en plus : `.clothing`, `.prefab` (l'humain habillé) et `.ag` (ses gestes par-dessus son graphe).
+
+Essai en cours : les gestes marchent dans s&box, la coupe de la veste reste à soigner.
+
+## Un lieu à parcourir
+
+`python ../forge scene clearing` écrit une scène s&box complète depuis `scenes/clearing.py` (les siennes vont dans `forge/scenes/` du projet) : sol et collines, herbe, ciel, soleil, brume, pluie, objets posés sur le sol et joueur habillé. Faire les objets avec `make` d'abord.
+
+```python
+def scene(s):
+    s.ground(size=70, hills=1.1, flat=[(0, 0, 3.5)])       # mètres ; `flat` : des endroits plats
+    s.sky("sunrise")                                       # day, overcast, sunrise, night
+    s.put("chest", 1.2, .6, turn=200)
+    s.grass(per_m2=9)
+    s.rain(.5)                                             # ou s.snow()
+    s.player(-4.5, -3, turn=35)
+    s.camera(-4.6, -5.4, up=1.6, look=(2, 1.2, .5))
+```
+
 ## Ce que `check` trouve
 
 | Erreur | Ce que voit le joueur |
@@ -137,22 +191,24 @@ Il lit le `.obj` seul : il ne sait pas ce que la matière cache, ni ce que s&box
 
 ## Fichiers
 
-`kit.py` formes, `sketch.py` croquis, `blend.py` fondus, `gaps.py` distances exactes, `drawing.py` plan coté, `looks.py` matières, `marks.py` marquages, `pack.py` dépliage, cuisson et fichiers s&box, `sheet.py` images, `build.py` ce qui tourne dans Blender, `audit.py` contrôles (sans Blender), `compare.py` comparaison aux références (sans Blender), `common.py` projet et réglages, `templates/` textes des `.vmdl` et `.vmat`, `recipes/` cinq exemples (`water_pump` montre croquis, fondus, `sweep`, `scatter` et `swing_clear`).
-Tests : `python tests/test_forge.py`, sans Blender ; `python tests/test_shapes.py`, qui lance Blender lui-même.
+`kit.py` formes, `sketch.py` croquis, `blend.py` fondus, `gaps.py` distances exactes, `drawing.py` plan coté, `looks.py` matières, `marks.py` marquages, `pack.py` dépliage, cuisson et fichiers s&box, `sheet.py` images, `build.py` ce qui tourne dans Blender, `rig.py` os et clips, `dmx.py` et `graph.py` leurs fichiers, `motion.py` leurs images, `flesh.py` corps sculptés, `views.py` peau peinte par des images, `hair.py` poils découpés, `beast.py` gestes d'un quadrupède, `scene.py` lieux (essai), `audit.py` contrôles (sans Blender), `compare.py` comparaison aux références (sans Blender), `common.py` projet et réglages, `templates/` textes des `.vmdl` et `.vmat`, `recipes/` les exemples (`chest` s'ouvre, `boar` est un sanglier qui marche, court, charge et meurt, `water_pump` montre croquis, fondus, `sweep`, `scatter` et `swing_clear`).
+Tests : `python tests/test_forge.py` et `python tests/test_rig.py`, sans Blender ; `python tests/test_shapes.py`, qui lance Blender lui-même.
 
 ## Vu dans s&box
 
 Le 24/12/2026, moteur 26.12.18, dans un projet vierge avec les réglages par défaut : `weapon_crate` et la caisse de munitions du README compilent, à la bonne taille, avec leur collision et deux versions de loin.
 Le 25/12/2026, même moteur : `jerrycan`, `jerrycan:rusty` et `barrel` compilent, à la bonne taille, avec leur collision ; le métal reflète le ciel et les creux sont ombrés.
 Le même jour : `jerrycan` et `weapon_crate` avec leurs marquages, lisibles, à l'endroit et sur les bons côtés. Les textures fines arrivent avec un léger retard : une capture prise trop tôt est floue.
-Pas encore vu dans s&box : `water_pump`, `basket`, `tarp`, `cover`, un marquage fait d'un logo, et ces objets avec un shader à soi.
+Le même jour : `chest` s'ouvre et se ferme, sa collision suit le couvercle ; `boar` marche, court, charge et meurt sans que ses pieds glissent, son poil est découpé, et ses versions de loin gardent des mèches entières. La scène `clearing` s'ouvre et se joue, avec ses valeurs de lumière, de brume et de pluie réglées à l'œil dans le moteur.
+En cours d'essai : la veste et les gestes de l'humain (`field_jacket`), dont le col reste à reprendre.
+Pas encore vu dans s&box : les ciels `day`, `overcast` et `night`, `water_pump`, `basket`, `tarp`, `cover`, un marquage fait d'un logo, et ces objets avec un shader à soi.
 
 s&box ne signale pas un nom de réglage faux dans un `.vmat` : il compile, et la texture manque sans un mot. Après un changement de `templates/`, regarder le modèle dans le moteur, dans une scène avec un ciel (sans reflets, le métal est noir).
 
 ## Origine
 
 La façon de travailler (recette courte, contrôles expliqués en mots, aperçu rapide) vient de [Bob](https://github.com/Bndrwe/bob), sous licence MIT ; Forge sbox est écrit à part, en Python pour Blender.
-Le 25/12/2026, les nouveautés de Bob 1.3 utiles à un objet fixe ont été réécrites ici : croquis, fondus, découpes groupées, contrôles de jeu, `scatter`, `load`, plan coté. Laissés de côté : les formats STEP, USDZ et autres (s&box lit le `.obj`), les squelettes en FBX (Forge ne fait que des objets fixes). Le dépliage de Bob existait déjà.
+Le 25/12/2026, les nouveautés de Bob 1.3 utiles à un objet fixe ont été réécrites ici : croquis, fondus, découpes groupées, contrôles de jeu, `scatter`, `load`, plan coté. Laissés de côté : les formats STEP, USDZ et autres (s&box lit le `.obj`), les squelettes en FBX (Forge écrit les siens en DMX). Le dépliage de Bob existait déjà.
 
 ## Licence
 

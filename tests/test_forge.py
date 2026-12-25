@@ -203,7 +203,7 @@ class Forge(unittest.TestCase):
                 common.variant(module, name, which)
             tree = ast.parse(path.read_text(encoding="utf-8"))
             names = {t.id for n in tree.body if isinstance(n, ast.Assign) for t in n.targets} | {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
-            self.assertTrue(ast.get_docstring(tree) and {"SIZE", "TRIS", "make"} <= names, path.name)
+            self.assertTrue(ast.get_docstring(tree) and {"TRIS", "make"} <= names and names & {"SIZE", "WEARS"}, path.name)
 
     def test_project(self):
         """Found from a folder inside it; its settings, its own recipes and its own surfaces count."""
@@ -226,8 +226,9 @@ class Forge(unittest.TestCase):
 
     def test_templates(self):
         """Every blank of a template is one that pack.write fills."""
+        more = {"rigged.vmdl": dict(bone="b", hair_mesh="", hair_material="", hair_shown="", lods="")}
         for path in [*(ROOT / "templates").iterdir(), ROOT / "examples/own_shader/my_shader.vmat"]:
-            text = Template(path.read_text(encoding="utf-8")).substitute(key="k", folder="f", surface="s")
+            text = Template(path.read_text(encoding="utf-8")).substitute(key="k", folder="f", surface="s", **more.get(path.name, {}))
             self.assertNotIn("$", text, path.name)
 
 

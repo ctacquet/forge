@@ -51,12 +51,12 @@ class Project:
         self.assets = self.root and self.root / "Assets"
         path = Path(config).resolve() if config else self.root and self.root / "forge.json"
         said = json.loads(path.read_text(encoding="utf-8")) if config or path and path.exists() else {}
-        unknown = set(said) - {"folder", "prefix", "material", "recipes", "metal"}
+        unknown = set(said) - {"folder", "prefix", "material", "recipes", "metal", "game"}
         if unknown:
             sys.exit(f"{path}: unknown setting {', '.join(sorted(unknown))}")
         self.folder, self.prefix = said.get("folder", "models/props").strip("/"), said.get("prefix", "")
         self.material = path.parent / said["material"] if "material" in said else HERE / "templates" / "complex.vmat"
-        self.metal = said.get("metal", True)
+        self.metal, self.game = said.get("metal", True), said.get("game")
         self.sources = [HERE / "recipes"] + ([self.root / said.get("recipes", "forge")] if self.root else [])
         self.work = (self.root or Path.cwd()) / ".forge"      # pictures and quick looks: never in Assets
 

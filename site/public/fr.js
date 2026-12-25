@@ -54,7 +54,7 @@ export default {
   'a.u': "C'est une illustration, pas une preuve : la même IA a fait les deux, l'une après l'autre, en sachant qu'elles seraient comparées. Aucune n'a encore été essayée dans s&amp;box.",
   'l.h': "Ce qu'elle fait bien aujourd'hui", 'l.1': 'Elle est faite pour', 'l.1a': 'Caisses, bidons, tonneaux, paniers, pompes', 'l.1b': 'Bâches, cordes, sacs de sable', 'l.1c': 'Tout décor qui se construit avec des pièces', 'l.1d': "Ce qui s'ouvre ou tourne : coffre, porte, levier",
   'l.2': "Elle n'est pas faite pour", 'l.2a': "Les personnages humains", 'l.2b': 'Les armes et objets tenus en main', 'l.2c': "Ce qui se sculpte sans image de départ",
-  'l.3': 'Essayés dans s&amp;box', 'l.3a': "Jerrycan, caisse d'armes, tonneau, caisse de munitions, coffre", 'l.3b': 'Pas encore : pompe à eau, panier, bâches, un logo en marquage',
+  'l.3': 'Essayés dans s&amp;box', 'l.3a': "Jerrycan, caisse d'armes, tonneau, caisse de munitions, coffre qui s'ouvre, sanglier", 'l.3b': 'Pas encore : pompe à eau, panier, bâches, un logo en marquage',
   'l.f': "La caisse d'armes dans le moteur s&amp;box le 24 décembre 2026, avant l'arrivée des marquages. Les autres images de cette page viennent de Blender ou de ton navigateur.",
   'z.h': 'Vends le jeu que tu fais avec', 'z.p': "Forge sbox est sous licence MIT. Utilise l'outil, les objets que tu fabriques et les objets d'exemple de cette page dans des projets commerciaux, sans payer ni demander.",
   'z.n': "La MIT demande une chose : garder la note de licence si tu redistribues l'outil ou ses recettes. Ce que tu apportes toi-même (logos, polices, modèles chargés) garde sa propre licence.",
