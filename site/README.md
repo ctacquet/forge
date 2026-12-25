@@ -13,3 +13,4 @@ En ligne : https://forge.ctacquet.com (Cloudflare Pages, projet `forge-sbox`). C
 
 La photo du jerrycan n'y est pas, sa licence n'a pas été lue : seuls les contours mesurés sont montrés.
 Les polices (licence OFL) et three.js (MIT) gardent leur texte de licence à côté d'eux.
+- `public/_redirects` : renvoie `/robots.txt` vers `public/crawlers.txt`, qui laisse entrer les IA. Sans lui, Cloudflare ajoute devant notre `robots.txt` celui de tout le domaine, qui leur demande de rester dehors. Ne concerne que ce site.
