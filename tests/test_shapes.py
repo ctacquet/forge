@@ -256,6 +256,25 @@ def run():
             with self.assertRaisesRegex(K.RecipeError, "moved or bent"):
                 pack.assemble(f, "ball", .01, False)
 
+        def test_a_piece_folded_on_itself_is_laid_flat(self):
+            import numpy as np
+            import unfold
+            me = bpy.data.meshes.new("strip")            # a band of eight triangles whose second half comes back over the first
+            across = [0, 1, 2, 1.2, .2]
+            me.from_pydata([(i, y, 0) for i in range(5) for y in (0, 1)], [], [f for i in range(0, 8, 2) for f in ((i, i + 2, i + 1), (i + 1, i + 2, i + 3))])
+            me.uv_layers.new(name="UVMap")
+            for loop, d in zip(me.loops, me.uv_layers[0].data):
+                d.uv = across[loop.vertex_index // 2], loop.vertex_index % 2
+
+            def laid():
+                uv = np.empty(len(me.loops) * 2)
+                me.uv_layers[0].data.foreach_get("uv", uv)
+                return uv.reshape(-1, 3, 2)
+            self.assertGreater(len(unfold.crossing(laid())), 0)
+            self.assertEqual(unfold.apart(me), 4)
+            self.assertEqual(len(unfold.crossing(laid())), 0)
+            self.assertEqual(unfold.apart(me), 0)
+
         def test_repair(self):
             import bmesh
             s = self.f.box(1, 1, 1)

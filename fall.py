@@ -16,8 +16,8 @@ STANDING = dict(
     lets=dict(arm=(.06, .40), fore=(.04, .32), hand=(.02, .26), neck=(.12, .9), head=(.15, 1.0), thigh=(.30, .75), shin=(.28, .70), foot=(.28, .70), hips=(.2, 1), chest=(.2, 1), tail=(0, .5)),
     aims=[("arm", .05, .7, (0, 24, 0), 120), ("fore", .05, .7, (0, -45, 0), 70), ("hand", .05, .7, (0, 95, 0), 50), ("neck", 0, .16, (0, -24, -10), 300), ("head", 0, .16, (0, -15, 0), 200),
           ("thigh", .32, .9, (0, -25, 0), 70), ("shin", .32, .9, (0, 45, 0), 60), ("foot", .32, .9, (0, -30, 0), 30),
-          ("thigh_l", 1.15, 1.45, (0, 30, 0), 60), ("shin_l", 1.15, 1.4, (0, -10, 0), 40), ("foot_l", 1.15, 1.45, (0, 18, 0), 15), ("thigh_l", 1.42, 1.95, (0, -22, 0), 40),
-          ("shin_l", 1.42, 1.9, (0, 40, 0), 25), ("thigh_r", 1.3, 1.6, (0, 22, 0), 50), ("arm_l", 1.25, 1.7, (0, -25, 0), 25), ("hand_l", 1.25, 1.7, (0, 50, 0), 6), ("neck", 1.2, 1.8, (0, -12, 0), 60)],
+          ("thigh_l", 1.15, 1.45, (0, 4, 0), 22), ("shin_l", 1.15, 1.45, (0, 22, 0), 14), ("thigh_l", 1.42, 1.85, (0, -22, 0), 22),
+          ("shin_l", 1.42, 1.85, (0, 48, 0), 14), ("thigh_r", 1.3, 1.6, (0, 8, 0), 25), ("arm_l", 1.25, 1.7, (0, -25, 0), 25), ("hand_l", 1.25, 1.7, (0, 50, 0), 6), ("neck", 1.2, 1.8, (0, -12, 0), 60)],
     pushes=[("chest", 0, .07, (0, -1500, 0))])
 # Shot at a run: its front legs miss the ground, it dives on its shoulder, slides, its rear comes round after it.
 RUNNING = dict(
@@ -25,7 +25,7 @@ RUNNING = dict(
     lets=dict(arm=(0, .10), fore=(0, .08), hand=(0, .08), neck=(.02, .5), head=(.05, .8), thigh=(.08, .35), shin=(.08, .35), foot=(.08, .35), hips=(.1, .8), chest=(.1, .8), tail=(0, .5)),
     aims=[("arm", 0, .5, (0, 35, 0), 80), ("fore", 0, .5, (0, -50, 0), 50), ("hand", 0, .5, (0, 95, 0), 40), ("neck", 0, .3, (0, 18, -10), 100),
           ("thigh", .2, .6, (0, -45, 0), 90), ("shin", .2, .6, (0, 70, 0), 70), ("foot", .2, .6, (0, -45, 0), 30),
-          ("thigh_l", 1.15, 1.5, (0, 30, 0), 60), ("shin_l", 1.15, 1.4, (0, -10, 0), 40), ("thigh_l", 1.45, 1.95, (0, -20, 0), 40), ("shin_l", 1.45, 1.95, (0, 40, 0), 25)],
+          ("thigh_l", 1.15, 1.5, (0, 4, 0), 22), ("shin_l", 1.15, 1.5, (0, 22, 0), 14), ("thigh_l", 1.45, 1.9, (0, -20, 0), 22), ("shin_l", 1.45, 1.9, (0, 45, 0), 14)],
     pushes=[("chest", 0, .07, (0, -800, -500)), ("hips", .05, .15, (0, -480, 0))] + [(b, .03, .15, (0, 110, 0)) for b in HOOVES])
 EASE = .15                      # the last part of a fall, over which it comes to a stop
 # which way each joint bends, in degrees from standing still about x (sideways), y (a leg: back; the head: down) and z; the muscles that hold it, in Nm per radian
