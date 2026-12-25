@@ -119,16 +119,29 @@ export async function dressed(name, mode = 'full') {
 /** A model with bones: its object, its clips by name, and what plays them (three.js' own mixer). */
 export async function rigged(name) {
   const [{ g }, t, rig] = await Promise.all([model(name), maps(name), json(name + '_rig')]);
-  const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), shape = g.clone();
-  shape.setAttribute('skinIndex', new THREE.BufferAttribute(bytes(rig.who), 4));
-  shape.setAttribute('skinWeight', new THREE.BufferAttribute(bytes(rig.much), 4, true));
+  const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const pulled = (g, { who, much }) => {                                  // the geometry, with the bones that pull each point
+    const shape = g.clone();
+    shape.setAttribute('skinIndex', new THREE.BufferAttribute(bytes(who), 4));
+    shape.setAttribute('skinWeight', new THREE.BufferAttribute(bytes(much), 4, true));
+    return shape;
+  };
   const bones = rig.bones.map(b => { const o = new THREE.Bone(); o.name = b.name; o.position.set(...b.at); return o; });
-  const o = new THREE.Group(), skin = new THREE.SkinnedMesh(shape, full(t));
+  const o = new THREE.Group(), skin = new THREE.SkinnedMesh(pulled(g, rig), full(t));
   rig.bones.forEach((b, i) => (b.up < 0 ? skin : bones[b.up]).add(bones[i]));
   o.add(skin);
   skin.updateMatrixWorld(true);
   skin.bind(new THREE.Skeleton(bones));
   skin.frustumCulled = false;
+  if (rig.hair) {                                                         // cut-out strips, both faces already in the mesh
+    const map = await new THREE.TextureLoader().loadAsync(at(`m/${name}_hair.webp`));
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 8;
+    const hair = new THREE.SkinnedMesh(pulled((await model(name + '_hair')).g, rig.hair), new THREE.MeshStandardMaterial({ map, alphaTest: .4, roughness: .75 }));
+    hair.bind(skin.skeleton, skin.bindMatrix);
+    hair.frustumCulled = false;
+    o.add(hair);
+  }
   const solids = Object.entries(rig.solids).map(([bone, points]) => {      // written where the model rests: brought into the bone, which then carries it
     const col = new THREE.BufferGeometry(), b = bones.find(x => x.name === bone);
     col.setAttribute('position', new THREE.BufferAttribute(new Float32Array(points), 3));

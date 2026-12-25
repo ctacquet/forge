@@ -135,6 +135,11 @@ figure{margin:0}figcaption{font-size:15px;margin-top:8px;line-height:1.35}
 .jobs [src*=contour]{object-fit:contain;background:var(--kaki);padding:12px}
 .jobs p{margin-bottom:10px;font-size:16px}.jobs code{margin-top:auto;background:var(--kaki);border-radius:5px;padding:4px 9px}
 
+/* animals */
+#animals .two+.two{margin-top:clamp(36px,5vw,72px)}.versus.wide{max-width:none}.versus.wide img{border-radius:10px}#boar{aspect-ratio:7/6}
+.way{list-style:none;counter-reset:n;margin:0;padding:0;display:grid;gap:18px}.way li{counter-increment:n;position:relative;padding-left:58px}.way li::before{content:counter(n);position:absolute;left:0;top:-4px;font:400 40px/1 Stencil,sans-serif}.way p{margin:0;font-size:16px}
+.tabs{margin:0 0 12px}#ask{white-space:pre-wrap;max-height:340px;overflow-y:auto}.yellow input[type=text]{border-color:var(--ink)}
+
 /* markings */
 .field{display:grid;gap:6px;font-weight:700;margin:0 0 14px}
 input[type=text]{font:600 18px Saira,sans-serif;min-height:50px;padding:8px 14px;border:2px solid var(--yellow);border-radius:6px;background:#12150c;color:#fff;width:100%}

@@ -117,17 +117,28 @@ def rigged(project, key):
     """Writes <key>.json again, from the mesh s&box reads, and <key>_rig.json: bones, who pulls each point, clips, the collision of each bone."""
     folder = next((project / "Assets").rglob(f"{key}.skel")).parent
     turn = [1, 2, 0]                                     # from x forward, z up to the site's z forward, y up
-    all_ = dmx(folder / f"{key}.dmx")
-    data = next(e for e in all_ if e["kind"] == "DmeVertexData")
+
+    def mesh(name):
+        """Packs the mesh of a .dmx; returns its elements, and the bones and weights of each point as text."""
+        all_ = dmx(folder / f"{name}.dmx")
+        data = next(e for e in all_ if e["kind"] == "DmeVertexData")
+        v, n, uv = (np.array(data[w + "$0"], float) for w in ("position", "normal", "texcoord"))
+        faces = np.array(next(e for e in all_ if e["kind"] == "DmeFaceSet")["faces"]).reshape(-1, 4)[:, :3]
+        pack(name, v[:, turn] / INCH, uv, n[:, turn], faces)
+        who = np.maximum(np.array(data["blendindices$0"]) - 1, 0).astype(np.uint8)
+        much = np.round(np.array(data["blendweights$0"]) * 255).astype(np.uint8)
+        return all_, dict(who=base64.b64encode(who.tobytes()).decode(), much=base64.b64encode(much.tobytes()).decode())
+    all_, pulls = mesh(key)
     joints = [e for e in all_ if e["kind"] == "DmeJoint"]
     names = [j["name"] for j in joints]
     up = {names.index(all_[c]["name"]): i for i, j in enumerate(joints) for c in j["children"]}
     bones = [dict(name=n, up=up.get(i, -1), at=[round(all_[j["transform"]]["position"][a] / INCH, 5) for a in turn]) for i, (n, j) in enumerate(zip(names, joints))]
-    v, n, uv = (np.array(data[w + "$0"], float) for w in ("position", "normal", "texcoord"))
-    faces = np.array(next(e for e in all_ if e["kind"] == "DmeFaceSet")["faces"]).reshape(-1, 4)[:, :3]
-    pack(key, v[:, turn] / INCH, uv, n[:, turn], faces)
-    who = np.maximum(np.array(data["blendindices$0"]) - 1, 0).astype(np.uint8)
-    much = np.round(np.array(data["blendweights$0"]) * 255).astype(np.uint8)
+    hair = None
+    if (folder / f"{key}_hair.dmx").exists():
+        hair = mesh(f"{key}_hair")[1]
+        cards = Image.open(folder / f"{key}_hair_color.png").convert("RGB")
+        cards.putalpha(Image.open(folder / f"{key}_hair_mask.png").convert("L"))
+        cards.save(MODELS / f"{key}_hair.webp", quality=84, method=6, exact=True)
     clips = {}
     for path in sorted(folder.glob(f"{key}_*.anim")):
         moves = dmx(path.with_suffix(".dmx"))
@@ -147,7 +158,7 @@ def rigged(project, key):
         if (path := folder / f"{key}_col_{b}.obj").exists():
             hull = read(path)
             solids[b] = hull[0][hull[3]].round(4).ravel().tolist()
-    said = dict(bones=bones, who=base64.b64encode(who.tobytes()).decode(), much=base64.b64encode(much.tobytes()).decode(), clips=clips, solids=solids)
+    said = dict(bones=bones, **pulls, hair=hair, clips=clips, solids=solids)
     (MODELS / f"{key}_rig.json").write_text(json.dumps(said, separators=(",", ":")), encoding="utf-8")
     print(key, names, {n: c["times"][-1] for n, c in clips.items()})
 

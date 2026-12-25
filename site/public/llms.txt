@@ -2,12 +2,13 @@
 
 > Forge sbox turns a short Python recipe into a prop for s&box, with parts that can move (lid, door, lever): shape, five baked textures with wear, collision, distance versions, .vmdl and .vmat. It drives Blender. MIT licence: the tool, its example recipes and the props it makes may be used in commercial games.
 
-It makes objects built from parts (crates, cans, barrels, pumps, sandbags, chests that open). It does not make characters, animals, held weapons or sculpted shapes.
+It makes objects built from parts (crates, cans, barrels, pumps, sandbags, chests that open). It also makes four-legged animals, starting from generated pictures. It does not make human characters or held weapons.
 
 ## Documentation
 
 - [Guide for AI assistants](https://forge.ctacquet.com/docs.md): install, commands, way of working, how to write a recipe, errors. Start here.
-- [Everything in one file](https://forge.ctacquet.com/llms-full.txt): the same guide, followed by complete recipes.
+- [Making an animal](https://forge.ctacquet.com/animals.md): from generated model sheets to an animated animal, with the prompts to copy.
+- [Everything in one file](https://forge.ctacquet.com/llms-full.txt): both guides, followed by complete recipes.
 
 ## Optional
 

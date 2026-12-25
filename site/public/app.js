@@ -335,15 +335,65 @@ glyphs.forEach(([call, a, b, art]) => {
   }));
 }
 
+/* ---- the boar: its sheet, its movements, the words that ask for another one ---- */
+{
+  const s = $('sheetslide'), draw = () => $('sheetcmp').style.setProperty('--x', s.value + '%');
+  s.oninput = draw;
+  draw();
+  const moves = [['idle', ['Stand', 'Debout']], ['walk', ['Walk', 'Marche']], ['run', ['Run', 'Course']], ['attack', ['Attack', 'Attaque']], ['death', ['Die', 'Mort']]], once = ['attack', 'death'];
+  let which = 1, rig, playing;
+  const play = i => {
+    which = i;
+    press($('gaits'), $('gaits').children[i]);
+    if (!rig) return;
+    const name = moves[i][0], to = rig.mixer.clipAction(rig.clips[name]);
+    to.reset().setLoop(once.includes(name) ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
+    to.clampWhenFinished = true;
+    to.play();
+    if (playing && playing !== to) playing.crossFadeTo(to, .2);
+    playing = to;
+    if (still) rig.mixer.update(once.includes(name) ? 9 : .3);
+    rig.stage.dirty = true;
+  };
+  moves.forEach(([, words], i) => { const b = el('button', { type: 'button', onclick: () => play(i) }); $('gaits').append(b); speak(() => b.textContent = T(words)); });
+  play(which);
+  near($('boar'), () => load($('boar'), async () => {
+    const got = await rigged('boar');
+    got.stage = new Stage($('boar'), { from: [1, .22, .6], tight: .74 });
+    got.stage.s.environmentIntensity = .42;                   // a dark coat: less light, or it turns grey
+    got.stage.sun.intensity = 1.5;
+    got.stage.show(got.o, new THREE.Box3(new THREE.Vector3(-.4, 0, -.85), new THREE.Vector3(.4, 1, .85)), false);
+    rig = got;
+    play(which);
+    rig.mixer.addEventListener('finished', e => { if (e.action.getClip().name === 'attack') play(0); });
+    rig.stage.tick = (now, dt) => { if (still || playing.paused) return false; rig.mixer.update(dt); return true; };
+  }));
+
+  const beast = $('beast'), sheets = [['The body', 'Le corps'], ['The head', 'La tête']];
+  let asked = 0, texts = [];
+  const write = () => {
+    const what = beast.value.trim() || 'your animal';
+    $('ask').innerHTML = safe(texts[asked] || '').replace(/\[[^\]]*\]/, () => `<span class="j">${safe(what)}</span>`).replace(/\[[^\]]*\]/g, m => `<span class="f">${m}</span>`);
+  };
+  beast.value = 'adult male European wild boar (Sus scrofa)';
+  beast.oninput = write;
+  sheets.forEach((words, i) => { const b = el('button', { type: 'button', onclick: () => { asked = i; press($('which'), b); write(); } }); $('which').append(b); speak(() => b.textContent = T(words)); });
+  press($('which'), $('which').children[0]);
+  near($('ask'), async () => {                                  // the same words as in the guide
+    try { texts = (await (await fetch(file('animals.md'))).text()).match(/^> .+$/gm).map(x => x.slice(2)); write(); }
+    catch { note($('ask'), sorry); }
+  });
+}
+
 /* ---- jobs ---- */
 {
   const jobs = [
     ['weapon_crate', '#objects', ['Fill a camp with scenery', 'Meubler un camp'], ['Crates, barrels, sandbags, covered loads. Each recipe is one file, and they share the same way of ageing.', 'Caisses, tonneaux, sacs de sable, chargements bâchés. Une recette par objet, et tous vieillissent de la même façon.'], 'make sandbag_wall'],
     ['jerrycan_rusty', '#years', ['One prop, many looks', 'Un objet, plusieurs allures'], ['A variant changes the paint, the rust or the size in one line. Your scene stops looking copied and pasted.', "Une variante change la peinture, la rouille ou la taille en une ligne. Ta scène n'a plus l'air copiée-collée."], 'make jerrycan:all'],
     ['chest', '#moves', ['Loot that opens', 'Un butin qui s’ouvre'], ['A chest, a locker, a door. The inside is painted too, and players can put things in it.', "Un coffre, un casier, une porte. L'intérieur est peint aussi, et on peut y poser des choses."], 'make chest'],
+    ['boar', '#animals', ['An animal that walks and charges', 'Un animal qui marche et charge'], ['Drawn by an image model, then sculpted, painted, haired and animated by the recipe.', "Dessiné par un modèle d'images, puis sculpté, peint, couvert de poils et animé par la recette."], 'make boar'],
     ['contour-new', '#photo', ['Copy a real object', 'Copier un vrai objet'], ['Save a flat photo beside the recipe: the outline is compared until it fits.', "Range une photo à plat près de la recette : le contour est comparé jusqu'à ce qu'il colle."], 'look jerrycan'],
-    ['marque-caisse', '#marks', ['Brand it for your faction', 'Aux couleurs de ta faction'], ['Your text, your lot numbers, your logo, worn with the paint.', 'Ton texte, tes numéros de lot, ton logo, usés avec la peinture.'], 'f.mark("RIFLES", ...)'],
-    ['barrel_old', '#checks', ['Check what you already have', 'Contrôler ce que tu as déjà'], ['Reads the models already in your project and lists what flickers, floats or lacks a texture. Blender is not needed.', "Lit les modèles déjà dans ton projet et liste ce qui scintille, flotte ou manque de texture. Sans Blender."], 'check']
+    ['marque-caisse', '#marks', ['Brand it for your faction', 'Aux couleurs de ta faction'], ['Your text, your lot numbers, your logo, worn with the paint.', 'Ton texte, tes numéros de lot, ton logo, usés avec la peinture.'], 'f.mark("RIFLES", ...)']
   ];
   speak(() => $('jobs').innerHTML = jobs.map(([pic, to, a, b, cmd]) => `<a href="${to}"><img src="${file(`img/${pic}.webp`)}" alt="" loading="lazy" width="320" height="320"><h3>${T(a)}</h3><p>${T(b)}</p><code>${safe(cmd)}</code></a>`).join(''));
 }

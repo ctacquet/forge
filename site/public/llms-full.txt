@@ -2,7 +2,7 @@
 
 Forge sbox turns a short Python recipe into a prop for s&box: shape, five baked textures with wear, collision, distance versions, `.vmdl` and `.vmat`. Parts can move: lids, doors, levers, played by AnimGraph 2. It drives Blender without a window. MIT licence: the tool, its example recipes and the props it makes may be used in commercial games.
 
-It makes objects built from parts (crates, cans, barrels, furniture, pumps, sandbags, chests that open). It does not make characters, animals, held weapons, or sculpted shapes such as faces. Say so rather than trying.
+It makes objects built from parts (crates, cans, barrels, furniture, pumps, sandbags, chests that open). It also makes four-legged animals, but only from generated pictures: read `ANIMALS.md` (https://forge.ctacquet.com/animals.md) first. It does not make human characters or held weapons. Say so rather than trying.
 
 `README.md` (in French) holds every detail. This file is enough for most props.
 
@@ -134,6 +134,102 @@ Optional `forge.json` beside the `.sbproj`: `folder` (where models go, `models/p
 
 In s&box, look at the prop in a scene with a sky: without reflections, metal is black.
 
+# Making an animal: pictures first
+
+An animal sculpted from memory looks like nothing. Start from two model sheets drawn by an image model (Nano Banana 3): the shape is fitted to them, the skin is painted with them, and the bristles are cut-out strips.
+Full example: `recipes/boar.py`, with its pictures in `recipes/ref/boar.*.jpg`. The same guide in French: `ANIMAUX.md`.
+
+This suits anything sculpted: animal, monster, statue. An object made of parts (crate, pump) does not need it: a photo in `ref/` is enough.
+
+## 1. Ask for the sheets
+
+Two 16:9 pictures, in 4K if possible (2K is enough for a small animal), on a plain grey background, without shadows:
+
+1. **the body**: side, front, back and top, the same animal at the same scale, and three close-ups of the coat;
+2. **the head**: side, three-quarter, front and top, with the first sheet given as a reference so that it stays the same animal.
+
+Any access to Nano Banana 3 will do (Gemini, an API, ElevenLabs...). In December 2026 a 4K picture costs 6 to 8 cents on ElevenLabs. **An AI that follows this guide asks the person before spending anything.**
+
+The body (replace what is between brackets):
+
+> A technical model sheet for a realistic 3D game animal: one [adult male European wild boar (Sus scrofa)], photorealistic, the same animal in four views on one plain neutral mid-grey background. From left to right, in one row, all at exactly the same scale and standing on the same ground line: 1) exact side view, facing left, orthographic, no perspective; 2) exact front view; 3) exact rear view; 4) exact top view seen from straight above, body horizontal, head to the left. The animal stands still in a neutral pose: four legs vertical and straight under the body, the near and far legs slightly offset so that all four can be seen, head carried naturally low and level, mouth closed, tail hanging. True anatomy: [massive high shoulders, short thick neck, long straight snout ending in a flat disc, slim lower legs, two toes and two dew claws]. Coat: [coarse dark grey-brown bristles with paler tips, a crest along the spine, almost black legs]. Under the row, three square close-ups of the coat: [shoulder bristles, flank bristles, lower leg with the hoof]. Flat, soft, even studio lighting from all sides, no cast shadows, no dark underside, natural colours, sharp focus everywhere, every hair clump readable. No text, no lines, no labels, no other object.
+
+The head, with the body sheet as a reference:
+
+> The attached reference is the model sheet of a [wild boar]: it gives the exact animal. Create a second technical sheet of the same animal, only its head and neck, large, on the same plain neutral mid-grey background. Four views in one row, all at exactly the same scale and height, evenly spaced, without touching: 1) exact side view facing left, orthographic; 2) three-quarter view facing left; 3) exact front view, perfectly symmetrical; 4) exact top view seen from straight above, snout pointing down. Keep the same head as in the reference. Neck cut cleanly behind the ears. Flat, soft, even studio lighting from all sides, no cast shadows, sharp focus everywhere. No text, no lines, no labels.
+
+For an animal with a long mane or very long hair, also ask for a shorn version: it shows the anatomy, and the hairy one is used for the locks.
+
+**Look at the sheets before modelling.** Ask again, three tries at most, if a view has perspective, a leg is hidden, two views differ in size, the ground shadow is strong or an ear is cut off. Correct in the same conversation: "same sheet, same animal, but ...".
+
+## 2. Measure
+
+Cut each view out into `ref/<recipe>.<view>.jpg` and choose the scale: one real measurement (the length of the animal) gives the pixels per metre.
+Then note, in pixels, the ground, snout, eyes, ears, withers, back, rump and belly, and the front and rear of each leg at four heights. The front view gives the widths. Hair stands 1 to 3 cm out from the skin: sculpt the skin.
+The head is larger on its own sheet: its scale is the ratio between two distances seen on both (eye and tip of the snout).
+
+## 3. Sculpt
+
+```python
+b = f.quadruped(hips=..., chest=..., neck=..., head=..., nose=..., tail=..., hind=..., front=...)      # the joints
+L = f.limb
+skin = f.flesh(
+    L((-.71, 0, .60, .10, .12, .12), ..., (.66, 0, .50, .05, .07, .06, 2.6), end=.03),                 # rump to snout
+    L((.10, .09, .62, .10, .12, .13), ..., (.07, .108, .06, .035, .042, .038), toward=(1, 0, 0)),      # left front leg
+    L((.48, .10, .70, .016, .016, .016), (.45, .11, .70, .016, .016, .016), round=.02, cut=True),      # eye socket, hollowed
+    round=.06, voxel=.010, tris=9500, name="skin")
+```
+
+- **`limb`**: sections `(x, y, z, half width, front, back, squareness)`. "Front" is towards `toward`: up for a trunk, forward for a leg. Sections are joined smoothly. `end=` flattens the ends; otherwise they are round and stick out.
+- Work on the left side or the middle only: the right is the mirror image.
+- Muscles and bones are small `limb`s set in the mass; nostrils, mouth and sockets are hollowed with `cut=True`.
+- Eyes, tusks, hooves, the disc of the nose and the ears are separate, finer parts.
+
+Start with the outline: run `look`, put the side and front views beside the sheet, correct the largest error, repeat. Move on to the skin only when the bare grey shape is recognisable.
+
+## 4. Paint with the sheets
+
+```python
+side = f.view("boar.left.jpg", "left", at=(900, 1170), place=(0, 0, 0), scale=1150, where=lambda x, y, z: ...)
+f.part(skin, "picture", views=[side, head, face, back, top], wear=0, dirt=0, smooth=80, bone=b.bones, soft=b.soft)
+```
+
+`at` is the pixel where the point `place` of the model falls, `scale` the pixels per metre. Each view paints what faces it, and `where` says where to trust it: the head sheet for the head, the back for the rump, the top for the spine.
+The grey background is replaced by the nearest colour. `clear=[(x0, y0, x1, y1)]` wipes what is not skin: a tusk, the iris. The lights and darks of the picture also give the relief.
+
+## 5. Hair
+
+```python
+f.hair("skin", 640, long=.08, lie=(-1, 0, -.4), wide=.042, lift=.14, where=lambda x, y, z: ...)
+```
+
+Narrow cut-out strips laid on the skin, which take the colour of the place they grow from. `lie` is the way the hair runs, `lift` how far it stands off, `where` how dense it is. Length, width and direction can be functions of the place.
+
+- The painted skin does most of the work: strips break the outline and give depth. Few on the face, none round the eyes.
+- One set per job: flanks, crest, throat and belly, legs, tail, ear rims.
+- Count 8 triangles per strip with `steps=2`: 1,500 strips make 12,000 triangles.
+- No layered fur (`fur.shader`) for a bristly animal: close up, it looks like beads.
+
+## 6. Movement
+
+`b.idle()`, `b.walk(stride, seconds)`, `b.run(...)`, `b.attack(...)`, `b.death(...)`, then `b.play()` writes the AnimGraph 2 graph. In the game:
+
+```csharp
+Renderer.Animation.Parameters.Set( "move_groundspeed", speed );        // units per second: walk and run follow by themselves
+Renderer.Animation.Parameters.Trigger( "b_attack" );                   // once; Set( ..., true ) would repeat without end
+Renderer.Animation.Parameters.Set( "b_dead", true );
+```
+
+## 7. Look before showing
+
+- The model beside the sheet, from the side and the front, at the same size: someone who does not know the project must name the animal within a second.
+- The face close up: the eye sits in its socket, the tusks come out of the lips, no grey patch from the background.
+- The roots of the strips: no straight edge, which would look like feathers.
+- One whole turn of the walk and the run: feet do not slide, the belly does not fold.
+- Then in s&box, in a scene with a sky.
+
+Record any correction at once with `rule "..."`.
+
 # Complete recipes
 
 ## recipes/barrel.py
@@ -159,6 +255,102 @@ def make(f, colour="80593a", wear=.6, rust=.5, rope=True):
             turn = [((r * belly + .0065) * f.math.cos(2 * f.math.pi * i / n), (r * belly + .0065) * f.math.sin(2 * f.math.pi * i / n), z) for i in range(n + 1)]
             f.part(f.rope(turn, .010, segs=5, step=.024), "cloth", "a08c62", wear=.2, name="rope", on="staves")
     f.hull(f.lathe([(r, 0), (r * 1.11, h * .22), (r * belly, h * .5), (r * 1.11, h * .78), (r, h)], 16))
+```
+
+## recipes/boar.py
+
+```python
+"""Wild boar, sculpted and painted on its two sheets (ref/boar.*.jpg, see ANIMAUX.md): stands, walks, runs, charges, dies."""
+SIZE = (1.52, .46, .96)
+TRIS = 20000
+SURFACE = "flesh"
+DENSITY = 1100
+CLOSE = [(.55, .05, .64, .50), (.05, .15, .70, .55)]
+
+
+def ramp(v, lo, hi):
+    return max(0.0, min(1.0, (v - lo) / (hi - lo)))
+
+
+def make(f):
+    b = f.quadruped(hips=(-.56, 0, .64), chest=(.08, 0, .64), neck=(.24, 0, .68), head=(.38, 0, .66), nose=(.74, 0, .47), tail=((-.735, 0, .67), (-.80, 0, .45)),
+                    hind=((-.56, .11, .56), (-.55, .115, .37), (-.70, .112, .27), (-.655, .11, 0)), front=((.08, .11, .52), (.045, .112, .33), (.052, .108, .165), (.085, .108, 0)))
+    L = f.limb
+    skin = f.flesh(
+        # rump to snout: x, y, z, half width, up, down, how square
+        L((-.715, 0, .60, .105, .12, .12), (-.67, 0, .605, .150, .178, .17), (-.58, 0, .61, .180, .222, .20, 2.2), (-.43, 0, .60, .205, .268, .215, 2.3), (-.25, 0, .60, .215, .283, .25, 2.3),
+          (-.13, 0, .605, .220, .287, .260, 2.3), (.03, 0, .61, .215, .290, .262, 2.3), (.18, 0, .61, .195, .282, .235, 2.3), (.30, 0, .60, .170, .280, .162, 2.2), (.39, 0, .582, .146, .283, .135, 2.1),
+          (.454, 0, .562, .116, .250, .124, 2.1), (.498, 0, .548, .094, .204, .112, 2.2), (.541, 0, .533, .076, .165, .098, 2.4), (.60, 0, .515, .062, .112, .080, 2.6), (.665, 0, .500, .054, .070, .064, 2.6), end=.03),
+        L((-.55, .09, .64, .09, .13, .14), (-.575, .112, .47, .088, .135, .135), (-.61, .117, .36, .062, .098, .098), (-.675, .113, .275, .042, .056, .062), (-.692, .110, .174, .034, .040, .042),
+          (-.678, .110, .10, .031, .036, .036), (-.662, .110, .06, .035, .042, .038), toward=(1, 0, 0), round=.09),
+        L((.10, .09, .62, .10, .12, .13), (.078, .110, .46, .080, .100, .105), (.060, .113, .33, .054, .076, .080), (.052, .110, .25, .042, .052, .055), (.052, .108, .174, .036, .042, .044),
+          (.058, .108, .11, .032, .036, .036), (.072, .108, .06, .035, .042, .038), toward=(1, 0, 0), round=.09),
+        L((.50, .060, .735, .012, .020, .018), (.468, .080, .742, .014, .022, .016), (.43, .096, .728, .012, .020, .016), round=.03),                    # brow
+        L((.52, .060, .575, .018, .022, .030), (.42, .105, .590, .030, .035, .045), round=.05),                                                          # cheek bone
+        L((.62, .046, .505, .018, .020, .018), (.585, .060, .512, .020, .024, .020), round=.025),                                                        # lip lifted by the tusk
+        L((.485, .097, .704, .016, .016, .016), (.455, .108, .704, .016, .016, .016), round=.02, cut=True),                                              # eye socket
+        L((.675, .058, .452, .004, .004, .004), (.62, .066, .470, .004, .004, .004), (.565, .082, .492, .004, .004, .004), round=.012, cut=True),        # mouth
+        round=.06, voxel=.010, tris=9500, name="skin")
+
+    v = f.view
+    skins = [v("boar.left.jpg", "left", (900, 1170), (0, 0, 0), 1150, lambda x, y, z: 1 - ramp(x, .24, .34) * ramp(z, .30, .36), power=1.5),
+             v("boar.head-left.jpg", "left", (665, 615), (.4696, 0, .7043), 2311, lambda x, y, z: ramp(x, .24, .34) * ramp(z, .30, .36), power=3, clear=[(325, 950, 410, 1125), (640, 575, 705, 640)]),
+             v("boar.head-front.jpg", "front", (550, 600), (0, 0, .7043), 2336, lambda x, y, z: ramp(x, .36, .44), power=1.5, clear=[(290, 940, 360, 1060), (740, 940, 810, 1060), (330, 575, 385, 625), (715, 575, 770, 625)]),
+             v("boar.front.jpg", "front", (330, 1170), (0, 0, 0), 1150, lambda x, y, z: ramp(x, 0, .03) * ramp(-z, -.36, -.28), power=2),
+             v("boar.back.jpg", "back", (330, 1170), (0, 0, 0), 1150, lambda x, y, z: ramp(-x, .54, .62), power=2),
+             v("boar.top.jpg", "top", (1020, 337), (0, 0, 0), 1150, lambda x, y, z: ramp(z, .60, .72) * ramp(-x, -.36, -.26), power=2)]
+    f.part(skin, "picture", views=skins, wear=0, dirt=0, smooth=80, bone=b.bones, soft=b.soft)
+
+    eye = [v("boar.head-left.jpg", "left", (665, 615), (.4696, 0, .7043), 2311)]
+
+    # the disc of the snout, eyes, ears, tusks
+    disc = f.flesh(L((.665, 0, .5023, .042, .034, .034, 2.3), (.694, 0, .4826, .056, .044, .044, 2.4), (.706, 0, .4746, .063, .050, .050, 2.4), toward=(.56, 0, .83), end=.010),
+                   L((.706, .0285, .470, .008, .008, .008), (.736, .0285, .4497, .012, .0105, .0105), toward=(.56, 0, .83), round=.008, cut=True), round=.01, voxel=.0047, tris=900, name="disc")
+    f.part(disc, "picture", views=[skins[1], skins[2]], wear=0, dirt=0, smooth=80, bone="head")
+    for s, side in ((1, "l"), (-1, "r")):
+        f.part(f.ball(.0165, at=(.4696, s * .087, .7043), segs=18, name="eye") if hasattr(f, "ball") else f.lathe([(0, -.0165), (.0117, -.0117), (.0165, 0), (.0117, .0117), (0, .0165)], 18, at=(.4696, s * .087, .7043), name="eye"),
+               "picture", views=eye, wear=0, dirt=0, smooth=80, bone="head")
+        out = (.66, .75, .1)
+        ear = f.flesh(L((.345, .115, .775, .045, .030, .030), (.345, .138, .815, .070, .018, .020), (.350, .163, .858, .073, .013, .015), (.356, .182, .898, .050, .008, .010), (.360, .196, .932, .014, .005, .006), toward=out),
+                      L((.361, .156, .810, .030, .014, .014), (.366, .181, .858, .052, .017, .017), (.370, .198, .898, .034, .013, .013), toward=out, round=.01, cut=True), round=.02, voxel=.005, tris=1400, name=f"ear_{side}")
+        f.part(ear.cut(f.box(2, 1, 2, at=(0, -s * .5, 0))), "picture", views=skins[1:3], wear=0, dirt=0, smooth=80, bone="head")
+        f.part(f.tube([(.592, s * .060, .492), (.602, s * .074, .499), (.608, s * .086, .514), (.605, s * .093, .532), (.596, s * .097, .549)], [.009, .010, .009, .006, .0015], 10, name="tusk"), "horn", colour="e0d5b6", wear=0, dirt=.2, smooth=80, bone="head")
+        for x, last in ((-.655, "foot"), (.085, "hand")):
+            for y in (-.018, .018):
+                toe = f.outline([(-.030, 0), (.058, 0), (.052, .010), (.016, .050), (-.026, .044)], .031, at=(x, s * .108 + y, 0), name="hoof").bevel(.008, 2)
+                f.part(toe, "horn", colour="51473f", wear=.1, dirt=.5, smooth=60, bone=f"{last}_{side}")
+                f.part(f.tube([(x - .030, s * .108 + y * 1.2, .075), (x - .052, s * .108 + y * 1.4, .040)], [.012, .005], 7, name="dew"), "horn", colour="51473f", wear=0, dirt=.5, smooth=60, bone=f"{last}_{side}")
+    f.part(f.tube([(-.725, 0, .675), (-.765, 0, .640), (-.795, 0, .55), (-.80, 0, .45)], [.022, .016, .011, .008], 8, name="tail"), "fur", colour="3a2e25", wear=0, dirt=0, smooth=80, bone=("hips", "tail"))
+
+    # bristles: the back, the crest of the spine, the head, fringes under the jaw, the belly and behind the legs, the tail
+    def near_eye(x, y, z):
+        return ramp(((x - .47) ** 2 + (z - .704) ** 2) ** .5, .045, .07)
+    f.hair("skin", 640, lambda x, y, z: .07 + .03 * ramp(x, -.45, .1) * ramp(z, .5, .75), lambda x, y, z: (-1, 0, -.25 - .5 * ramp(-z, -.75, -.5)), wide=.042, lift=.14,
+           where=lambda x, y, z: ramp(z, .36, .46) * ramp(-x, -.36, -.28), tone=1.35, steps=2)
+    f.hair("skin", 300, lambda x, y, z: .055 + .035 * ramp(-abs(x - .05), -.4, -.1), (-1, 0, .25), wide=.045, lift=.42,
+           where=lambda x, y, z: ramp(-abs(y), -.06, -.02) * ramp(z, .75, .80) * ramp(-x, -.40, -.34), tone=.95, steps=2)
+    f.hair("skin", 150, lambda x, y, z: .03 + .025 * ramp(-x, -.50, -.36), (-1, 0, .25), wide=.032, lift=.22,
+           where=lambda x, y, z: ramp(x, .30, .36) * ramp(-x, -.60, -.52) * near_eye(x, y, z) * max(ramp(z, .74, .78), ramp(-x, -.40, -.36), ramp(-z, -.56, -.53) * ramp(z, .47, .50)), steps=2)
+    f.hair("skin", 200, .06, (-.6, 0, -1), wide=.045, lift=.45, where=lambda x, y, z: ramp(-z, -.47, -.42) * ramp(z, .30, .33) * ramp(-x, -.56, -.50) * ramp(x, -.5, -.45), steps=2)
+    f.hair("skin", 110, .045, (-.5, 0, -1), wide=.035, lift=.25, where=lambda x, y, z: ramp(-z, -.42, -.34) * ramp(z, .10, .16), steps=2)
+    f.hair("tail", 70, .11, (-.25, 0, -1), wide=.035, lift=.22, where=lambda x, y, z: ramp(-z, -.66, -.52), steps=2)
+    for side in "lr":
+        f.hair(f"ear_{side}", 45, .035, (-.1, .5 if side == "l" else -.5, 1), wide=.03, lift=.3, steps=2)
+
+    # what shots hit: trunk, head, legs
+    f.hull(f.box(.44, .38, .42, at=(-.48, 0, .42)).bevel(.08, 1), bone="hips")
+    f.hull(f.box(.52, .40, .50, at=(0, 0, .37)).bevel(.08, 1), bone="chest")
+    f.hull(f.box(.46, .24, .30, at=(.48, 0, .46)).rot(0, 24, 0, about=(.48, 0, .60)).bevel(.05, 1), bone="head")
+    for leg, (names, _, (top_, mid, ankle, sole)) in b.legs.items():
+        f.hull(f.tube([mid, ankle], .045, 6), bone=names[1])
+        f.hull(f.tube([ankle, sole], .038, 6), bone=names[2])
+
+    b.idle()
+    b.walk(.40, 1.0)
+    b.run(.60, .50)
+    b.attack(toss=26)
+    b.death(half=.21)
+    b.play()
 ```
 
 ## recipes/chest.py
