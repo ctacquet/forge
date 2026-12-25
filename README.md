@@ -138,3 +138,9 @@ s&box ne signale pas un nom de réglage faux dans un `.vmat` : il compile, et la
 
 Sortie de Rust Legacy (`tools/forge`, commit 9994ab1cd du 24/12/2026). La façon de travailler (recette courte, contrôles expliqués en mots, aperçu rapide) vient de [Bob](https://github.com/Bndrwe/bob), sous licence MIT ; Forge sbox est écrit à part, en Python pour Blender.
 Le 25/12/2026, les nouveautés de Bob 1.3 utiles à un objet fixe ont été réécrites ici : croquis, fondus, découpes groupées, contrôles de jeu, `scatter`, `load`, plan coté. Laissés de côté : les formats STEP, USDZ et autres (s&box lit le `.obj`), les squelettes en FBX (Forge ne fait que des objets fixes). Le dépliage de Bob existait déjà.
+
+## Licence
+
+[MIT](LICENSE) : chacun peut utiliser, modifier et redistribuer Forge sbox, y compris dans un projet commercial, en gardant le texte de la licence avec le code.
+Les recettes d'exemple sont comprises, et les modèles que l'outil fabrique peuvent servir dans un jeu vendu, sans rien demander ni citer.
+Une image, une police ou une forme venue d'ailleurs (`ref/`, `mark`, `load`) garde sa propre licence.
