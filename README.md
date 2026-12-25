@@ -112,7 +112,10 @@ Tests, sans Blender : `python tests/test_forge.py`.
 ## Vu dans s&box
 
 Le 24/12/2026, moteur 26.12.18, dans un projet vierge avec les réglages par défaut : `weapon_crate` et la caisse de munitions du README compilent, à la bonne taille, avec leur collision et deux versions de loin.
-Pas encore vu dans s&box : les textures de métal et d'ombrage, le nouveau jerrycan, le tonneau et les autres formes toutes prêtes (25/12/2026).
+Le 25/12/2026, même moteur : `jerrycan`, `jerrycan:rusty` et `barrel` compilent, à la bonne taille, avec leur collision ; le métal reflète le ciel et les creux sont ombrés.
+Pas encore vu dans s&box : `basket`, `tarp`, `cover`, et ces objets avec les réglages de Rust Legacy.
+
+s&box ne signale pas un nom de réglage faux dans un `.vmat` : il compile, et la texture manque sans un mot. Après un changement de `templates/`, regarder le modèle dans le moteur, dans une scène avec un ciel (sans reflets, le métal est noir).
 
 ## Origine
 
