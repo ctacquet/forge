@@ -8,6 +8,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 import looks
+import unfold
 from blend import tree
 
 SOCKETS = {"color": "Base Color", "rough": "Roughness", "metal": "Metallic"}
@@ -127,6 +128,11 @@ def repaint(ob, solid, pixels, maps):
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=4 / pixels)
     bpy.ops.object.mode_set(mode="OBJECT")
+    if unfold.apart(me):
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.uv.select_all(action="SELECT")
+        bpy.ops.uv.pack_islands(margin=4 / pixels, rotate=True, rotate_method="CARDINAL")
+        bpy.ops.object.mode_set(mode="OBJECT")
     source = bpy.data.objects.new("source", solid.source)
     bpy.context.scene.collection.objects.link(source)
     source.select_set(True)

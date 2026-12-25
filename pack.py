@@ -17,6 +17,7 @@ import hair
 import looks
 import person
 import scan
+import unfold
 import views
 from kit import RecipeError, link
 from rig import INCH
@@ -216,6 +217,7 @@ def unwrap(ob, size):
         bpy.ops.uv.select_all(action="SELECT")
     edit(lambda: bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=.002))
     flatten(ob)
+    unfold.apart(ob.data)
     # quarter turns only: free ones (Blender 5.2) can stretch one piece over the whole texture, and shrink all the others
     edit(everything, lambda: bpy.ops.uv.pack_islands(margin=3 / size, rotate=True, rotate_method="CARDINAL"))
 

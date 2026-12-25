@@ -89,7 +89,7 @@ Renderer.Animation.Parameters.Trigger( "b_attack" );                   // once; 
 Renderer.Animation.Parameters.Set( "b_dead", true );               // shot where it stands; at a run: "b_dead_run" instead
 ```
 
-Death is not drawn, it is worked out (`fall.py`): the weight of each bone, the stops of the joints, the muscles that let go one after the other, and the ground. Write `b.death()` after the skin (`f.part`), because the animal falls on it, and after `b.run(...)`, from which `death_run` starts. The body goes forward in the clip itself: when it dies, the game stops moving the animal. The ground is taken as flat.
+Death is not drawn, it is worked out (`fall.py`): the weight of each bone, the stops of the joints, the muscles that let go one after the other, and the ground. Write `b.death()` after the skin (`f.part`), because the animal falls on it, and after `b.run(...)`, from which `death_run` starts. The body goes forward in the clip itself: when it dies, the game stops moving the animal. Keep `move_groundspeed` as it is for .3 s more: set to 0 at once, the animal straightens up for a moment before it falls. The ground is taken as flat.
 
 ## 7. Look before showing
 
