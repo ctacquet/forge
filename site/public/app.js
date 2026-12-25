@@ -1,11 +1,11 @@
-import { Stage, THREE, model, maps, json, dressed, grey, edges, solid, patch, full, still, clamp, ease } from './viewer.js';
+import { at as file, Stage, THREE, model, maps, json, dressed, grey, edges, solid, patch, full, still, clamp, ease } from './viewer.js';
 import { pump, STARTS, TOTAL } from './story.js';
 import fr from './fr.js';
 import glyphs from './glyphs.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-const icon = name => `<svg aria-hidden="true"><use href="icons.svg#${name}"/></svg>`;
+const icon = name => `<svg aria-hidden="true"><use href="${file('icons.svg')}#${name}"/></svg>`;
 const press = (box, on) => box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === on));
 const safe = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 /** Colours a line of a recipe. */
@@ -65,7 +65,7 @@ function shower(box, options) {                        // shows the last thing a
   paints.forEach(([key, a, b, colour], i) => {
     const text = el('span'), dot = el('i');
     dot.style.background = colour;
-    box.append(el('button', { type: 'button', onclick: () => { clearInterval(timer); if (!show.stage) $('hero').querySelector('.spare')?.setAttribute('src', `img/${key}.webp`); pick(i); } }, dot, text));
+    box.append(el('button', { type: 'button', onclick: () => { clearInterval(timer); if (!show.stage) $('hero').querySelector('.spare')?.setAttribute('src', file(`img/${key}.webp`)); pick(i); } }, dot, text));
     speak(() => text.textContent = T([a, b]));
   });
   pick(0);
@@ -155,7 +155,7 @@ function shower(box, options) {                        // shows the last thing a
 
 /* ---- pipeline: the five real textures of the pump ---- */
 speak(() => $('maps').innerHTML = [['color', 'Colour', 'Couleur'], ['normal', 'Relief', 'Relief'], ['rough', 'Roughness', 'Rugosité'], ['metal', 'Metal', 'Métal'], ['ao', 'Shaded recesses', 'Creux ombrés']]
-  .map(([k, a, b], i) => `<figure style="--i:${i}"><img src="img/map-${k}.webp" width="300" height="300" loading="lazy" alt=""><figcaption>${T([a, b])}</figcaption></figure>`).join(''));
+  .map(([k, a, b], i) => `<figure style="--i:${i}"><img src="${file(`img/map-${k}.webp`)}" width="300" height="300" loading="lazy" alt=""><figcaption>${T([a, b])}</figcaption></figure>`).join(''));
 
 /* ---- toolbox ---- */
 glyphs.forEach(([call, a, b, art]) => {
@@ -258,7 +258,7 @@ glyphs.forEach(([call, a, b, art]) => {
     speak(() => text.textContent = T(name));
   });
   things.forEach(([key, name], i) => {
-    const text = el('span'), b = el('button', { type: 'button', onclick: () => { thing = i; if (tour) mode = 0; draw(); } }, el('img', { src: `img/${key}.webp`, alt: '', loading: 'lazy', width: 320, height: 320 }), text);
+    const text = el('span'), b = el('button', { type: 'button', onclick: () => { thing = i; if (tour) mode = 0; draw(); } }, el('img', { src: file(`img/${key}.webp`), alt: '', loading: 'lazy', width: 320, height: 320 }), text);
     $('picks').append(b);
     speak(() => text.textContent = T(name));
   });
@@ -368,7 +368,7 @@ const lump = async (name, colour = olive) => { const { g } = await model(name), 
 /* ---- the drawing: its lines grow when it comes on screen ---- */
 near($('sheet'), async () => {
   try {
-    const r = await fetch('img/pump-plan.svg');
+    const r = await fetch(file('img/pump-plan.svg'));
     if (!r.ok) throw new Error(r.status);
     $('sheet').innerHTML = await r.text();                     // our own file
     visible($('sheet'), on => on && $('sheet').classList.add('go'), .25);

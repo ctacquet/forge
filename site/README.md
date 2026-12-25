@@ -8,6 +8,7 @@ En ligne : https://forge.ctacquet.com (Cloudflare Pages, projet `forge-sbox`). C
 - `public/viewer.js` : la 3D (three.js 0.180.0, dans `public/lib/`), un seul moteur de rendu pour toutes les vues ; `public/icons.svg` : les icônes.
 - `recipes/` : les recettes montrées qui ne sont pas des exemples de l'outil. `broken_box` est ratée exprès.
 - `data.py` : refait les modèles du site à partir de ceux que `make` a écrits dans un projet ; `--pump` refait les pièces de la pompe.
+- `stamp.py` : **à lancer avant chaque envoi.** Change l'adresse des fichiers (`?v=...`) : les navigateurs les gardent 4 heures, et un ancien script avec la nouvelle page la casse.
 - `docs.py` : recopie `AGENTS.md` dans `public/docs.md` et `public/llms-full.txt`, la doc que lisent les IA. À relancer après un changement de `AGENTS.md` ou d'une recette d'exemple.
 
 La photo du jerrycan n'y est pas, sa licence n'a pas été lue : seuls les contours mesurés sont montrés.

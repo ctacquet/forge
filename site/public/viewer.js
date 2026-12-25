@@ -9,13 +9,15 @@ export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const ease = x => { x = clamp(x); return x * x * (3 - 2 * x); };
 
 /* ---- files ---- */
+/** The address of a file of the site, with the stamp of this version (site/stamp.py): browsers keep files for hours. */
+export const at = path => `${path}?v=${document.documentElement.dataset.v}`;
 const cache = new Map();
 const once = (key, make) => {
   if (!cache.has(key)) cache.set(key, make().catch(e => { cache.delete(key); throw e; }));
   return cache.get(key);
 };
 export const json = name => once(name + '.json', async () => {
-  const r = await fetch(`m/${name}.json`);
+  const r = await fetch(at(`m/${name}.json`));
   if (!r.ok) throw new Error(name);
   return r.json();
 });
@@ -29,19 +31,19 @@ export const model = name => once(name, async () => {
   g.setAttribute('position', new THREE.BufferAttribute(p, 3));
   g.setAttribute('uv', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(q, 8), 2, 4, true));
   g.setAttribute('normal', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(new Int8Array(b, 32, n * 16), 16), 3, 12, true));
-  const at = 32 + n * 16, len = Math.ceil(count * size / 4) * 4;
-  g.setIndex(new THREE.BufferAttribute(size === 2 ? new Uint16Array(b, at, count) : new Uint32Array(b, at, count), 1));
+  const from = 32 + n * 16, len = Math.ceil(count * size / 4) * 4;
+  g.setIndex(new THREE.BufferAttribute(size === 2 ? new Uint16Array(b, from, count) : new Uint32Array(b, from, count), 1));
   g.computeBoundingBox();
   let col = null;
   if (hull) {
     col = new THREE.BufferGeometry();
-    col.setAttribute('position', new THREE.BufferAttribute(new Float32Array(b, at + len, hull * 3), 3));
+    col.setAttribute('position', new THREE.BufferAttribute(new Float32Array(b, from + len, hull * 3), 3));
   }
   return { g, col };
 });
 export const maps = name => once(name + ' maps', async () => {
   const load = async (which, srgb) => {
-    const t = await new THREE.TextureLoader().loadAsync(`m/${name}_${which}.webp`);
+    const t = await new THREE.TextureLoader().loadAsync(at(`m/${name}_${which}.webp`));
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 8;
     return t;
@@ -115,7 +117,7 @@ export async function dressed(name, mode = 'full') {
 }
 
 /* ---- the shared renderer ---- */
-let R, env, slow = 0, sharp = 1, last = 0;
+let R, env, slow = 16, sharp = 1, last = 0, judge = 0, raised = 0;
 const stages = new Set();
 function renderer() {
   if (R) return R;
@@ -126,6 +128,7 @@ function renderer() {
   R.shadowMap.enabled = true;
   R.setScissorTest(true);
   env = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), .04).texture;
+  judge = performance.now() + 6000;
   requestAnimationFrame(loop);
   return R;
 }
@@ -135,10 +138,15 @@ function loop(now) {
   last = now;
   let drew = false;
   for (const s of stages) if (s.seen) drew = s.frame(now, Math.min(gap, 60) / 1000) || drew;
-  if (drew && gap < 400) {                            // a weak graphics card gets fewer pixels rather than fewer images
-    slow = slow * .96 + gap * .04;
-    if (slow > 34 && sharp > .55) { sharp *= .8; slow = 16; for (const s of stages) s.size(); }
-  }
+  if (!drew || gap > 120) return;                     // a long gap is a file being read, not a weak graphics card
+  slow += (gap - slow) * .02;
+  if (now < judge) return;
+  // too slow for a while: fewer pixels rather than fewer images; quick again: the pixels come back, twice at most
+  const to = slow > 36 && sharp > .55 ? sharp * .8 : slow < 19 && sharp < 1 && raised < 2 ? 1 : 0;
+  if (!to) return;
+  if (to > sharp) raised++;
+  sharp = to; slow = 22; judge = now + 4000;
+  for (const s of stages) s.size();
 }
 
 export class Stage {
