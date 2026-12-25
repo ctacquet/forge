@@ -30,12 +30,12 @@ def noise(seed=0):
 
 
 def png(grey):
-    """A grey picture as the bytes of a .png file (Blender comes without Pillow)."""
+    """A picture, grey or in colour, as the bytes of a .png file (Blender comes without Pillow)."""
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-    h, w = grey.shape
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 0, 0, 0, 0))
-            + chunk(b"IDAT", zlib.compress(np.c_[np.zeros((h, 1), np.uint8), grey].tobytes(), 9)) + chunk(b"IEND", b""))
+    h, w = grey.shape[:2]
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2 if grey.ndim == 3 else 0, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(np.c_[np.zeros((h, 1), np.uint8), grey.reshape(h, -1)].tobytes(), 6)) + chunk(b"IEND", b""))
 
 
 def shells(points, uv, normals, triangles, long, layers, lie):

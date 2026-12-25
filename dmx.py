@@ -95,18 +95,21 @@ def family(bones, made):
 
 def mesh(path, name, bones, points, normals, uv, corners, links, material, colours=None):
     """bones: [(name, parent, place in its parent)], every one straight at rest. corners: for each corner of each triangle, its place in
-    points, normals and uv, which are one line per corner kind. links: (bone numbers, weights), four of each per point.
+    points, normals and uv, which are one line per corner kind. links: (bone numbers, weights), four of each per point, or None for
+    what does not move (and no bones).
     colours: (red, green, blue, alpha) of each corner kind, from 0 to 1."""
     joints = [Element("DmeJoint", n, transform=(ELEMENT, place(n, at))) for n, _, at in bones]
     tops = family(bones, joints)
     n = len(points)
     data = Element("DmeVertexData", "bind")
-    data.put(**{"vertexFormat": (STRING + MANY, ["position$0", "normal$0", "texcoord$0", "blendweights$0", "blendindices$0"]),
-                "flipVCoordinates": (BOOL, True), "jointCount": (INT, links[0].shape[1]),
+    bent = ["blendweights$0", "blendindices$0"] if links else []
+    data.put(**{"vertexFormat": (STRING + MANY, ["position$0", "normal$0", "texcoord$0", *bent]),
+                "flipVCoordinates": (BOOL, True), "jointCount": (INT, links[0].shape[1] if links else 0),
                 "position$0": (VEC3 + MANY, points), "position$0Indices": (INT + MANY, range(n)),
                 "texcoord$0": (VEC2 + MANY, uv), "texcoord$0Indices": (INT + MANY, range(n)),
-                "blendweights$0": (FLOAT + MANY, links[1].ravel()), "blendindices$0": (INT + MANY, links[0].ravel() + 1),      # 0 is the model itself
                 "normal$0": (VEC3 + MANY, normals), "normal$0Indices": (INT + MANY, range(n))})
+    if links:
+        data.put(**{"blendweights$0": (FLOAT + MANY, links[1].ravel()), "blendindices$0": (INT + MANY, links[0].ravel() + 1)})      # 0 is the model itself
     if colours is not None:
         next(a for a in data.said if a[0] == "vertexFormat")[2].append("color$0")
         data.put(**{"color$0": (VEC4 + MANY, colours), "color$0Indices": (INT + MANY, range(n))})

@@ -3,6 +3,7 @@
   python <forge-sbox> look jerrycan          shape, checks and a picture, in seconds (nothing written in Assets)
   python <forge-sbox> make jerrycan          everything, in the project's Assets, and the picture
   python <forge-sbox> check [name ...]       what is wrong with models (all those of the project's props folder without a name; a .vmdl or .obj path works too)
+  python <forge-sbox> scene clearing         a place to walk in, from scenes/*.py: ground, grass, light, weather, and the models made before
   python <forge-sbox> list                   the recipes and their variants
   python <forge-sbox> rule "..."             records a correction for every project (--here: for this one only); without text, prints them all
 
@@ -192,7 +193,7 @@ def check(project, names):
 
 def main(args):
     ap = argparse.ArgumentParser(prog="forge-sbox", usage=__doc__)
-    ap.add_argument("order", choices=("look", "make", "check", "list", "rule"))
+    ap.add_argument("order", choices=("look", "make", "scene", "check", "list", "rule"))
     ap.add_argument("names", nargs="*")
     for option in ("--project", "--config", "--out"):
         ap.add_argument(option)
@@ -215,6 +216,20 @@ def main(args):
         return check(project, a.names)
     if not a.names:
         sys.exit("which recipe? " + ", ".join(project.recipes()))
+    if a.order == "scene":
+        import scene
+        for n in a.names:
+            assets = Path(a.out).resolve() if a.out else project.assets or sys.exit("no s&box project here: use --project or --out")
+            project.assets = assets
+            try:
+                made, path = scene.make(project, n, assets)
+            except scene.SceneError as e:
+                print(f"FAIL {n}: {e}")
+                return True
+            print(f"ok   {n}: {len(made.objects)} objects, {len(made.files)} files in {made.base}\n     scene: {path}")
+            if made.missing:
+                print(f"     warning: not made yet, so not drawn: {', '.join(dict.fromkeys(made.missing))} (make them first)")
+        return False
     if a.order == "look":
         assets = project.work / "look"
     elif a.out:
