@@ -6,6 +6,7 @@ from string import Template
 
 import bpy
 import numpy as np
+from bpy_extras.mesh_utils import mesh_linked_uv_islands
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
@@ -85,18 +86,20 @@ def assemble(kit, key, width, baked, metal=True, seed=0):
     """One object from the parts, its materials ready to bake (or plain colours for a quick look)."""
     rnd, made, obs = random.Random(3 + seed), {}, []
     size = max(max(p["solid"].box()[1][i] for p in kit.parts) - min(p["solid"].box()[0][i] for p in kit.parts) for i in range(3))
-    for p in kit.parts:
+    for i, p in enumerate(kit.parts):
         me = p["solid"].me
         if not len(me.polygons):
             continue
         ob = link(me, p["name"])
         look = (p["look"], p["colour"], p["wear"], p["dirt"], p["rust"])
+        mine = [m for m in kit.marks if not m["on"] or p["name"] in m["on"]]
+        kind = (look, tuple(id(m) for m in mine))
         if p["look"] not in looks.LOOKS:
             raise RecipeError(f"unknown look {p['look']}: {', '.join(looks.LOOKS)}")
-        if look not in made:
-            made[look] = looks.material(key, *look, width, len(made) * 3.7 + seed * 11.3, metal, min(.3, max(.03, size * .15))) if baked else plain(key, *look)
+        if kind not in made:
+            made[kind] = looks.material(key, *look, width, len(made) * 3.7 + seed * 11.3, metal, min(.3, max(.03, size * .15)), mine) if baked else plain(key, *look, marks=mine)
         me.materials.clear()
-        me.materials.append(made[look])
+        me.materials.append(made[kind])
         while me.uv_layers:
             me.uv_layers.remove(me.uv_layers[0])
         me.uv_layers.new(name="UVMap")
@@ -108,6 +111,7 @@ def assemble(kit, key, width, baked, metal=True, seed=0):
         axes = np.linalg.svd(c - 0, full_matrices=False)[2]
         g = c @ axes.T / (.45, .022, .022) + [rnd.uniform(0, 90) for _ in range(3)]
         me.attributes.new("grain", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", g.ravel())
+        me.attributes.new("part", "INT", "FACE").data.foreach_set("value", np.full(len(me.polygons), i))
         me.attributes.new("piece", "FLOAT", "POINT").data.foreach_set("value", np.full(len(v), rnd.random()))
         select(ob)
         bpy.ops.object.shade_smooth_by_angle(angle=math.radians(p["smooth"]))
@@ -125,12 +129,14 @@ def assemble(kit, key, width, baked, metal=True, seed=0):
     return ob, set(made.values())
 
 
-def plain(name, look, colour, *_):
+def plain(name, look, colour, *_, marks=()):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     b = m.node_tree.nodes["Principled BSDF"]
     b.inputs["Base Color"].default_value = looks.rgb(colour or looks.LOOKS[look][0])
     b.inputs["Roughness"].default_value = looks.LOOKS[look][3]
+    if marks:
+        m.node_tree.links.new(looks.stamp(m.node_tree, tuple(b.inputs["Base Color"].default_value), marks)[0], b.inputs["Base Color"])
     return m
 
 
@@ -141,15 +147,55 @@ def select(*obs):
     bpy.context.view_layer.objects.active = obs[0]
 
 
+def spread(ob):
+    """Share of the texture that the model covers."""
+    me = ob.data
+    uv = np.empty(len(me.loops) * 2)
+    me.uv_layers.active.data.foreach_get("uv", uv)
+    a, b, c = uv.reshape(-1, 3, 2).transpose(1, 0, 2)       # every face is a triangle by now
+    (ax, ay), (bx, by) = (b - a).T, (c - a).T
+    return np.abs(ax * by - ay * bx).sum() / 2
+
+
+def flatten(ob):
+    """Lays each unrolled piece on its own mean plane, at its real size, turned so that it fills its box best."""
+    me = ob.data
+    co, corner = np.empty(len(me.vertices) * 3), np.empty(len(me.loops), int)
+    me.vertices.foreach_get("co", co)
+    me.loops.foreach_get("vertex_index", corner)
+    t = co.reshape(-1, 3)[corner].reshape(-1, 3, 3)
+    area = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+    uv = np.empty((len(t), 3, 2))
+    a = np.radians(np.arange(0, 90, 2))
+    turns = np.stack((np.cos(a), -np.sin(a), np.sin(a), np.cos(a)), 1).reshape(-1, 2, 2)
+    for k, island in enumerate(mesh_linked_uv_islands(me)):
+        out = area[island].sum(0)
+        out /= max(np.linalg.norm(out), 1e-20)
+        side = np.cross(np.eye(3)[np.abs(out).argmin()], out)
+        side /= max(np.linalg.norm(side), 1e-20)
+        flat = t[island] @ np.stack((side, np.cross(out, side)), 1)
+        boxes = np.ptp(flat.reshape(-1, 2) @ turns, axis=1)            # one for each turn
+        uv[island] = flat @ turns[boxes.prod(1).argmin()]
+        uv[island, :, 0] += 10 * k                          # apart, or two that share an edge would join
+    me.uv_layers.active.data.foreach_set("uv", uv.ravel())
+
+
 def unwrap(ob, size):
-    select(ob)
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=.002)
-    bpy.ops.uv.select_all(action="SELECT")
-    bpy.ops.uv.average_islands_scale()
-    bpy.ops.uv.pack_islands(margin=3 / size, rotate=True)
-    bpy.ops.object.mode_set(mode="OBJECT")
+    """Lays the model out in its texture."""
+    def edit(*steps):
+        select(ob)
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        for step in steps:
+            step()
+        bpy.ops.object.mode_set(mode="OBJECT")
+
+    def everything():
+        bpy.ops.uv.select_all(action="SELECT")
+    edit(lambda: bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=.002))
+    flatten(ob)
+    # quarter turns only: free ones (Blender 5.2) can stretch one piece over the whole texture, and shrink all the others
+    edit(everything, lambda: bpy.ops.uv.pack_islands(margin=3 / size, rotate=True, rotate_method="CARDINAL"))
 
 
 # map: how it is baked, and how finely

@@ -167,6 +167,33 @@ class Forge(unittest.TestCase):
         project.add_rule("bolts have a head")
         self.assertEqual([r.split(" (")[0] for r in project.rules()], ["- handles are round", "- bolts have a head", "- no moss"])
 
+    def test_markings(self):
+        """A marking beside the model is an error; one half off, hidden or too small is a warning; a good one is silent."""
+        errors, warnings = audit.markings([("GOOD", 1.0, 0.0, 30), ("LOST", .1, 0.0, 30), ("OFF", .7, 0.0, 30), ("BEHIND", 1.0, .5, 30), ("TINY", 1.0, 0.0, 6)])
+        self.assertEqual([len(errors), len(warnings)], [1, 3])
+        self.assertIn("LOST", errors[0])
+        for name, line in zip(("OFF", "BEHIND", "TINY"), warnings):
+            self.assertIn(name, line)
+
+    def test_planned_parts(self):
+        """The list written first: a forgotten part is an error; a wrong count, size, place, colour or an extra part is a warning."""
+        def solid(*b):
+            p, f = box(*b)
+            return np.array([[p[i] for i in t] for q in f for t in ((q[0], q[1], q[2]), (q[0], q[2], q[3]))], float)
+        made = [("body", None, "paint", "4a5238"), ("foot", None, "steel", None), ("foot", None, "steel", None)]
+        shapes = [solid(-.5, -.5, .1, 1, 1, 1), solid(-.5, -.05, 0, .1, .1, .1), solid(.4, -.05, 0, .1, .1, .1)]
+        body, foot = ("body", 1, (1, 1, 1), (0, 0, .6), "4a5238", "paint"), ("foot", 2, (.1, .1, .1), (0, 0, .05), None, "steel")
+        self.assertEqual(audit.planned([body, foot], made, shapes), ([], []))
+        self.assertEqual(audit.planned(None, made, shapes), ([], []))
+        self.assertIn("no handle", audit.planned([body, foot, ("handle", 1, None, None, None, None)], made, shapes)[0][0])
+        for rows, word in (([body], "foot was built"), ([body, ("foot", 4, *foot[2:])], "2 foot, 4 planned"), ([("body", 1, (1, 1, 2), *body[3:]), foot], "size"),
+                           ([("body", 1, body[2], (0, 0, 1.2), *body[4:]), foot], "middle"), ([(*body[:4], "ffffff", "paint"), foot], "colour"),
+                           ([(*body[:5], "wood"), foot], "wood planned")):
+            errors, warnings = audit.planned(rows, made, shapes)
+            self.assertEqual((errors, len(warnings)), ([], 1), rows)
+            self.assertIn(word, warnings[0])
+        self.assertEqual(audit.planned([(*body[:4], "ffffff", "paint"), foot], made, shapes, colours=False), ([], []))
+
     def test_recipes(self):
         """Each example says its size, its budget and what it is, which `make` checks the model against."""
         project = common.Project()

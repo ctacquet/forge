@@ -3,10 +3,25 @@ SIZE = (.345, .165, .470)
 TRIS = 7000
 SURFACE = "metal"
 DENSITY = 1100
+CLOSE = [(.02, .0825, .34, .2), (.13, 0, .42, .16)]
 VARIANTS = {"sand": dict(colour="a8916c", wear=.6, rust=.45), "rusty": dict(colour="59604a", wear=.8, rust=1.0, SEED=2), "red": dict(colour="8c2a20", wear=.5, rust=.25, SEED=1)}
 
+# written before the shapes: name, how many, size of one, middle of them all, colour, look
+PARTS = [
+    ("body", 1, (.340, .165, .464), (.000, .000, .235), "4a5238", "paint"),
+    ("seam", 1, (.345, .005, .470), (.000, .000, .235), "4a5238", "paint"),
+    ("handle", 3, (.207, .017, .071), (-.007, .000, .431), "4a5238", "paint"),
+    ("neck", 2, (.052, .050, .041), (.133, .000, .399), "4a5238", "paint"),
+    ("cap", 1, (.051, .049, .041), (.146, .000, .423), "55554f", "steel"),
+    ("cheek", 2, (.084, .003, .047), (.130, .000, .426), "55554f", "steel"),
+    ("lid", 1, (.071, .054, .036), (.135, .000, .432), "55554f", "steel"),
+    ("pin", 1, (.008, .064, .008), (.156, .000, .414), "55554f", "steel"),
+    ("hinge", 1, (.025, .024, .052), (.095, .000, .423), "55554f", "steel"),
+    ("lever", 1, (.058, .022, .038), (.147, .000, .431), "55554f", "steel"),
+]
 
-def make(f, colour="4a5238", wear=.55, rust=.35):
+
+def make(f, colour="4a5238", wear=.55, rust=.35, words="FUEL 20 L"):
     paint = dict(look="paint", colour=colour)
     side = [(-.170, .003), (.170, .003), (.170, .362), (.092, .406), (-.048, .407), (-.0785, .449), (-.100, .467), (-.150, .467), (-.170, .440)]
 
@@ -54,4 +69,6 @@ def make(f, colour="4a5238", wear=.55, rust=.35):
     f.part(f.outline([(.108, .396), (.090, .402), (.082, .440), (.086, .449), (.103, .4488)], .024).bevel(.002, 1), **clamp, name="hinge", on=("body", "lid"))
     lever = [(.176, .412), (.1735, .4165), (.1665, .433), (.136, .4465), (.118, .4500), (.118, .4465), (.135, .443), (.164, .430), (.171, .414)]
     f.part(f.outline(lever, .022).bevel(.0008, 1), **clamp, name="lever", on="lid")
+    for side_, y in (("left", .0825), ("right", -.0825)):
+        f.mark(words, (.012, y, .345), side_, height=.023, colour="b9b498", wear=wear, on="body")
     f.hull(f.outline([(-.170, 0), (.170, 0), (.170, .362), (.092, .41), (-.170, .411)], .165), f.box(.27, .135, .06, at=(-.035, 0, .41)))

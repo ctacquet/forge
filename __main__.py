@@ -84,7 +84,7 @@ def build(project, name, full, assets, fresh=False):
             print(f"FAIL {key}: {did['failed']}")
             return True
         with np.load(Path(views) / "solids.npz") as z:
-            solids = [(n, on, z[str(i)]) for i, (n, on) in enumerate(did["solids"])]
+            solids = [(n, on, z[str(i)]) for i, (n, on, *_) in enumerate(did["solids"])]
         shots = []
         for i in range(6):
             with Image.open(Path(views) / f"{i}.png") as im:
@@ -100,7 +100,11 @@ def build(project, name, full, assets, fresh=False):
         out = assets / folder
         info, errors, warnings = audit.audit(out / f"{key}.obj", out / f"{key}_col.obj", how.get("TRIS"), how.get("SIZE"), not how.get("HANGS", False))
         loose, near = audit.attachments(solids)
-        bad = report(key, info, errors + loose, warnings + near)
+        forgotten, unlike = audit.planned(how.get("PARTS"), did["solids"], [t for *_, t in solids], colours=not values)
+        lost, faint = audit.markings(did["marks"])
+        if did["used"] < .25:
+            faint.append(f"the model covers only {did['used']:.0%} of its texture, the rest is lost and details are blurred")
+        bad = report(key, info, errors + loose + forgotten + lost, warnings + near + unlike + faint)
         renders = {v: Path(views) / f"flat_{v}.png" for v in flats}
         for line in compare.review(project, key, stem, out / f"{key}.obj", renders, picture, full, fresh):
             print(f"     {line}")

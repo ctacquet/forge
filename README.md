@@ -71,13 +71,18 @@ SIZE = (.30, .15, .19)      # vérifiée : le modèle doit mesurer ça
 TRIS = 1500                 # budget, dépassé = avertissement
 SURFACE = "metal"           # bruit des pas et des balles ; noms connus de s&box dans common.py, ou un .surface du projet
 DENSITY = 900               # pixels de texture par mètre (700 par défaut)
+PARTS = [                   # la liste des pièces, écrite avant de modeler
+    ("body", 1, (.30, .15, .17), (0, 0, .085), "4a5238", "paint"),
+    ("lid", 1, (.30, .15, .03), (0, 0, .175), "4a5238", "paint"),
+]
 
 
 def make(f):
     body = f.box(.30, .15, .17).bevel(.006, 2)
     body.cut(f.box(.2, .02, .05, at=(0, .075, .06)))
-    f.part(body, "paint", "4a5238", wear=.6, rust=.3)
-    f.part(f.box(.30, .15, .03, at=(0, 0, .16)).bevel(.004), "paint", "4a5238", wear=.8)
+    f.part(body, "paint", "4a5238", wear=.6, rust=.3, name="body")
+    f.part(f.box(.30, .15, .03, at=(0, 0, .16)).bevel(.004), "paint", "4a5238", wear=.8, name="lid")
+    f.mark("CAL .50", (0, -.075, .09), "right", height=.03)
     f.hull(f.box(.30, .15, .19))
 ```
 
@@ -87,6 +92,8 @@ def make(f):
 - **`part(solides, matière, couleur, wear, dirt, rust)`** : matières dans `looks.py` (paint, steel, gunmetal, rust, wood, plastic, rubber, cloth, concrete). L'usure va aux arêtes, la saleté aux creux et au pied.
 - **`part(..., name="handle", on="body")`** : dit à quoi la pièce est fixée (un nom, plusieurs, ou `"ground"`). Plus de 1 mm d'écart est une erreur, avec la distance. Sans `on`, un écart de 1 à 12 mm donne un avertissement.
 - **`hull(...)`** : la collision, une enveloppe convexe par appel.
+- **`mark("CAL .50", at, facing, height=.03)`** : un texte peint au pochoir dans la texture, usé et rouillé avec l'objet, sans un triangle de plus. `at` est son milieu, sur la surface ; `facing` le côté d'où on le lit (`front`, `back`, `left`, `right`, `top`) ; `height` la hauteur d'une majuscule. `\n` va à la ligne, `rot` tourne, `stencil=False` ôte les ponts du pochoir, `on="body"` ne peint que ces pièces. Un logo : `mark(image="logo.png", ...)`, et une police : `font="x.ttf"`, fichiers rangés dans `ref/` à côté de la recette.
+- **`PARTS`** : la liste des pièces, écrite avant de modeler. Une ligne chacune : nom, nombre, taille d'une seule, milieu de l'ensemble, couleur, matière (`None` : non précisé). `look` et `make` disent la pièce oubliée (erreur), et celle qui n'a pas la taille, la place ou la matière prévue, ou qui n'était pas dans la liste (avertissement).
 - **Variantes** : `make(f, colour="4a5238", rust=.35)` et `VARIANTS = {"rusty": dict(rust=1)}`. Les noms en minuscules vont à `make`, ceux en majuscules remplacent un réglage (`SIZE`, `TRIS`, `SEED` pour une autre usure).
 - Autres réglages : `CLOSE = [(x, y, z, largeur)]` (choisir les gros plans), `WEAR_WIDTH` (largeur de l'usure), `HANGS = True` (objet suspendu ou en morceaux : ne pas chercher de pièce en l'air).
 
@@ -99,21 +106,24 @@ def make(f):
 | `inside out` | une pièce à l'envers, on voit à travers |
 | `meant` | une mauvaise taille |
 | `stands ... mm off` | une pièce décollée de celle qui la porte (`look` et `make` seulement) |
+| `marking ... falls on the model` | un marquage à côté de l'objet (`look` et `make` seulement) |
+| `PARTS: no ...` | une pièce prévue mais oubliée (`look` et `make` seulement) |
 | `texture coordinates` | une surface sans texture |
 
-Avertissements : trop de triangles, texture étirée, collision loin de ce qui est dessiné (mur invisible).
+Avertissements : trop de triangles, texture étirée ou presque vide, marquage caché ou trop petit pour être net, collision loin de ce qui est dessiné (mur invisible).
 Il lit le `.obj` seul : il ne sait pas ce que la matière cache, ni ce que s&box en fait. La première erreur d'un modèle se regarde avant de corriger.
 
 ## Fichiers
 
-`kit.py` formes, `looks.py` matières, `pack.py` dépliage, cuisson et fichiers s&box, `sheet.py` images, `build.py` ce qui tourne dans Blender, `audit.py` contrôles (sans Blender), `compare.py` comparaison aux références (sans Blender), `common.py` projet et réglages, `templates/` textes des `.vmdl` et `.vmat`, `recipes/` quatre exemples.
+`kit.py` formes, `looks.py` matières, `marks.py` marquages, `pack.py` dépliage, cuisson et fichiers s&box, `sheet.py` images, `build.py` ce qui tourne dans Blender, `audit.py` contrôles (sans Blender), `compare.py` comparaison aux références (sans Blender), `common.py` projet et réglages, `templates/` textes des `.vmdl` et `.vmat`, `recipes/` quatre exemples.
 Tests, sans Blender : `python tests/test_forge.py`.
 
 ## Vu dans s&box
 
 Le 24/12/2026, moteur 26.12.18, dans un projet vierge avec les réglages par défaut : `weapon_crate` et la caisse de munitions du README compilent, à la bonne taille, avec leur collision et deux versions de loin.
 Le 25/12/2026, même moteur : `jerrycan`, `jerrycan:rusty` et `barrel` compilent, à la bonne taille, avec leur collision ; le métal reflète le ciel et les creux sont ombrés.
-Pas encore vu dans s&box : `basket`, `tarp`, `cover`, et ces objets avec les réglages de Rust Legacy.
+Le même jour : `jerrycan` et `weapon_crate` avec leurs marquages, lisibles, à l'endroit et sur les bons côtés. Les textures fines arrivent avec un léger retard : une capture prise trop tôt est floue.
+Pas encore vu dans s&box : `basket`, `tarp`, `cover`, un marquage fait d'un logo, et ces objets avec les réglages de Rust Legacy.
 
 s&box ne signale pas un nom de réglage faux dans un `.vmat` : il compile, et la texture manque sans un mot. Après un changement de `templates/`, regarder le modèle dans le moteur, dans une scène avec un ciel (sans reflets, le métal est noir).
 

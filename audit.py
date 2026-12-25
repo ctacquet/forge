@@ -316,6 +316,47 @@ HELD = .001          # further apart than this, two pieces do not hold together
 NEAR = .012          # closer than this, they were meant to
 
 
+def planned(parts, made, triangles, colours=True):
+    """(errors, warnings): what was built against the list written before modelling.
+    parts: rows (name, how many, size of one or None, middle of them all or None, colour or None, look or None); made: (name, on, look, colour) of each piece."""
+    if not parts:
+        return [], []
+    errors, warnings = [], []
+    for name, count, size, place, colour, look in parts:
+        mine = [i for i, m in enumerate(made) if m[0] == name]
+        if not mine:
+            errors.append(f"PARTS: no {name}, it was forgotten")
+            continue
+        if len(mine) != count:
+            warnings.append(f"PARTS: {len(mine)} {name}, {count} planned")
+        lo, hi = (np.array([getattr(triangles[i].reshape(-1, 3), end)(0) for i in mine]) for end in ("min", "max"))
+        for what, want, got in (("size", size, np.median(hi - lo, 0)), ("middle", place, (lo.min(0) + hi.max(0)) / 2)):
+            slack = .01 + (.1 * np.array(size) if size else 0)
+            if want and (np.abs(got - want) > slack).any():
+                warnings.append(f"PARTS: {name}, {what} {', '.join(f'{v:.3f}' for v in got)}, planned {', '.join(f'{v:.3f}' for v in want)}")
+        looks, tones = {made[i][2] for i in mine}, {made[i][3] for i in mine}
+        if look and looks != {look}:
+            warnings.append(f"PARTS: {name} is in {', '.join(sorted(looks))}, {look} planned")
+        if colours and colour and tones != {colour}:
+            warnings.append(f"PARTS: {name} has colour {', '.join(sorted(map(str, tones)))}, {colour} planned")
+    for name in sorted({m[0] for m in made} - {p[0] for p in parts}):
+        warnings.append(f"PARTS: {name} was built but is not in the list")
+    return errors, warnings
+
+
+def markings(found):
+    """(errors, warnings) of the markings, from build.py: (name, share on the model, share hidden, pixels high)."""
+    errors, warnings = [], []
+    for name, on, hidden, high in found:
+        if on < .9:
+            (errors if on < .5 else warnings).append(f"marking '{name}': only {on:.0%} of it falls on the model; move it, turn it, or give more depth")
+        if hidden > .1:
+            warnings.append(f"marking '{name}': {hidden:.0%} of it is hidden behind another piece")
+        if high < 14:
+            warnings.append(f"marking '{name}': {high:.0f} pixels high in the texture, it will be blurred; make it taller or raise DENSITY")
+    return errors, warnings
+
+
 def attachments(solids):
     """(errors, warnings) of how the pieces of a recipe hold. solids: [(name, what it is on: names, or "ground", or nothing, its triangles)]."""
     errors, warnings, n = [], [], len(solids)
