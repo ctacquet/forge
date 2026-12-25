@@ -60,7 +60,7 @@ Rien n'est obligatoire. Pour changer quelque chose, un `forge.json` à côté du
 | `metal` | `true` | `false` si le shader ignore le métal : pas de texture de métal, et des couleurs qui l'imitent |
 | `recipes` | `forge` | dossier des recettes du projet ; elles passent avant les exemples du même nom |
 
-`--config <fichier>` lit un autre `forge.json`. `examples/rustlegacy/` donne les réglages de Rust Legacy (`prop_`, `models/legacy`, son shader).
+`--config <fichier>` lit un autre `forge.json`. `examples/own_shader/` montre un projet qui a son propre shader et des noms en `prop_`.
 
 ## Écrire une recette
 
@@ -130,11 +130,17 @@ Tests : `python tests/test_forge.py`, sans Blender ; `python tests/test_shapes.p
 Le 24/12/2026, moteur 26.12.18, dans un projet vierge avec les réglages par défaut : `weapon_crate` et la caisse de munitions du README compilent, à la bonne taille, avec leur collision et deux versions de loin.
 Le 25/12/2026, même moteur : `jerrycan`, `jerrycan:rusty` et `barrel` compilent, à la bonne taille, avec leur collision ; le métal reflète le ciel et les creux sont ombrés.
 Le même jour : `jerrycan` et `weapon_crate` avec leurs marquages, lisibles, à l'endroit et sur les bons côtés. Les textures fines arrivent avec un léger retard : une capture prise trop tôt est floue.
-Pas encore vu dans s&box : `water_pump`, `basket`, `tarp`, `cover`, un marquage fait d'un logo, et ces objets avec les réglages de Rust Legacy.
+Pas encore vu dans s&box : `water_pump`, `basket`, `tarp`, `cover`, un marquage fait d'un logo, et ces objets avec un shader à soi.
 
 s&box ne signale pas un nom de réglage faux dans un `.vmat` : il compile, et la texture manque sans un mot. Après un changement de `templates/`, regarder le modèle dans le moteur, dans une scène avec un ciel (sans reflets, le métal est noir).
 
 ## Origine
 
-Sortie de Rust Legacy (`tools/forge`, commit 9994ab1cd du 24/12/2026). La façon de travailler (recette courte, contrôles expliqués en mots, aperçu rapide) vient de [Bob](https://github.com/Bndrwe/bob), sous licence MIT ; Forge sbox est écrit à part, en Python pour Blender.
+La façon de travailler (recette courte, contrôles expliqués en mots, aperçu rapide) vient de [Bob](https://github.com/Bndrwe/bob), sous licence MIT ; Forge sbox est écrit à part, en Python pour Blender.
 Le 25/12/2026, les nouveautés de Bob 1.3 utiles à un objet fixe ont été réécrites ici : croquis, fondus, découpes groupées, contrôles de jeu, `scatter`, `load`, plan coté. Laissés de côté : les formats STEP, USDZ et autres (s&box lit le `.obj`), les squelettes en FBX (Forge ne fait que des objets fixes). Le dépliage de Bob existait déjà.
+
+## Licence
+
+[MIT](LICENSE) : chacun peut utiliser, modifier et redistribuer Forge sbox, y compris dans un projet commercial, en gardant le texte de la licence avec le code.
+Les recettes d'exemple sont comprises, et les modèles que l'outil fabrique peuvent servir dans un jeu vendu, sans rien demander ni citer.
+Une image, une police ou une forme venue d'ailleurs (`ref/`, `mark`, `load`) garde sa propre licence.
