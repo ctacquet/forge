@@ -2,7 +2,7 @@
 
 Forge sbox turns a short Python recipe into a prop for s&box: shape, five baked textures with wear, collision, distance versions, `.vmdl` and `.vmat`. Parts can move: lids, doors, levers, played by AnimGraph 2. It drives Blender without a window. MIT licence: the tool, its example recipes and the props it makes may be used in commercial games.
 
-It makes objects built from parts (crates, cans, barrels, furniture, pumps, sandbags, chests that open). It also makes four-legged animals, but only from generated pictures: read `ANIMALS.md` (https://forge.ctacquet.com/animals.md) first. It does not make human characters or held weapons. Say so rather than trying. For a fixed sculpted object (a statue, a rock, a trophy), a finished model from elsewhere can be turned into a prop: see "A finished model, and Tripo".
+It makes objects built from parts (crates, cans, barrels, furniture, pumps, sandbags, chests that open). It also makes four-legged animals, but only from generated pictures: read `ANIMALS.md` (https://forge.ctacquet.com/animals.md) first. It does not make human characters or held weapons: say so rather than trying. It does dress the s&box human and gives it gestures, and it writes whole scenes: see "Clothes and gestures" and "A place to walk in". For a fixed sculpted object (a statue, a rock, a trophy), a finished model from elsewhere can be turned into a prop: see "A finished model, and Tripo".
 
 `README.md` (in French) holds every detail. This file is enough for most props.
 
@@ -25,6 +25,7 @@ Run them from the s&box project (the folder that holds the `.sbproj`), or add `-
 | `python ../forge make NAME` | everything, written in `Assets/models/props/NAME/`; a few minutes |
 | `python ../forge make NAME:VARIANT` | one variant; `NAME:all` for the recipe and all of them |
 | `python ../forge make NAME --out FOLDER` | the same, elsewhere |
+| `python ../forge scene NAME` | a playable `.scene` from `forge/scenes/NAME.py`: ground, grass, light, weather, and the props already made |
 | `python ../forge check` | checks the models of the project, without Blender |
 | `python ../forge rule "..."` | records a correction from the person; without text, prints them all; with `--here`, for this project only |
 | `python ../forge tripo` | whether this person uses Tripo (optional); `tripo yes`, `tripo no` or `tripo forget` saves it on their computer |
@@ -124,6 +125,43 @@ f.toggle("b_open", on="open", off="close")           # or f.play("spin") for a c
 - Put `NAME.prefab` in the scene. In the game: `Renderer.Animation.Parameters.Set( "b_open", true );`. The older `Renderer.Set( ... )` does nothing here.
 - Full example: `recipes/chest.py`.
 
+### Clothes and gestures
+
+The body stays the s&box one, read from the installed game: Forge sbox only writes the garment and the gestures. Read `recipes/field_jacket.py` before starting.
+
+```python
+b = f.person()                                       # first
+sleeves = [b.across(f"arm_lower_{s}", f"hand_{s}", .92) for s in "LR"]
+jacket = f.cloth("torso", "arms", "legs", cuts=[((0, 0, .84), (0, 0, -1)), *sleeves], gap=.012, name="jacket")
+f.part(jacket, "cloth", "50543f", bone=b.bones, soft=.02)
+b.gesture("wave", 2.4, [(0, {}), (.5, dict(right=(.2, -.3, 1.64), right_fist=0)), (2.4, {})])
+```
+
+- `f.cloth` cuts a garment out of the skin of the named zones, `gap` metres away from it. Each cut, (place, direction), removes what lies beyond. Take the next zone too and cut it straight, or the hem follows the skin.
+- A gesture is a list of poses in time: the hand goes to a place in metres and the elbow bends by itself. It plays on the upper body while the legs walk: `Parameters.Trigger( "b_wave" )` once, `Set( "b_wave", true )` again and again.
+- It also writes a `.clothing` file and a `.prefab`, the dressed human.
+- Never copy the body or any other file of the game into a repository or a site.
+
+### A place to walk in
+
+`make` the props first, then `python ../forge scene NAME`.
+
+```python
+"""A camp in the rain."""
+
+
+def scene(s):
+    s.ground(size=70, hills=1.1, flat=[(0, 0, 4.6)])     # metres; flat: places kept level
+    s.sky("sunrise")                                     # day, overcast, sunrise, night
+    s.put("chest", 1.9, -.4, turn=200, clear=(.60, .95))   # clear: no grass through the bottom of the open chest
+    s.grass(per_m2=9)
+    s.rain(.5)                                           # or s.snow()
+    s.player(-4.5, -3, turn=35)
+    s.camera(-6.9, -6.2, up=1.7, look=(-.8, 1.0, .8))
+```
+
+Heights are above the ground, so nothing floats on a slope. Full example: `scenes/clearing.py`. Only `sunrise` has been looked at in s&box so far.
+
 ### What makes a prop look right
 
 - Bevel nearly every edge (2 to 6 mm on metal, 4 mm on boards): light catches it and wear settles there.
@@ -165,10 +203,10 @@ The second argument is its longest side in metres (or three sizes, which stretch
 ```python
 b = f.quadruped(hips=..., chest=..., neck=..., head=..., nose=..., tail=..., hind=(left, right), front=...)
 f.part(f.scan("boar.glb", 1.54, tris=19500), "scan", bone=[*b.bones, "tail"], soft=b.soft)
-b.idle(); b.walk(.40); b.run(.55); b.attack(); b.death(); b.play()
+b.idle(); b.walk(.40); b.run(.55); b.attack(); b.death(half=.24); b.play()
 ```
 
-Measure the joints on the scan itself, from the side and from the front: they must be inside the legs. `hind` and `front` take one leg, (top, middle, ankle, sole), mirrored for the other side, or both, (left, right), when the model stands with one foot ahead. It must stand on four separate legs, its tail away from the body. In the game `b_dead` is for one shot standing, `b_dead_run` for one shot at a run: stop moving it then, the clip carries it forward. Look at the clips from the side: a joint in the wrong place shows at the knees. The mouth and the ears stay still. Its collision: a few `f.hull(..., bone=...)`, as in `recipes/boar.py`.
+Measure the joints on the scan itself, from the side and from the front: they must be inside the legs. `hind` and `front` take one leg, (top, middle, ankle, sole), mirrored for the other side, or both, (left, right), when the model stands with one foot ahead. It must stand on four separate legs, its tail away from the body. Look at the clips from the side: a joint in the wrong place shows at the knees. The mouth and the ears stay still. Its collision: a few `f.hull(..., bone=...)`, as in `recipes/boar.py`.
 
 Before a model goes in a published game, the person checks that their Tripo plan allows commercial use. The same goes for the licence of any other downloaded model.
 
