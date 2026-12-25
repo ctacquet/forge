@@ -453,10 +453,31 @@ glyphs.forEach(([call, a, b, art]) => {
   });
 }
 
+/* ---- pictures taken in the game ---- */
+{
+  const shots = [['clearing', ['The clearing', 'La clairière']], ['jacket', ['Jacket', 'Veste']], ['chest', ['Chest', 'Coffre']], ['boar', ['Boar', 'Sanglier']], ['sandbags', ['Sandbags', 'Sacs']]], first = $('scene').querySelector('img');
+  let on = first;
+  shots.forEach(([key, words], i) => {
+    let pic = i ? null : first;
+    const b = el('button', { type: 'button', onclick: async () => {
+      press($('shots'), b);
+      if (!pic) { pic = el('img', { src: file(`img/game-${key}.webp`), width: 1600, height: 900 }); pic.style.opacity = 0; first.after(pic); await pic.decode().catch(() => { }); void pic.offsetWidth; }
+      if (b.getAttribute('aria-pressed') !== 'true') return;      // another one was chosen meanwhile
+      pic.alt = T(words);
+      if (on !== first) on.style.opacity = 0;
+      pic.style.opacity = 1;
+      on = pic;
+    } });
+    b.setAttribute('aria-pressed', !i);
+    $('shots').append(b);
+    speak(() => b.textContent = T(words));
+  });
+}
+
 /* ---- jobs ---- */
 {
   const jobs = [
-    ['cut-sandbag_wall', '#objects', ['Fill a camp with scenery', 'Meubler un camp'], ['Crates, barrels, sandbags, covered loads. Each recipe is one file, and they share the same way of ageing.', 'Caisses, tonneaux, sacs de sable, chargements bâchés. Une recette par objet, et tous vieillissent de la même façon.'], 'make sandbag_wall'],
+    ['cut-sandbag_wall', '#world', ['Fill a camp, then walk in it', 'Meubler un camp et y marcher'], ['Crates, barrels, sandbags: one short recipe each, and they all age the same way. Another recipe sets them in the grass.', "Caisses, tonneaux, sacs de sable : une courte recette chacun, et tous vieillissent de la même façon. Une autre recette les pose dans l'herbe."], 'scene clearing'],
     ['cut-jerrycan_rusty', '#years', ['One prop, many looks', 'Un objet, plusieurs allures'], ['A variant changes the paint, the rust or the size in one line. Your scene stops looking copied and pasted.', "Une variante change la peinture, la rouille ou la taille en une ligne. Ta scène n'a plus l'air copiée-collée."], 'make jerrycan:all'],
     ['cut-chest', '#moves', ['Loot that opens', 'Un butin qui s’ouvre'], ['A chest, a locker, a door. The inside is painted too, and players can put things in it.', "Un coffre, un casier, une porte. L'intérieur est peint aussi, et on peut y poser des choses."], 'make chest'],
     ['cut-boar', '#animals', ['An animal that walks and charges', 'Un animal qui marche et charge'], ['Drawn by an image model, then sculpted, painted, haired and animated by the recipe.', "Dessiné par un modèle d'images, puis sculpté, peint, couvert de poils et animé par la recette."], 'make boar'],
@@ -539,7 +560,7 @@ const lump = async (name, colour = olive) => { const { g } = await model(name), 
     handle = bar([[0, .26, -.05], [0, .26, .05]]);
     mendedHandle = bar([[0, .186, -.05], [0, .212, -.05], [0, .22, -.042], [0, .22, .042], [0, .212, .05], [0, .186, .05]]);
     o.add(a, lid, handle, mendedHandle);
-    stage = new Stage($('faulty'), { from: [1, .22, .62], tight: .9 });
+    stage = new Stage($('faulty'), { from: [1, .22, .62] });
     place();
     stage.after = pins;
     stage.show(o, new THREE.Box3(new THREE.Vector3(-.075, 0, -.15), new THREE.Vector3(.075, .27, .15)), false);

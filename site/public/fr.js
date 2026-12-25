@@ -1,5 +1,9 @@
 // The page in French: one entry for each data-t (text) and data-tl (label) of index.html.
 export default {
+  n5: 'En jeu', 'l.1f': 'Des scènes, des vêtements et des gestes',
+  'q.h': 'Puis joue dedans', 'q.p': "Une scène est aussi une courte recette : collines, herbe, lumière, pluie, et tes objets posés au sol. Ces images ont été prises dans s&amp;box.", 'q.s': 'Images de la scène',
+  'q.1': 'Dix-huit lignes pour tout le lieu', 'q.1t': "Lance <code>scene clearing</code> et ouvre-la dans s&amp;box. Rien ne flotte dans une pente, et l'herbe ne pousse pas à travers le coffre ouvert.",
+  'q.2': 'Habille le joueur, apprends-lui à saluer', 'q.2t': "Le corps reste celui de s&amp;box. Forge sbox taille la veste dessus et écrit trois gestes : un signe de la main, un salut, pointer du doigt. Les jambes continuent de marcher.",
   'g.i': "Depuis le dossier de ton projet s&amp;box :",
   'p.t': "Les faces enfouies sont supprimées, chaque surface est mise à plat, cinq textures sont cuites dans Blender. Les fichiers vont droit dans <code>Assets/</code>.",
   'set.n': "Légère dessine moins de pixels : à choisir si la page est lente ou si ton téléphone chauffe.",
@@ -19,8 +23,8 @@ export default {
   'sw': "Peintures",
   skip: 'Aller à la construction', nav: 'Sections', n1: 'La construction', n2: "Le mouvement", n3: 'Les objets', n4: 'Les contrôles', n6: "Commencer",
   h1: 'Des objets s&amp;box forgés en quelques lignes de Python',
-  lead: "Écris une courte recette, ou laisse ton IA l'écrire. Forge sbox construit la forme, la peint, la vieillit, et enregistre les fichiers que s&amp;box charge.",
-  cta1: "Voir un objet se construire", cta2: "Commencer", free: "Gratuit, licence MIT. Utilisable dans un jeu commercial.",
+  lead: "Écris une courte recette, ou laisse ton IA le faire. Forge sbox construit l'objet, le peint, le vieillit et l'enregistre pour s&amp;box.",
+  cta1: "En voir un naître", cta2: "Commencer", free: "Gratuit, licence MIT. Utilisable dans un jeu commercial.",
   'b.h': 'Regarde une pompe se forger', 'b.scrub': 'Position dans la construction',
   'p.h': "Ce qui arrive dans ton projet",
   
@@ -70,9 +74,9 @@ export default {
   'a.s': '« une caisse de munitions rouillée »', 'a.t': "« une caisse de munitions de l'armée, années 1960, 30 × 15 × 19 cm. Métal vert, peinture usée aux angles, un peu de rouille au pied. Couvercle à charnière, poignée dessus, CAL .50 au pochoir sur le côté. »",
   'a.u': "C'est une illustration, pas une preuve : la même IA a fait les deux, l'une après l'autre, en sachant qu'elles seraient comparées. Aucune n'a encore été essayée dans s&amp;box.",
   'l.h': "Ce qu'il fait bien aujourd'hui", 'l.1': "Fait pour", 'l.1a': 'Caisses, bidons, tonneaux, paniers, pompes', 'l.1b': 'Bâches, cordes, sacs de sable', 'l.1c': 'Tout décor qui se construit avec des pièces', 'l.1d': "Ce qui s'ouvre ou tourne : coffre, porte, levier",
-  'l.2': "Pas fait pour", 'l.2a': "Les personnages humains", 'l.2b': 'Les armes et objets tenus en main', 'l.2c': "Ce qui se sculpte sans image de départ",
-  'l.3': 'Essayés dans s&amp;box', 'l.3a': "Jerrycan, caisse d'armes, tonneau, caisse de munitions, coffre qui s'ouvre, sanglier", 'l.3b': 'Pas encore : pompe à eau, panier, bâches, un logo en marquage',
-  'l.f': "La caisse d'armes dans le moteur s&amp;box le 24 décembre 2026, avant l'arrivée des marquages. Les autres images de cette page viennent de Blender, du modèle d'images ou de ton navigateur.",
+  'l.2': "Pas fait pour", 'l.2a': "Les personnages humains : le corps est celui de s&amp;box, Forge sbox l'habille", 'l.2b': 'Les armes et objets tenus en main', 'l.2c': "Ce qui se sculpte sans image de départ",
+  'l.3': 'Essayés dans s&amp;box', 'l.3a': "Jerrycan, caisse d'armes, tonneau, caisse de munitions, sacs de sable, coffre qui s'ouvre, sanglier, veste et ses gestes, une scène entière", 'l.3b': 'Pas encore : pompe à eau, panier, bâches, un logo en marquage, la veste sur le corps féminin',
+  'l.f': "Les images de « Puis joue dedans » ont été prises dans s&amp;box le 25 décembre 2026. Les autres viennent de Blender, du modèle d'images ou de ton navigateur.",
   'z.h': 'Vends le jeu que tu fais avec', 'z.p': "Utilise l'outil, les objets que tu fabriques et les objets d'exemple de cette page dans des projets commerciaux, sans payer ni demander.",
   'z.n': "La licence MIT demande une chose : garder sa note si tu redistribues l'outil ou ses recettes. Ce que tu apportes toi-même (logos, polices, modèles chargés) garde sa propre licence.",
   'g.h': "Ou lance-le toi-même", 'g.p': "Dans les deux cas, il te faut <a href=\"https://www.blender.org/download/\">Blender</a> (essayé avec la 5.2) et Python 3.10 ou plus sur ta machine.",

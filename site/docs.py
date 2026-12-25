@@ -3,9 +3,9 @@ from pathlib import Path
 
 FORGE = Path(__file__).resolve().parents[1]
 PUBLIC = FORGE / "site" / "public"
-TRIED = {"field_jacket"}                                # not shown while it is still being tried
 guide = (FORGE / "AGENTS.md").read_text(encoding="utf-8")
-recipes = [f"## recipes/{p.name}\n\n```python\n{p.read_text(encoding='utf-8')}```\n" for p in sorted((FORGE / "recipes").glob("*.py")) if p.stem not in TRIED]
+recipes = [f"## recipes/{p.name}\n\n```python\n{p.read_text(encoding='utf-8')}```\n" for p in sorted((FORGE / "recipes").glob("*.py"))]
+recipes += [f"## scenes/{p.name}\n\n```python\n{p.read_text(encoding='utf-8')}```\n" for p in sorted((FORGE / "scenes").glob("*.py"))]
 animals = (FORGE / "ANIMALS.md").read_text(encoding="utf-8")
 (PUBLIC / "docs.md").write_text(guide, encoding="utf-8", newline="\n")
 (PUBLIC / "animals.md").write_text(animals, encoding="utf-8", newline="\n")
