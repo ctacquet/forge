@@ -5,6 +5,8 @@ forge.json) no metal map is made and bare metal has to look like metal through i
 """
 import bpy
 
+import views
+
 
 def rgb(hexa):
     def lin(c):
@@ -19,14 +21,24 @@ LOOKS = {
     "wood": ("8a6a48", "b48d62", .45, .85, "wood", .0010), "plastic": ("2c2d2c", "5a5a57", .15, .60, "fine", .0002),
     "rubber": ("232322", "3d3c39", .15, .90, "fine", .0004), "cloth": ("8d7b58", "b0a07c", .35, .95, "weave", .0008),
     "concrete": ("8b8880", "a7a49b", .35, .93, "rough", .0015),
+    "eye": ("120b08", "120b08", 0, .10, "fine", 0),       # wet: a dull pupil looks grey
+    "picture": ("7a6650", "7a6650", 0, .82, "seen", .0025),      # its colour comes from pictures of the real thing: views.py
+    "fur": ("4a3a2c", "7a6650", .45, .92, "hair", .0030), "hide": ("6b5a4c", "8f7a68", .30, .75, "rough", .0008), "horn": ("cfc3a4", "e8e0c8", .30, .45, "fine", .0002),
 }
 METALS = {"steel", "gunmetal"}
-RELIEFS = {"fine", "brushed", "rough", "wood", "weave"}
+RELIEFS = {"fine", "brushed", "rough", "wood", "weave", "hair", "seen"}
 
 
 def bright(colour):
     """A metal reflects by its colour: what a photo shows as mid grey is a light grey there."""
     return tuple(c ** .55 for c in colour[:3]) + (1.0,)
+
+
+def rest(nodes):
+    """The place of a point on the model at rest: pack.py may move the pieces apart to paint them."""
+    n = nodes.new("ShaderNodeAttribute")
+    n.attribute_name = "rest"
+    return n.outputs["Vector"]
 
 
 def stamp(t, tone, marks, spots=None):
@@ -44,7 +56,7 @@ def stamp(t, tone, marks, spots=None):
             else:
                 s.default_value = v
         return n
-    place, normal = N.new("ShaderNodeTexCoord").outputs["Object"], N.new("ShaderNodeNewGeometry").outputs["True Normal"]
+    place, normal = rest(N), N.new("ShaderNodeNewGeometry").outputs["True Normal"]
     cover = None
     for m in marks:
         near = node("ShaderNodeVectorMath", "SUBTRACT", _0=place, _1=m["at"]).outputs[0]
@@ -73,8 +85,8 @@ def stamp(t, tone, marks, spots=None):
     return tone, cover
 
 
-def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reach=.1, marks=()):
-    """width: how far wear reaches from an edge, in metres (it follows the size of the model); reach: how far a recess is shaded."""
+def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reach=.1, marks=(), seen=None):
+    """seen: the views that paint the look "picture" (views.py). width: how far wear reaches from an edge, in metres (it follows the size of the model); reach: how far a recess is shaded."""
     own, under, tone_change, rough, relief, depth = LOOKS[look]
     m = bpy.data.materials.new(name)
     m.use_nodes = True
@@ -112,7 +124,7 @@ def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reac
             put(n.inputs[i], v)
         return n.outputs[2]
 
-    place = node("ShaderNodeTexCoord").outputs["Object"]
+    place = rest(N)
 
     def noise(size, stretch=(1, 1, 1), detail=5.0, shift=0.0):
         """Spots about `size` metres wide."""
@@ -141,9 +153,31 @@ def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reac
         tone = mix(ramp(streaks, .32, .68), tuple(c * .42 for c in base[:3]) + (1.0,), lit)
         board = node("ShaderNodeAttribute", attribute_name="piece").outputs["Fac"]
         tone = mix(maths("MULTIPLY", board, .45), tone, mix(1.0, tone, (.55, .52, .5, 1.0), "MULTIPLY"))
+    elif relief == "hair":       # locks lying back and down, paler at their tips
+        lean = node("ShaderNodeMapping")
+        L.new(place, lean.inputs[0])
+        lean.inputs["Rotation"].default_value = (0, -.6, 0)
+        locks = []
+        for size, shift in ((.016, 0), (.005, 9)):
+            thin = node("ShaderNodeMapping")
+            L.new(lean.outputs[0], thin.inputs[0])
+            thin.inputs["Scale"].default_value, thin.inputs["Location"].default_value = (.13, 1, 1), (seed + shift, shift, seed)
+            h = node("ShaderNodeTexNoise")
+            L.new(thin.outputs[0], h.inputs["Vector"])
+            h.inputs["Scale"].default_value, h.inputs["Detail"].default_value, h.inputs["Distortion"].default_value = .5 / size, 4.0, .5
+            locks.append(ramp(h.outputs[0], .3, .7))
+        hairs = maths("ADD", maths("MULTIPLY", locks[0], .6), maths("MULTIPLY", locks[1], .4))
+        tone = mix(hairs, tuple(c * .45 for c in base[:3]) + (1.0,), lit)
+        tone = mix(maths("MULTIPLY", ramp(noise(.18, detail=2, shift=41), .4, .65), .45), tone, mix(1.0, tone, (.6, .56, .52, 1.0), "MULTIPLY"))
+    elif relief == "seen":       # light hairs stand out, dark gaps are deep: the picture is also its relief
+        tone = views.tone(t, seen)
+        lum = node("ShaderNodeRGBToBW")
+        L.new(tone, lum.inputs[0])
+        hairs = maths("POWER", lum.outputs[0], .5)
     else:
         tone = mix(ramp(noise(width * 12), .3, .7), dim, lit)
-    tone = mix(maths("MULTIPLY", ramp(noise(width * .8, detail=8), .4, .7), .18), tone, mix(1.0, tone, (1.5, 1.5, 1.5, 1.0), "MULTIPLY"))
+    if relief != "seen":
+        tone = mix(maths("MULTIPLY", ramp(noise(width * .8, detail=8), .4, .7), .18), tone, mix(1.0, tone, (1.5, 1.5, 1.5, 1.0), "MULTIPLY"))
 
     def gone(m):
         """Where the paint of a marking is gone: along the grain on wood, in a few chips elsewhere; and it was never even."""
@@ -211,6 +245,8 @@ def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reac
 
     if relief == "wood":
         grain_h = streaks
+    elif relief in ("hair", "seen"):
+        grain_h = hairs
     elif relief == "brushed":
         grain_h = noise(.004, (.05, 1, 1), 3)
     elif relief == "weave":

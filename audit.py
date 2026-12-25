@@ -363,4 +363,10 @@ def files_of(vmdl):
     text = Path(vmdl).read_text(encoding="utf-8", errors="replace")
     drawn = re.search(r'_class = "RenderMeshFile".*?filename = "([^"]+\.obj)"', text, re.S)
     solid = re.search(r'_class = "Physics(?:Mesh|Hull)File".*?filename = "([^"]+\.obj)"', text, re.S)
+    if not drawn:                                        # a model with bones: Forge leaves its shape at rest beside it
+        drawn = re.search(r'_class = "RenderMeshFile".*?filename = "([^"]+)\.dmx"', text, re.S)
+        shape = drawn and Path(vmdl).with_name(Path(drawn.group(1)).name + ".obj")
+        if not shape or not shape.exists():
+            return None, None
+        return drawn.group(1) + ".obj", drawn.group(1) + "_col.obj"
     return drawn and drawn.group(1), solid and solid.group(1)

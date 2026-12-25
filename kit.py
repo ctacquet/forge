@@ -12,9 +12,14 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector, noise
 
+import beast
 import blend
+import flesh
 import gaps
 import marks
+import person
+import rig
+import views
 from sketch import Sketch
 
 
@@ -427,8 +432,10 @@ def slab(sketch, near, far, name):
 
 class Kit:
     math = math                  # for recipes: f.math.sin
-    def __init__(self, seed=0, folder="."):
+    def __init__(self, seed=0, folder=".", game=None):
+        self.hairs, self.fringe = [], None
         self.parts, self.hulls, self.marks, self.random, self.folder = [], [], [], random.Random(seed), folder
+        self.rig, self.hull_bones, self.game, self.wearer = rig.Rig(), [], game, None
 
     # ---- flat shapes, for `outline` and `sweep`; their gestures are in sketch.py
     def poly2d(self, *points):
@@ -544,6 +551,42 @@ class Kit:
                 ring.append(c + q + corner * q.dot(corner) * longer)      # a mitred corner keeps the width
             rings.append(ring)
         return skin(rings, name, closed_ends=not closed)
+
+    def flesh(self, *limbs, round=.08, voxel=.02, tris=3000, name="flesh"):
+        """A soft body: limbs that melt into each other and into one skin, with a round of that radius where they meet. Each limb is a path of
+        (x, y, z, half width, half height). Give the left side and the middle: the right side is their mirror."""
+        for grid in (1, .97, 1.04, .93, 1.08):              # two limbs that almost touch can share a point: another grid parts them
+            points, faces = flesh.surface(limbs, round, voxel * grid)
+            bm = bmesh.new()
+            made = [bm.verts.new(p) for p in points.tolist()]
+            for q in faces.tolist():
+                bm.faces.new([made[i] for i in q])
+            s = Solid(bm, name).decimate(tris)
+            if not s.leaks():
+                return s
+        raise RecipeError(f"{name}: the skin leaks where two limbs almost touch: try another voxel= (it was {voxel})")
+
+    def limb(self, *stations, toward=(0, 0, 1), round=None, cut=False, end=None):
+        """For `flesh`: a limb with a front, a back and a width of its own, running smoothly through its stations (x, y, z, half width, front, back) and, if
+        wanted, how square it is (2: an oval, 3: almost a box). toward: where its front is: up for a trunk, (1, 0, 0) for a leg. cut: it is carved out;
+        end: how far its ends bulge, if not round (.005: cut flat)."""
+        return flesh.Limb(stations, toward, round, cut, end)
+
+    def view(self, file, way, at, place, scale, where=None, both=True, clear=(), power=3.0):
+        """A picture of `ref/` beside the recipe, laid on the skin from where it was seen: views.py. `part(..., "picture", views=[...])` wears it."""
+        path = Path(file) if Path(file).is_absolute() else Path(self.folder) / file
+        if not path.exists():
+            raise RecipeError(f"view {file}: no such picture in {path.parent}")
+        return views.View(path, way, at, place, scale, where, both, clear, power)
+
+    def hair(self, on, count, long, lie, wide=.03, lift=.25, where=None, tone=1.0, steps=3):
+        """Locks growing on a part already added: cut-out cards, of the colour of the skin under them (hair.py). count: how many; long: metres;
+        lie(x, y, z) -> which way they lie, or one direction for all; where(x, y, z): how thick it grows, 0 to 1. long, lift and wide may be functions too."""
+        if not any(p["name"] == on for p in self.parts):
+            raise RecipeError(f"hair on {on}: no such part yet")
+        if not self.rig:
+            raise RecipeError(f"hair on {on}: needs a model with bones")
+        self.hairs.append(dict(on=on, count=count, long=long, lie=lie, wide=wide, lift=lift, where=where, tone=tone, steps=steps))
 
     def load(self, file, part=None, scale=1, name=None):
         """The shape of a file of `ref/` beside the recipe (glb, gltf, obj, stl, ply, fbx), tidied and closed, in metres, its ends up as in the file.
@@ -836,6 +879,13 @@ class Kit:
         """Is the lowest point at height z, to the millimetre?"""
         return abs(float(triangles(solids)[:, :, 2].min()) - z) <= .001
 
+    def onto(self, solid, start, way):
+        """Where a line from `start` first meets a solid: to put an eye on a head, hair on a back."""
+        hit = blend.tree(solid.me).ray_cast(Vector(start), Vector(way).normalized())[0]
+        if hit is None:
+            raise RecipeError(f"onto {solid.name}: nothing from {tuple(start)} towards {tuple(way)}")
+        return tuple(hit)
+
     def swing_clear(self, a, b, origin=(0, 0, 0), axis="z", deg=90, steps=24):
         """The least gap between a and b while a turns round an axis through origin; 0 if it hits. Its start counts too."""
         t, rest, c = triangles(a), triangles(b), np.array(origin, float)
@@ -858,12 +908,25 @@ class Kit:
         return float(least)
 
     # ---- the model
-    def part(self, solids, look, colour=None, wear=.5, dirt=.5, rust=0.0, smooth=35, name=None, on=None):
+    def part(self, solids, look, colour=None, wear=.5, dirt=.5, rust=0.0, smooth=35, name=None, on=None, bone="root", soft=0.0, follow=None, views=None):
         """Adds solids to the model. look: a material of looks.py; colour: "4a5238"; wear, dirt, rust: 0 to 1.
-        on: the name of the part it is attached to (or several, or "ground"): checked to the millimetre."""
+        on: the name of the part it is attached to (or several, or "ground"): checked to the millimetre.
+        bone: the one that carries it, or a list, and then it bends between them, over about `soft` metres.
+        follow: the name of a part added before, a skin that bends: this one moves as if it grew on it (hair, an ear).
+        views: for the look "picture", what paints it: see `view`."""
+        if (look == "picture") != bool(views):
+            raise RecipeError(f"{name or 'part'}: the look picture and views= go together")
+        if follow is not None:
+            grown = next((p for p in self.parts if p["name"] == follow), None)
+            if not grown:
+                raise RecipeError(f"{name or 'part'} follows {follow}: no such part yet")
+            bone = grown["bone"]
+        bone = bone if isinstance(bone, str) else tuple(bone)
+        for b in (bone,) if isinstance(bone, str) else bone:
+            self.rig.index(b)
         on = (on,) if isinstance(on, str) else tuple(on or ())
         for s in flat([solids]):
-            self.parts.append(dict(solid=s, look=look, colour=colour or s.colour, wear=wear, dirt=dirt, rust=rust, smooth=smooth, name=name or s.name, on=on))
+            self.parts.append(dict(solid=s, look=look, colour=colour or s.colour, wear=wear, dirt=dirt, rust=rust, smooth=smooth, name=name or s.name, on=on, bone=bone, soft=soft, follow=follow, views=views))
 
     def mark(self, text=None, at=(0, 0, 0), facing="right", height=None, width=None, image=None, colour=None, wear=.5, on=None, rot=0, stencil=True, font=None, depth=.02):
         """Paints words or a picture on the model, before the wear. at: its middle, on the surface; facing: front, back, left, right or top.
@@ -874,8 +937,10 @@ class Kit:
         except (ValueError, RuntimeError) as e:
             raise RecipeError(f"mark {text or image!r}: {e}") from None
 
-    def hull(self, *solids):
-        """What stops players and bullets: the convex hull of each solid, whatever is drawn. Without any, one box round the model."""
+    def hull(self, *solids, bone="root"):
+        """What stops players and bullets: the convex hull of each solid, whatever is drawn. Without any, one box round the model.
+        bone: the one it moves with."""
+        self.rig.index(bone)
         for s in flat(solids):
             bm = bmesh.new()
             for v in s.me.vertices:
@@ -885,3 +950,62 @@ class Kit:
             bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(8), verts=bm.verts, edges=bm.edges)
             bmesh.ops.triangulate(bm, faces=bm.faces)
             self.hulls.append(Solid(bm, "hull"))
+            self.hull_bones.append(bone)
+
+    # ---- what moves: rig.py
+    def bone(self, name, at, parent="root", tip=None, apart=False, girth=0.0):
+        """A bone turning about `at`, straight at rest. tip: its other end, for a part that bends. apart: moving it shows what it hid (a lid,
+        a door, a drawer): the faces under it are kept, and textured as if it were open.
+        girth: the thickness round it that is its own, for a trunk that legs must not pull along."""
+        self.rig.bone(name, at, parent, tip, apart, girth)
+
+    def clip(self, name, seconds, moves, loop=False, ease="smooth"):
+        """A movement. moves: {bone: [(second, (degrees about x, y, z)), ...]}, or {bone: dict(rot=[...], move=[...])} with metres, or a function
+        of the time from 0 to 1 giving {bone: degrees} or {bone: (degrees, metres)}. ease: smooth or linear between two keys."""
+        self.rig.clip(name, seconds, moves, loop, ease)
+
+    def play(self, clip):
+        """The graph: this clip, all the time."""
+        self._plays(clip)
+        self.rig.graph = ("play", clip)
+
+    def toggle(self, parameter, on, off):
+        """The graph: rests at the end of `off`; plays `on` when the parameter turns true, `off` when it turns false again."""
+        self._plays(on, off)
+        self.rig.graph = ("toggle", parameter, on, off)
+
+    def quadruped(self, hips, chest, neck, head, nose, tail, hind, front):
+        """The bones of a four-legged animal, from its joints: beast.py. Its movements: idle, walk, run, gait, attack, death; then `play`.
+        Its skin: part(..., bone=animal.bones)."""
+        return beast.Beast(self.rig, hips, chest, neck, head, nose, tail, hind, front)
+
+    def person(self):
+        """The human of s&box, to dress and to give gestures: person.py. The model is then a garment it wears, not an object."""
+        if self.rig or self.parts:
+            raise RecipeError("person() comes first, and goes with no other bone")
+        self.wearer = person.Person(self.rig, person.game(self.game) / person.BODY)
+        return self.wearer
+
+    def cloth(self, *zones, cuts=(), gap=.008, thick=.003, smooth=3, tris=5000, loose=None, name="cloth"):
+        """A garment cut on the body of `person`: the skin of some of its zones (torso, neck, head, arms, hands, legs, feet), held `gap` metres off.
+        cuts: [(place, way)], what is past each of them goes: ((0, 0, .95), (0, 0, -1)) for a hem, or person.across(...) for a sleeve.
+        loose: (x, y, z) -> metres more off the body. smooth: how much of the muscles is ironed out."""
+        if not self.wearer:
+            raise RecipeError(f"{name}: cloth needs person() first")
+        unknown = set(zones) - set(person.ZONES)
+        if unknown or not zones:
+            raise RecipeError(f"{name}: zones are {', '.join(person.ZONES)}")
+        points, faces = person.cloth(self.wearer, zones, cuts, gap, thick, smooth, tris, loose)
+        bm = bmesh.new()
+        made = [bm.verts.new(p) for p in points.tolist()]
+        for q in faces:
+            bm.faces.new([made[i] for i in q])
+        s = Solid(bm, name)
+        if s.leaks():
+            raise RecipeError(f"{name}: {s.leaks()} edges stay open: a cut goes along the edge of a zone, move it a little")
+        return s
+
+    def _plays(self, *clips):
+        for c in clips:
+            if c not in self.rig.clips:
+                raise rig.RigError(f"no clip {c}: {', '.join(self.rig.clips) or 'none yet'}")

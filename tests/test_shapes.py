@@ -213,6 +213,49 @@ def run():
             self.assertGreater(s.leaks(), 0)
             self.closed(s.repair(), 1, 1e-5)
 
+        def test_collision_of_what_moves(self):
+            """One closed piece per hull, in inches and at its place in the model: s&box makes a shape of each."""
+            import pack
+            self.f.bone("lid", (0, 0, .5))
+            self.f.hull(self.f.box(1, 2, .1), self.f.box(1, 2, .1, at=(0, 0, .2)))
+            self.f.hull(self.f.box(.5, .5, .1, at=(1, 0, .5)), bone="lid")
+            said = pack.solid_text(self.f, "k", "lid")
+            v = [[float(x) for x in line.split()[1:]] for line in said.splitlines() if line.startswith("v ")]
+            self.near([max(p[2] for p in v), min(p[1] for p in v)], (1.25 * 39.37, .5 * 39.37), 1e-3)       # written y, z, x
+            self.assertEqual(pack.solid_text(self.f, "k", "root").count("\nv "), 16)
+            made = pack.blocks("rigged.vmdl", key="k", folder="f", surface="wood", hair_mesh="", hair_material="", hair_shown="", lods="", each=[dict(bone="lid")])
+            for words in ('"PhysicsHullFile"', '"HullPerElement"', 'import_scale = 1.0'):       # ModelPhysics leaves out a PhysicsMeshFile
+                self.assertIn(words, made[made.index("PhysicsShapeList"):])
+
+        def test_dressed(self):
+            """On a stand-in for the human of s&box: its bones are read back, a garment is closed and off the skin, a hand goes where it is told."""
+            sys.path.insert(0, str(ROOT / "tests"))
+            import dummy
+            import numpy as np
+            import person
+            body = Path(self.folder.name) / person.BODY
+            body.parent.mkdir(parents=True)
+            said = dummy.write(body)
+            f = K.Kit(1, Path(self.folder.name), self.folder.name)
+            him = f.person()
+            for name, _, at in said:
+                self.near(him.at(name), at, 1e-4)
+            shirt = f.cloth("torso", "arms", "legs", cuts=[((0, 0, .9), (0, 0, -1)), ((0, 0, 1.45), (0, 0, 1)), *(him.across(f"arm_lower_{s}", f"hand_{s}", .5) for s in "LR")], gap=.01)
+            self.assertEqual(shirt.leaks(), 0)
+            self.near([shirt.box()[0][2], shirt.box()[1][2]], (.9, 1.45), .03)
+            ring = np.flatnonzero(np.abs(him.points[:, 2] - 1.05) < .03)            # a flap under the skin, as at the waist of the real one
+            on = him.faces[np.isin(him.faces, ring).all(1)][:6]
+            tip = len(him.points)
+            him.points = np.concatenate([him.points, him.points[on].mean(1) * (.7, .7, 1)])
+            him.index, him.weight = (np.concatenate([v, v[on[:, 0]]]) for v in (him.index, him.weight))
+            him.faces = np.concatenate([him.faces, np.stack([on[:, 0], on[:, 1], tip + np.arange(len(on))], 1)])
+            self.assertEqual(f.cloth("torso", "arms", "legs", cuts=[((0, 0, .9), (0, 0, -1)), ((0, 0, 1.45), (0, 0, 1))], gap=.01).leaks(), 0)
+            him.gesture("point", 1, [(0, {}), (.5, dict(right=(.40, -.2, 1.4))), (1, {})])
+            self.near(f.rig.world(f.rig.clips["point"], .5)[0][f.rig.index("hand_R")], (.40, -.2, 1.4), .004)
+            with self.assertRaises(Exception):
+                him.gesture("far", 1, [(0, dict(right=(2, 0, 1)))])
+            self.assertTrue(np.isfinite(him.points).all())
+
         def test_drawing(self):
             """A box in front of a smaller one: from the front the small one is all dashed; the sizes are said."""
             import drawing

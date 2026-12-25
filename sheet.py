@@ -82,8 +82,8 @@ def busiest(ob, way, wide):
     return None
 
 
-def render(ob, kit, out, samples, flats=(), close=None):
-    """0 to 5.png, and flat_<view>.png for each view of `flats`. close: the recipe's own close-ups, (x, y, z, width)."""
+def studio(ob, kit, samples, pts=None):
+    """Sky, sun, ground and camera round the model: (camera, its object, a function that turns the sun, the low and high corners, the ground)."""
     sc = bpy.context.scene
     sc.render.engine, sc.cycles.device, sc.cycles.samples = "CYCLES", "CPU", samples
     sc.cycles.use_denoising, sc.cycles.max_bounces, sc.cycles.transparent_max_bounces = True, 3, 12
@@ -91,9 +91,8 @@ def render(ob, kit, out, samples, flats=(), close=None):
     sc.render.resolution_x = sc.render.resolution_y = CELL
     sc.render.resolution_percentage = 100
     sc.view_settings.view_transform = "AgX"
-    pts = [ob.matrix_world @ Vector(c) for c in ob.bound_box]
+    pts = [Vector(p) for p in pts] if pts is not None else [v.co.copy() for v in ob.data.vertices]      # not bound_box: late after a move
     lo, hi = (Vector(f(p[i] for p in pts) for i in range(3)) for f in (min, max))
-    mid, size = (lo + hi) / 2, (hi - lo).length
     kit_ground = kit.box(400, 400, .01, at=(0, 0, lo.z - .01), name="ground")
     ground = link(kit_ground.me, "ground")
     ground.data.materials.append(flat_material("ground", (.23, .21, .17)))
@@ -109,6 +108,24 @@ def render(ob, kit, out, samples, flats=(), close=None):
     cam.lens, cam.clip_start, cam.clip_end = 60, .01, 1000
     eye = link(cam, "cam")
     sc.camera = eye
+    return cam, eye, shine, lo, hi, ground
+
+
+def dressed(kit):
+    """Shows the body in the clothes: grey, in the pictures only."""
+    me = bpy.data.meshes.new("wearer")
+    me.from_pydata(kit.wearer.points.tolist(), [], kit.wearer.faces.tolist())
+    me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+    ob = link(me, "wearer")
+    ob.data.materials.append(flat_material("skin", (.42, .33, .28)))
+    kit.wearer.shown = ob
+
+
+def render(ob, kit, out, samples, flats=(), close=None):
+    """0 to 5.png, and flat_<view>.png for each view of `flats`. close: the recipe's own close-ups, (x, y, z, width)."""
+    cam, eye, shine, lo, hi, ground = studio(ob, kit, samples)
+    sc = bpy.context.scene
+    mid, size = (lo + hi) / 2, (hi - lo).length
 
     def shoot(name, way, centre, reach):
         way = Vector(way).normalized()
@@ -152,6 +169,8 @@ def render(ob, kit, out, samples, flats=(), close=None):
         shine((-.55, .75, -.85))
 
     # a player's size beside it, and what stops him: the collision, see-through
+    if kit.wearer:                                           # already somebody in it
+        kit.wearer.shown.hide_render = True
     him = flat_material("player", (.12, .12, .13))
     x, y = lo.x - .45, mid.y
     beside = []
@@ -169,6 +188,8 @@ def render(ob, kit, out, samples, flats=(), close=None):
     shoot("2.png", (.45, -1.3, .35), Vector(((left + hi.x) / 2, mid.y, (lo.z + top) / 2)), Vector((hi.x - left, hi.y - lo.y, top - lo.z)).length * .95)
     for o in beside:
         o.hide_render = True
+    if kit.fringe:
+        kit.fringe[0].hide_render = True
     grey = clay()
     for i in range(len(ob.data.materials)):
         ob.data.materials[i] = grey
