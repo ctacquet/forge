@@ -8,7 +8,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 TALL = 160           # pixels of a line of letters, before it is baked
-GAP, SPACE, LINE = .13, .38, 1.45       # between letters, a blank, from line to line, all in heights of a capital
+GAP, SPACE, LINE = .17, .38, 1.45       # between letters, a blank, from line to line, all in heights of a capital
 # a stencil cannot hold the middle of these letters without a bridge: where it goes, across the letter (beside the stem when there is one)
 BRIDGED = {**dict.fromkeys("0469AOQ8adegoq", .5), **dict.fromkeys("BDPR", .35), **dict.fromkeys("bp", .45)}
 # facing: (what points right on the marking, what points up, the way it looks)
