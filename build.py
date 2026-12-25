@@ -1,10 +1,11 @@
-"""The part of Forge sbox that needs Blender: builds one recipe, writes its files and three views, says what it did as JSON."""
+"""The part of Forge sbox that needs Blender: builds one recipe, writes its files and its views, says what it did as JSON."""
 import json
 import sys
 import time
 from pathlib import Path
 
 import bpy
+import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kit as K  # noqa: E402
@@ -13,29 +14,47 @@ import sheet  # noqa: E402
 from common import load  # noqa: E402
 
 
-def build(source, key, folder, material, full, assets, views):
+def solids(kit):
+    """The triangles of each piece as the recipe made it, before hidden faces go: audit.py measures how they hold."""
+    said, out = [], {}
+    for i, p in enumerate(kit.parts):
+        me = p["solid"].me
+        me.calc_loop_triangles()
+        v, t = np.empty(len(me.vertices) * 3), np.empty(len(me.loop_triangles) * 3, int)
+        me.vertices.foreach_get("co", v)
+        me.loop_triangles.foreach_get("vertices", t)
+        out[str(i)] = v.reshape(-1, 3)[t.reshape(-1, 3)]
+        said.append((p["name"], p["on"]))
+    return said, out
+
+
+def build(source, key, folder, material, full, assets, views, values, how, seed, metal, flats):
+    """values: what a variant gives to `make`; how: the settings of the recipe (SIZE, DENSITY...); flats: the views to compare."""
     t = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     module = load(source)
-    k = K.Kit(seed=1)
+    k = K.Kit(seed=1 + seed)
     try:
-        module.make(k)
+        module.make(k, **values)
+        said, triangles = solids(k)
+        np.savez(views / "solids.npz", **triangles)
         shape = time.time() - t
         buried = pack.hidden(k.parts)
-        width = getattr(module, "WEAR_WIDTH", min(.03, max(.004, max(getattr(module, "SIZE", (1,))) * .02)))
-        ob, materials = pack.assemble(k, key, width, full)
+        width = how.get("WEAR_WIDTH", min(.03, max(.004, max(how.get("SIZE", (1,))) * .02)))
+        ob, materials = pack.assemble(k, key, width, full, metal, seed)
     except K.RecipeError as e:
         return dict(failed=str(e))
     out = assets / folder
     out.mkdir(parents=True, exist_ok=True)
-    pixels = pack.texture_size(ob, getattr(module, "DENSITY", 700))
+    pixels = pack.texture_size(ob, how.get("DENSITY", 700))
     pack.unwrap(ob, pixels)
     if full:
-        pack.bake(ob, materials, out, key, pixels)
-        pack.finished(ob, key, out)
-    pack.write(ob, k, key, assets, folder, getattr(module, "SURFACE", "default"), material)
-    sheet.render(ob, k, views, 24 if full else 8)
-    return dict(shape=round(shape, 1), seconds=round(time.time() - t), buried=buried, pixels=pixels if full else 0)
+        maps = [m for m in pack.MAPS if metal or m != "metal"]
+        pack.bake(ob, materials, out, key, pixels, maps)
+        pack.finished(ob, key, out, maps)
+    pack.write(ob, k, key, assets, folder, how.get("SURFACE", "default"), material)
+    sheet.render(ob, k, views, 24 if full else 8, flats, how.get("CLOSE"))
+    return dict(shape=round(shape, 1), seconds=round(time.time() - t), buried=buried, solids=said, pixels=pixels if full else 0)
 
 
 if __name__ == "__main__":

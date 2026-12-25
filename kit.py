@@ -94,7 +94,7 @@ class Solid:
         if not got:
             raise RecipeError(f"{self.name}: bevel( {edges} ) finds no edge")
         bmesh.ops.bevel(bm, geom=got, offset=width, segments=segs, profile=.5, affect="EDGES", clamp_overlap=True)
-        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
         return self._set(bm)
 
     def warp(self, fn):
@@ -207,7 +207,54 @@ def skin(rings, name, closed_ends=True):
     return Solid(bm, name)
 
 
+def rounded(p, bend):
+    """A path with its corners rounded."""
+    out = [p[0]]
+    for a, b, c in zip(p, p[1:], p[2:]):
+        k = min(bend, (a - b).length * .49, (c - b).length * .49)
+        u, w = b + (a - b).normalized() * k, b + (c - b).normalized() * k
+        out += [u.lerp(b, t).lerp(b.lerp(w, t), t) for t in (0, .25, .5, .75, 1)]
+    return out + [p[-1]]
+
+
+def sheet_of(rows, thick, name):
+    """A closed solid from a grid of points: the sheet and its back, `thick` under it."""
+    h, w = len(rows), len(rows[0])
+    bm = bmesh.new()
+
+    def normal(j, i):
+        a = rows[j][min(i + 1, w - 1)] - rows[j][max(i - 1, 0)]
+        b = rows[min(j + 1, h - 1)][i] - rows[max(j - 1, 0)][i]
+        return a.cross(b).normalized()
+    top = [[bm.verts.new(rows[j][i]) for i in range(w)] for j in range(h)]
+    low = [[bm.verts.new(rows[j][i] - normal(j, i) * thick) for i in range(w)] for j in range(h)]
+    for j in range(h - 1):
+        for i in range(w - 1):
+            bm.faces.new((top[j][i], top[j][i + 1], top[j + 1][i + 1], top[j + 1][i]))
+            bm.faces.new((low[j][i], low[j + 1][i], low[j + 1][i + 1], low[j][i + 1]))
+    rim = [(0, i) for i in range(w)] + [(j, w - 1) for j in range(1, h)] + [(h - 1, i) for i in range(w - 2, -1, -1)] + [(j, 0) for j in range(h - 2, 0, -1)]
+    for (a, b), (c, d) in zip(rim, rim[1:] + rim[:1]):
+        bm.faces.new((top[a][b], low[a][b], low[c][d], top[c][d]))
+    return Solid(bm, name)
+
+
+def shell(rings, thick, name):
+    """A closed solid from rings that start round a middle and end open, like a cloth over something: the skin and its inside."""
+    n, inner = len(rings[0]), []
+    for j, r in enumerate(rings):
+        ring = []
+        for i in range(n):
+            a = r[(i + 1) % n] - r[i - 1]
+            b = rings[min(j + 1, len(rings) - 1)][i] - rings[max(j - 1, 0)][i]
+            ring.append(r[i] + a.cross(b).normalized() * thick)
+        inner.append(ring)
+    if (inner[-1][0] - rings[0][0]).length > (rings[-1][0] - rings[0][0]).length:       # the wrong side: the inside is towards the middle
+        inner = [[p * 2 - q for p, q in zip(r, s)] for r, s in zip(rings, inner)]
+    return skin([*rings, *inner[::-1]], name)
+
+
 class Kit:
+    math = math                  # for recipes: f.math.sin
     def __init__(self, seed=0):
         self.parts, self.hulls, self.random = [], [], random.Random(seed)
 
@@ -253,12 +300,7 @@ class Kit:
         """A round bar along points; bend: radius of its corners."""
         p = [Vector(q) for q in path]
         if bend:
-            out = [p[0]]
-            for a, b, c in zip(p, p[1:], p[2:]):
-                k = min(bend, (a - b).length * .49, (c - b).length * .49)
-                u, w = b + (a - b).normalized() * k, b + (c - b).normalized() * k
-                out += [u.lerp(b, t).lerp(b.lerp(w, t), t) for t in (0, .25, .5, .75, 1)]
-            p = out + [p[-1]]
+            p = rounded(p, bend)
         d = [(p[min(i + 1, len(p) - 1)] - p[max(i - 1, 0)]).normalized() for i in range(len(p))]
         side = d[0].orthogonal().normalized()
         rings = []
@@ -297,11 +339,153 @@ class Kit:
             rings.append(ring)
         return skin(rings, name)
 
+    # ---- ready-made (each returns solids to give to `part`)
+    def barrel(self, r, h, belly=1.14, staves=18, thick=.018, hoops=(.05, .27, .73, .95), at=(0, 0, 0)):
+        """A stave barrel standing up, r its radius at both ends: (staves, hoops, the two heads)."""
+        def out(t):                                      # radius at a height from 0 to 1
+            return r * (1 + (belly - 1) * (1 - (2 * t - 1) ** 2))
+        planks, bands = [], []
+        half, slit = math.pi / staves, .0005             # a hair between two staves: never the same plane twice
+        for k in range(staves):
+            mid, rings = 2 * math.pi * k / staves, []
+            jut = self.random.uniform(-.0012, .0012)     # no two staves quite in line
+            for i in range(9):
+                t = i / 8
+                a = out(t) + jut
+                b, ring = a - thick, []
+                for rr, turns in ((a, (-1, 0, 1)), (b, (1, -1))):
+                    for s in turns:
+                        w = mid + s * (half - slit / rr)
+                        ring.append((rr * math.cos(w) + at[0], rr * math.sin(w) + at[1], t * h + at[2]))
+                rings.append(ring)
+            planks.append(skin(rings, "stave"))
+        for t in hoops:
+            tall = .035 * h ** .5
+            t0, t1 = max(.004, t - tall / 2 / h), min(.996, t + tall / 2 / h)
+            rings = [[(rr * math.cos(2 * math.pi * k / (staves * 2)) + at[0], rr * math.sin(2 * math.pi * k / (staves * 2)) + at[1], q * h + at[2])
+                      for k in range(staves * 2)] for q, rr in ((t0, out(t0) - .004), (t0, out(t0) + .0035), (t1, out(t1) + .0035), (t1, out(t1) - .004))]
+            bands.append(skin(rings, "hoop", closed_ends=False))
+        inset = min(.03, h * .06)
+        heads = [self.cyl(out(z / h) - thick * .5, .014, at=(at[0], at[1], at[2] + z - (.014 if z > h / 2 else 0)), segs=staves * 2, name="head") for z in (inset, h - inset)]
+        return planks, bands, heads
+
+    def rope(self, path, r, strands=3, twist=None, segs=6, bend=0.0, step=None):
+        """A twisted rope along points, r its radius; twist: metres for one turn (default 9 r); bend: radius of its corners."""
+        twist, step = twist or r * 9, step or r * 1.1
+        p = [Vector(q) for q in path]
+        if bend:
+            p = rounded(p, bend)
+        line, done = [p[0]], 0.0                         # a point every `step`, whatever the path's own points
+        for a, b in zip(p, p[1:]):
+            long = (b - a).length
+            n = max(1, round(long / step))
+            line += [a.lerp(b, i / n) for i in range(1, n + 1)]
+        d = [(line[min(i + 1, len(line) - 1)] - line[max(i - 1, 0)]).normalized() for i in range(len(line))]
+        side, frames = d[0].orthogonal().normalized(), []
+        for i, (c, n) in enumerate(zip(line, d)):
+            side = (side - n * side.dot(n)).normalized()
+            done += (c - line[i - 1]).length if i else 0
+            frames.append((c, side.copy(), n.cross(side), done))
+        thin = r / (1 + 1 / math.sin(math.pi / strands)) if strands > 1 else r
+        off, thin = r - thin, thin * 1.12                # strands press into one another
+        out = []
+        for k in range(strands):
+            w = [2 * math.pi * (k / strands + s / twist) for *_, s in frames]
+            out.append(self.tube([c + (u * math.cos(a) + v * math.sin(a)) * off for (c, u, v, _), a in zip(frames, w)], thin, segs, name="strand"))
+        return out
+
+    def basket(self, r, h, flare=1.2, stakes=20, rows=None, reed=.006, at=(0, 0, 0)):
+        """A round woven basket, r its radius at the foot, flare: how much wider its mouth is: (weave, stakes, rim, bottom)."""
+        rows = rows or max(3, int((h - reed) / (reed * 2.05)))
+        stakes += stakes % 2                             # even, so that a row closes on itself; the next one passes on the other side
+        x, y, z = at
+
+        def out(t):
+            return r * (1 + (flare - 1) * t)
+        weave, segs = [], stakes * 4
+        for k in range(rows):
+            t, rings = (k + .5) / rows, []
+            for i in range(segs):
+                a, u = 2 * math.pi * i / segs, reed + t * (h - reed)
+                q = out(t) + reed * .75 * math.cos(math.pi * i / 4) * (1 if k % 2 else -1)
+                rings.append([((q + e) * math.cos(a) + x, (q + e) * math.sin(a) + y, u + f + z)
+                              for e, f in ((-.42 * reed, -.98 * reed), (.42 * reed, -.98 * reed), (.42 * reed, .98 * reed), (-.42 * reed, .98 * reed))])
+            weave.append(skin(rings, "reed", closed_ends=False))
+        posts = [self.tube([(out(t) * math.cos(a) + x, out(t) * math.sin(a) + y, reed * .8 + t * (h - reed * .8) + z) for t in (0, .5, 1)], reed * .62, 5, name="stake")
+                 for a in (2 * math.pi * k / stakes for k in range(stakes))]
+        rims = []
+        for s in range(3):                               # three reeds plaited round the mouth
+            pts = []
+            for i in range(stakes * 3):
+                a, w = 2 * math.pi * i / (stakes * 3), 2 * math.pi * (i / 6 + s / 3)
+                pts.append((out(1) + reed * .8 * math.cos(w), a, h + reed * .8 * math.sin(w)))
+            rings = [[((q + reed * .7 * math.cos(b)) * math.cos(a) + x, (q + reed * .7 * math.cos(b)) * math.sin(a) + y, u + reed * .7 * math.sin(b) + z)
+                      for b in (2 * math.pi * j / 6 for j in range(6))] for q, a, u in pts]
+            rims.append(skin(rings, "rim", closed_ends=False))
+        return weave, posts, rims, [self.cyl(out(0) + reed * .3, reed * 1.6, at=(x, y, z), segs=stakes * 2, name="bottom")]
+
+    def tarp(self, corners, sag=.15, folds=.03, step=.06, thick=.004, seed=0, name="tarp"):
+        """A cloth held by its four corners, given in turn, that sags between them; folds: how deep its creases are."""
+        rnd = random.Random(seed)
+        a, b, c, d = (Vector(p) for p in corners)
+        nu, nv = (max(4, round(max((p - q).length, (s - t).length) / step)) for p, q, s, t in ((a, b, d, c), (a, d, b, c)))
+        ph = [rnd.uniform(0, 6.28) for _ in range(4)]
+
+        def point(u, v):
+            su, sv = 4 * u * (1 - u), 4 * v * (1 - v)
+            p = a.lerp(b, u).lerp(d.lerp(c, u), v)
+            drop = sag * (.6 * (su + sv) - .2 * su * sv)
+            crease = 0
+            for k, (cu, cv) in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):       # creases run from each corner and die out
+                x, y = abs(u - cu), abs(v - cv)
+                far = math.hypot(x, y)
+                crease += math.sin(9 * math.atan2(y, x + 1e-9) + ph[k]) * max(0, 1 - far / .7) ** 1.5 * min(1, far * 6)
+            return p - Vector((0, 0, drop - folds * crease))
+        return sheet_of([[point(i / nu, j / nv) for i in range(nu + 1)] for j in range(nv + 1)], thick, name)
+
+    def cover(self, sx, sy, sz, hang=.6, folds=.03, flare=.06, thick=.004, seed=0, at=(0, 0, 0), name="cover"):
+        """A cloth laid over a box of that size (the box itself is not made); hang: how far down it falls, from 0 to 1."""
+        rnd = random.Random(seed)
+        n = max(48, 8 * round((sx + sy) / .09))
+        waves = [(rnd.randint(5, 8), rnd.uniform(0, 6.28), .6), (rnd.randint(11, 15), rnd.uniform(0, 6.28), .4)]
+        long = 2 * (sx + sy)
+
+        def rim(k, grow, soft):
+            """A point of the box's outline, pushed out, its corners rounded; and the way out."""
+            s = (k / n * long) % long
+            hx, hy = sx / 2, sy / 2
+            for (x, y), (dx, dy), length, out in (((-hx, -hy), (1, 0), sx, (0, -1)), ((hx, -hy), (0, 1), sy, (1, 0)), ((hx, hy), (-1, 0), sx, (0, 1)), ((-hx, hy), (0, -1), sy, (-1, 0))):
+                if s <= length:
+                    break
+                s -= length
+            p = Vector((x + dx * s, y + dy * s))
+            inner = Vector((max(-hx + soft, min(hx - soft, p.x)), max(-hy + soft, min(hy - soft, p.y))))
+            way = p - inner
+            way = way.normalized() if way.length > 1e-6 else Vector(out)
+            return inner + way * (soft + grow), way
+        soft = min(.03, sx / 4, sy / 4)
+        rings = []
+        for g in (.02, .35, .7, .93):                    # the top, from its middle
+            rings.append([(q.x * g, q.y * g, sz + .003 + .003 * math.sin(3 * g + waves[0][1]) * g) for q in (rim(k, 0, soft)[0] for k in range(n))])
+        rings.append([(*rim(k, .001, soft)[0], sz - .001) for k in range(n)])
+        fall = sz * hang
+        for i in range(1, 9):
+            t, ring = i / 8, []
+            for k in range(n):
+                w = 2 * math.pi * k / n
+                wave = sum(m * math.sin(f * w + p) for f, p, m in waves)
+                q, _ = rim(k, .004 + flare * t ** 1.4 + folds * (t ** .8) * (1 + wave) * .5, soft)
+                ring.append((q.x, q.y, sz - fall * t * (1 + .06 * wave * t)))
+            rings.append(ring)
+        return shell([[Vector(p) + Vector(at) for p in r] for r in rings], thick, name)
+
     # ---- the model
-    def part(self, solids, look, colour=None, wear=.5, dirt=.5, rust=0.0, smooth=35, name=None):
-        """Adds solids to the model. look: a material of looks.py; colour: "4a5238"; wear, dirt, rust: 0 to 1."""
+    def part(self, solids, look, colour=None, wear=.5, dirt=.5, rust=0.0, smooth=35, name=None, on=None):
+        """Adds solids to the model. look: a material of looks.py; colour: "4a5238"; wear, dirt, rust: 0 to 1.
+        on: the name of the part it is attached to (or several, or "ground"): checked to the millimetre."""
+        on = (on,) if isinstance(on, str) else tuple(on or ())
         for s in flat([solids]):
-            self.parts.append(dict(solid=s, look=look, colour=colour, wear=wear, dirt=dirt, rust=rust, smooth=smooth, name=name or s.name))
+            self.parts.append(dict(solid=s, look=look, colour=colour, wear=wear, dirt=dirt, rust=rust, smooth=smooth, name=name or s.name, on=on))
 
     def hull(self, *solids):
         """What stops players and bullets: the convex hull of each solid, whatever is drawn. Without any, one box round the model."""

@@ -103,6 +103,12 @@ def to_triangle(q, p):
 
 def touches(a, b, gap):
     """Do two sets of triangles come within gap of each other, or cross?"""
+    return nearest(a, b, gap, gap) < gap
+
+
+def nearest(a, b, reach, enough=0.0):
+    """Exact distance between two sets of triangles: 0 when they cross, inf past `reach`. Stops looking once it is under `enough`."""
+    gap, best = reach, np.inf
     alo, ahi, blo, bhi = a.min(1) - gap, a.max(1) + gap, b.min(1), b.max(1)
     for start in range(0, len(a), 500):
         cut = slice(start, start + 500)
@@ -111,13 +117,15 @@ def touches(a, b, gap):
             p, q = a[cut][i[k:k + 100000]], b[j[k:k + 100000]]
             for x, y in ((p, q), (q, p)):
                 for c in range(3):
-                    if (to_triangle(x[:, c], y) < gap).any() or crosses(x[:, c], x[:, (c + 1) % 3], y).any():
-                        return True
+                    if crosses(x[:, c], x[:, (c + 1) % 3], y).any():
+                        return 0.0
+                    best = min(best, to_triangle(x[:, c], y).min())
             for c in range(3):
                 for d in range(3):
-                    if (between(p[:, c], p[:, (c + 1) % 3], q[:, d], q[:, (d + 1) % 3]) < gap).any():
-                        return True
-    return False
+                    best = min(best, between(p[:, c], p[:, (c + 1) % 3], q[:, d], q[:, (d + 1) % 3]).min())
+            if best < enough:
+                return float(best)
+    return float(best) if best < reach else np.inf
 
 
 def crosses(a, b, t):
@@ -302,6 +310,80 @@ def audit(obj, collision=None, tris=None, size=None, floats=True):
                 if far.max() > .25:
                     warnings.append(f"an invisible wall: the collision stands {far.max():.2f} m from anything drawn, near {spot(pts[far.argmax()])}")
     return info, errors, warnings
+
+
+HELD = .001          # further apart than this, two pieces do not hold together
+NEAR = .012          # closer than this, they were meant to
+
+
+def attachments(solids):
+    """(errors, warnings) of how the pieces of a recipe hold. solids: [(name, what it is on: names, or "ground", or nothing, its triangles)]."""
+    errors, warnings, n = [], [], len(solids)
+    lo = np.array([t.min((0, 1)) for *_, t in solids])
+    hi = np.array([t.max((0, 1)) for *_, t in solids])
+    solids = [(name, tuple(on or ()), t) for name, on, t in solids]
+    known = {}
+
+    def apart(i, j, reach=NEAR):
+        i, j = sorted((i, j))
+        if (i, j, reach) not in known:
+            far = np.maximum(lo[i] - hi[j], lo[j] - hi[i]).max() >= reach
+            d = np.inf if far else nearest(solids[i][2], solids[j][2], reach)
+            if d > 0 and not far and (inside(solids[i][2], solids[j][2]) or inside(solids[j][2], solids[i][2])):
+                d = 0.0
+            known[i, j, reach] = d
+        return known[i, j, reach]
+
+    def groups(members):
+        """Members that hold to one another."""
+        left, out = list(members), []
+        while left:
+            group, edge = [], [left.pop()]
+            while edge:
+                i = edge.pop()
+                group.append(i)
+                near = [j for j in left if apart(i, j) <= HELD]
+                left = [j for j in left if j not in near]
+                edge += near
+            out.append(group)
+        return out
+
+    names = {name for name, _, _ in solids}
+    accused = set()
+    for name, on in dict.fromkeys((s[0], s[1]) for s in solids if s[1]):
+        mine = [i for i in range(n) if solids[i][0] == name and solids[i][1] == on]
+        for target in on:
+            if target != "ground" and target not in names:
+                errors.append(f"{name} is on {target}, and no part has that name: {', '.join(sorted(names))}")
+                continue
+            for group in groups(mine):
+                if target == "ground":
+                    d = max(0.0, float(lo[group, 2].min()))
+                else:
+                    others = [j for j in range(n) if solids[j][0] == target and j not in group]
+                    d = min((apart(i, j) for i in group for j in others), default=np.inf)
+                    if d == np.inf:      # further than NEAR: say how far all the same
+                        d = min((apart(i, j, 10.0) for i in group for j in others), default=np.inf)
+                if d > HELD:
+                    accused.update(group)
+                    middle = (lo[group].min(0) + hi[group].max(0)) / 2
+                    errors.append(f"{name} stands {d * 1000:.1f} mm off {target}, which it is on, near {spot(middle)}")
+    held = groups(range(n))
+    biggest = max(held, key=lambda g: np.prod(hi[g].max(0) - lo[g].min(0)), default=[])
+    for group in held:
+        if group is biggest or accused & set(group) or lo[group, 2].min() <= HELD:
+            continue
+        d, j, i = min(((apart(i, j), j, i) for i in group for j in range(n) if j not in group), default=(np.inf, 0, 0))
+        if d < NEAR:
+            warnings.append(f"{solids[i][0]} stands {d * 1000:.1f} mm off {solids[j][0]}, near {spot((lo[i] + hi[i]) / 2)}: attached?")
+    return errors, warnings
+
+
+def inside(a, b):
+    """Is the first corner of a within the closed solid b? (Asked of solids that do not cross.)"""
+    p = np.repeat(a[0, :1], len(b), 0)
+    far = p + np.array([.313, .217, .925]) * (np.ptp(b, (0, 1)).max() * 4 + np.abs(b - p[0]).max())
+    return bool(crosses(p, far, b).sum() % 2)
 
 
 def files_of(vmdl):

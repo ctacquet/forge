@@ -1,4 +1,5 @@
-"""The picture to look at before anything else: the model from two sides, and next to a player with its collision over it."""
+"""The picture to look at before anything else: the model from two sides, next to a player with its collision over it, close up, and as bare
+grey shape with its edges. And, for each reference picture, the model seen from the same side."""
 import math
 
 import bpy
@@ -7,6 +8,8 @@ from mathutils import Vector
 from kit import link
 
 CELL = 640
+# view: (from where, what is up in the picture); the same names as compare.py
+FLAT = {"front": ((1, 0, 0), "Y"), "back": ((-1, 0, 0), "Y"), "right": ((0, -1, 0), "Y"), "left": ((0, 1, 0), "Y"), "top": ((0, 0, 1), "Y")}
 
 
 def flat_material(name, colour, alpha=1.0):
@@ -30,10 +33,61 @@ def wall(m):
     return m
 
 
-def render(ob, kit, out, samples):
+def clay():
+    """Light grey, its triangles drawn thin."""
+    m = flat_material("clay", (.62, .62, .60))
+    N, L = m.node_tree.nodes, m.node_tree.links
+    w, r = N.new("ShaderNodeWireframe"), N.new("ShaderNodeMix")
+    w.use_pixel_size, w.inputs[0].default_value = True, .7
+    r.data_type = "RGBA"
+    r.inputs[6].default_value, r.inputs[7].default_value = (.62, .62, .60, 1), (.16, .17, .2, 1)
+    L.new(w.outputs[0], r.inputs[0])
+    L.new(r.outputs[2], N["Principled BSDF"].inputs["Base Color"])
+    return m
+
+
+def sky():
+    """Bright above, a line of light at the horizon, dark ground: metal has something to reflect."""
+    w = bpy.data.worlds.new("sky")
+    w.use_nodes = True
+    N, L = w.node_tree.nodes, w.node_tree.links
+    at, z, ramp = N.new("ShaderNodeTexCoord"), N.new("ShaderNodeSeparateXYZ"), N.new("ShaderNodeValToRGB")
+    half = N.new("ShaderNodeMapRange")
+    half.inputs[1].default_value = -1
+    L.new(at.outputs["Generated"], z.inputs[0])
+    L.new(z.outputs[2], half.inputs[0])
+    L.new(half.outputs[0], ramp.inputs[0])
+    e = ramp.color_ramp.elements
+    e[0].position, e[0].color = .47, (.16, .15, .13, 1)
+    e[1].position, e[1].color = 1, (.38, .52, .78, 1)
+    for p, c in ((.5, (.80, .82, .84, 1)), (.62, (.62, .72, .88, 1))):
+        e.new(p).color = c
+    L.new(ramp.outputs[0], N["Background"].inputs[0])
+    N["Background"].inputs[1].default_value = .75
+    return w
+
+
+def busiest(ob, way, wide):
+    """The visible spot with the most detail, seen from a side: that is where a defect hides."""
+    me, count, way = ob.data, {}, Vector(way).normalized()
+    for f in me.polygons:
+        if f.normal.dot(way) > .2:
+            c = ob.matrix_world @ f.center
+            count.setdefault(tuple(math.floor(v / wide) for v in c), []).append(c)
+    for spots in sorted(count.values(), key=len, reverse=True):
+        c = sum(spots, Vector()) / len(spots)
+        near = min(spots, key=lambda p: (p - c).length)
+        if not ob.ray_cast(near + way * 1e-3, way)[0]:
+            return near
+    return None
+
+
+def render(ob, kit, out, samples, flats=(), close=None):
+    """0 to 5.png, and flat_<view>.png for each view of `flats`. close: the recipe's own close-ups, (x, y, z, width)."""
     sc = bpy.context.scene
     sc.render.engine, sc.cycles.device, sc.cycles.samples = "CYCLES", "CPU", samples
     sc.cycles.use_denoising, sc.cycles.max_bounces, sc.cycles.transparent_max_bounces = True, 3, 12
+    sc.render.use_persistent_data = True
     sc.render.resolution_x = sc.render.resolution_y = CELL
     sc.render.resolution_percentage = 100
     sc.view_settings.view_transform = "AgX"
@@ -43,13 +97,14 @@ def render(ob, kit, out, samples):
     kit_ground = kit.box(400, 400, .01, at=(0, 0, lo.z - .01), name="ground")
     ground = link(kit_ground.me, "ground")
     ground.data.materials.append(flat_material("ground", (.23, .21, .17)))
-    sun = bpy.data.lights.new("sun", "SUN")
-    sun.energy, sun.angle, sun.color = 4.0, .03, (1, .94, .85)
-    link(sun, "sun").rotation_euler = Vector((-.55, .75, -.85)).to_track_quat("-Z", "Y").to_euler()
-    w = bpy.data.worlds.new("sky")
-    w.use_nodes = True
-    w.node_tree.nodes["Background"].inputs[0].default_value, w.node_tree.nodes["Background"].inputs[1].default_value = (.55, .66, .82, 1), .7
-    sc.world = w
+    lamp = bpy.data.lights.new("sun", "SUN")
+    lamp.energy, lamp.angle, lamp.color = 4.0, .03, (1, .94, .85)
+    sun = link(lamp, "sun")
+
+    def shine(way):
+        sun.rotation_euler = Vector(way).to_track_quat("-Z", "Y").to_euler()
+    shine((-.55, .75, -.85))
+    sc.world = sky()
     cam = bpy.data.cameras.new("cam")
     cam.lens, cam.clip_start, cam.clip_end = 60, .01, 1000
     eye = link(cam, "cam")
@@ -61,19 +116,60 @@ def render(ob, kit, out, samples):
         eye.rotation_euler = (-way).to_track_quat("-Z", "Y").to_euler()
         sc.render.filepath = str(out / name)
         bpy.ops.render.render(write_still=True)
-    shoot("0.png", (1, -1.25, .75), mid, size)
-    shoot("1.png", (-1.1, 1, .45), mid, size)
+    sides = ((1, -1.25, .75), (-1.1, 1, .45))
+    shoot("0.png", sides[0], mid, size)
+    shoot("1.png", sides[1], mid, size)
+
+    # close up, the second one at a low angle: relief and gaps show there
+    cam.clip_start = .001
+    for i, (way, name) in enumerate(((sides[0], "3.png"), ((-1.1, 1, .25), "4.png"))):
+        wide = size * .3
+        spot = busiest(ob, way, wide) or mid
+        if close and i < len(close):
+            *spot, wide = close[i]
+            spot = Vector(spot)
+            way = (way[0], math.copysign(way[1], spot.y - mid.y or way[1]), way[2])      # from the side where it is
+        shine((-.55, .75, -.85) if i == 0 else (.9, -.35, -.6))       # the second side is in the shade otherwise
+        shoot(name, way, spot, wide)
+    shine((-.55, .75, -.85))
+    cam.clip_start = .01
+
+    if flats:
+        ground.hide_render, sc.render.film_transparent = True, True
+        cam.type = "ORTHO"
+        cam.ortho_scale = max(hi - lo) * 1.02
+        for view in flats:
+            way, up = FLAT[view]
+            way = Vector(way)
+            eye.location = mid + way * size * 3
+            eye.rotation_euler = (-way).to_track_quat("-Z", up).to_euler() if view != "top" else (0, 0, 0)
+            side = Vector((0, 0, 1)).cross(way) if view != "top" else Vector((1, 0, 0))
+            shine(-way + side * .6 - Vector((0, 0, .9)))
+            sc.render.filepath = str(out / f"flat_{view}.png")
+            bpy.ops.render.render(write_still=True)
+        cam.type = "PERSP"
+        ground.hide_render = sc.render.film_transparent = False
+        shine((-.55, .75, -.85))
 
     # a player's size beside it, and what stops him: the collision, see-through
     him = flat_material("player", (.12, .12, .13))
     x, y = lo.x - .45, mid.y
+    beside = []
     for s in (kit.lathe([(0, 0), (.17, .02), (.16, .8), (.21, 1.1), (.23, 1.42), (.10, 1.52), (.08, 1.56), (.11, 1.66), (.09, 1.76), (0, 1.8)], 20, (x, y, lo.z)),):
         o = link(s.me, "player")
         o.data.materials.append(him)
+        beside.append(o)
     over = wall(flat_material("collision", (.95, .25, .08)))
     for s in kit.hulls:
         o = link(s.me.copy(), "collision")
         o.data.materials.append(over)
         o.visible_shadow = False
+        beside.append(o)
     top, left = max(hi.z, lo.z + 1.8), x - .3
     shoot("2.png", (.45, -1.3, .35), Vector(((left + hi.x) / 2, mid.y, (lo.z + top) / 2)), Vector((hi.x - left, hi.y - lo.y, top - lo.z)).length * .95)
+    for o in beside:
+        o.hide_render = True
+    grey = clay()
+    for i in range(len(ob.data.materials)):
+        ob.data.materials[i] = grey
+    shoot("5.png", sides[0], mid, size)

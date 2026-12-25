@@ -3,10 +3,12 @@
 {
 	"shader"		"shaders/complex.shader"
 	"F_SPECULAR"		"1"
+	"F_METALNESS_TEXTURE"		"1"
+	"F_AMBIENT_OCCLUSION_TEXTURE"		"1"
 	"TextureColor"		"${folder}/${key}_color.png"
 	"TextureNormal"		"${folder}/${key}_normal.png"
 	"TextureRoughness"		"${folder}/${key}_rough.png"
-	"TextureAmbientOcclusion"		"materials/default/default_ao.tga"
-	"g_flMetalness"		"0.000000"
+	"TextureAmbientOcclusion"		"${folder}/${key}_ao.png"
+	"TextureMetalness"		"${folder}/${key}_metal.png"
 	"g_vTexCoordScale"		"[1.000 1.000]"
 }

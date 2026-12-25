@@ -3,7 +3,11 @@
   python <forge-sbox> look jerrycan          shape, checks and a picture, in seconds (nothing written in Assets)
   python <forge-sbox> make jerrycan          everything, in the project's Assets, and the picture
   python <forge-sbox> check [name ...]       what is wrong with models (all those of the project's props folder without a name; a .vmdl or .obj path works too)
-  python <forge-sbox> list                   the recipes
+  python <forge-sbox> list                   the recipes and their variants
+  python <forge-sbox> rule "..."             records a correction for every project (--here: for this one only); without text, prints them all
+
+A variant is <recipe>:<variant>, and <recipe>:all makes the recipe and each of them. With pictures of the real thing in ref/ beside the recipe,
+`look` and `make` also measure the difference and write a brief for a reviewer; --fresh counts the tries from one again.
 
 The project is the .sbproj around the current folder, or --project FOLDER. --config FILE reads another forge.json.
 --out FOLDER writes `make` there instead of Assets. Pictures: .forge/<name>.png in the project. Exit code 1 when a model has an error.
@@ -22,7 +26,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import common  # noqa: E402
 from common import Project  # noqa: E402
+
+
+PASSED = ("SIZE", "DENSITY", "SURFACE", "WEAR_WIDTH", "CLOSE")      # settings Blender needs
 
 
 def report(name, info, errors, warnings):
@@ -46,15 +54,25 @@ def blender():
     sys.exit("no Blender: set BLENDER to blender.exe, or pip install bpy")
 
 
-def build(project, name, full, assets):
+def build(project, name, full, assets, fresh=False):
     from PIL import Image
 
+    import numpy as np
+
     import audit
+    import compare
+    name, _, which = name.partition(":")
     source, module = project.recipe(name)
-    key = project.prefix + source.stem
+    values, how = common.variant(module, name, which or None)
+    key = project.prefix + source.stem + (f"_{which}" if which else "")
+    # a variant is compared with its own pictures, else not at all: another colour is not a defect
+    stem = f"{source.stem}_{which}" if which else source.stem
+    flats = [v for v, _ in compare.references(project.sources, stem) if v in compare.VIEWS]
+    seed = how.get("SEED", 0)
     folder = f"{project.folder}/{key}"
     with tempfile.TemporaryDirectory() as views:
-        job = dict(source=str(source), key=key, folder=folder, material=str(project.material), full=full, assets=str(assets), views=views)
+        job = dict(source=str(source), key=key, folder=folder, material=str(project.material), full=full, assets=str(assets), views=views,
+                   values=values, how={k: v for k, v in how.items() if k in PASSED}, seed=seed, metal=project.metal, flats=flats)
         run = subprocess.run([*blender(), str(HERE / "build.py"), "--", json.dumps(job)],
                              capture_output=True, text=True, encoding="utf-8", errors="replace")
         done = [line for line in run.stdout.splitlines() if line.startswith("FORGE_JSON ")]
@@ -65,23 +83,48 @@ def build(project, name, full, assets):
         if "failed" in did:
             print(f"FAIL {key}: {did['failed']}")
             return True
+        with np.load(Path(views) / "solids.npz") as z:
+            solids = [(n, on, z[str(i)]) for i, (n, on) in enumerate(did["solids"])]
         shots = []
-        for i in range(3):
+        for i in range(6):
             with Image.open(Path(views) / f"{i}.png") as im:
                 shots.append(im.convert("RGB"))
-    project.work.mkdir(parents=True, exist_ok=True)
-    (project.work / ".gitignore").write_text("*\n", encoding="utf-8")
-    whole = Image.new("RGB", (sum(s.width for s in shots), shots[0].height))
-    for i, s in enumerate(shots):
-        whole.paste(s, (i * s.width, 0))
-    picture = project.work / f"{key}.png"
-    whole.save(picture)
-    out = assets / folder
-    bad = report(key, *audit.audit(out / f"{key}.obj", out / f"{key}_col.obj", getattr(module, "TRIS", None), getattr(module, "SIZE", None),
-                                   not getattr(module, "HANGS", False)))
+        project.work.mkdir(parents=True, exist_ok=True)
+        (project.work / ".gitignore").write_text("*\n", encoding="utf-8")
+        w, h = shots[0].size
+        whole = Image.new("RGB", (w * 3, h * 2))
+        for i, s in enumerate(shots):
+            whole.paste(s, (i % 3 * w, i // 3 * h))
+        picture = project.work / f"{key}.png"
+        whole.save(picture)
+        out = assets / folder
+        info, errors, warnings = audit.audit(out / f"{key}.obj", out / f"{key}_col.obj", how.get("TRIS"), how.get("SIZE"), not how.get("HANGS", False))
+        loose, near = audit.attachments(solids)
+        bad = report(key, info, errors + loose, warnings + near)
+        renders = {v: Path(views) / f"flat_{v}.png" for v in flats}
+        for line in compare.review(project, key, stem, out / f"{key}.obj", renders, picture, full, fresh):
+            print(f"     {line}")
     maps = f", maps {did['pixels']} px" if full else ""
     print(f"     shape {did['shape']} s, all {did['seconds']} s, {did['buried']} buried faces dropped{maps}\n     picture: {picture}")
     return bad
+
+
+def together(project, recipe, keys):
+    """One picture with the first view of several variants."""
+    from PIL import Image
+    shots = []
+    for key in keys:
+        if (project.work / f"{key}.png").exists():
+            with Image.open(project.work / f"{key}.png") as im:
+                shots.append(im.crop((0, 0, im.width // 3, im.height // 2)))
+    if shots:
+        across = min(4, len(shots))
+        w, h = shots[0].size
+        whole = Image.new("RGB", (across * w, -(-len(shots) // across) * h))
+        for i, s in enumerate(shots):
+            whole.paste(s, (i % across * w, i // across * h))
+        whole.save(project.work / f"{project.prefix}{recipe}_variants.png")
+        print(f"variants of {recipe}: {project.work / f'{project.prefix}{recipe}_variants.png'}")
 
 
 def check(project, names):
@@ -117,15 +160,23 @@ def check(project, names):
 
 def main(args):
     ap = argparse.ArgumentParser(prog="forge-sbox", usage=__doc__)
-    ap.add_argument("order", choices=("look", "make", "check", "list"))
+    ap.add_argument("order", choices=("look", "make", "check", "list", "rule"))
     ap.add_argument("names", nargs="*")
     for option in ("--project", "--config", "--out"):
         ap.add_argument(option)
+    ap.add_argument("--fresh", action="store_true")
+    ap.add_argument("--here", action="store_true")
     a = ap.parse_intermixed_args(args)
     project = Project(a.project, a.config) if a.project else Project.find(Path.cwd(), a.config)
     if a.order == "list":
         for name, path in project.recipes().items():
-            print(f"{name:20} {(ast.get_docstring(ast.parse(path.read_text(encoding='utf-8'))) or '-').splitlines()[0]}")
+            said = "".join(f"  :{v}" for v in getattr(common.load(path), "VARIANTS", {}))
+            print(f"{name:20} {(ast.get_docstring(ast.parse(path.read_text(encoding='utf-8'))) or '-').splitlines()[0]}{said}")
+        return False
+    if a.order == "rule":
+        if a.names:
+            print(f"written in {project.add_rule(' '.join(a.names), a.here)}")
+        print("\n".join(project.rules()) or "no rule yet")
         return False
     if a.order == "check":
         return check(project, a.names)
@@ -139,9 +190,19 @@ def main(args):
         assets = project.assets
     else:
         sys.exit("no s&box project here: use --project or --out")
-    bad = False
+    rules = project.rules()
+    if rules:
+        print("rules learnt from corrections, to respect:\n" + "\n".join(rules))
+    bad, made = False, {}
     for n in a.names:
-        bad |= build(project, n, a.order == "make", assets)
+        recipe, _, which = n.partition(":")
+        every = [recipe, *(f"{recipe}:{v}" for v in getattr(project.recipe(recipe)[1], "VARIANTS", {}))] if which == "all" else [n]
+        for one in every:
+            bad |= build(project, one, a.order == "make", assets, a.fresh)
+            made.setdefault(recipe, []).append(project.prefix + one.replace(":", "_"))
+    for recipe, keys in made.items():
+        if len(keys) > 1:
+            together(project, recipe, keys)
     return bad
 
 

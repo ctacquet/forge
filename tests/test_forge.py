@@ -8,8 +8,12 @@ from string import Template
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+import numpy as np  # noqa: E402
+from PIL import Image, ImageDraw  # noqa: E402
+
 import audit  # noqa: E402
 import common  # noqa: E402
+import compare  # noqa: E402
 
 
 def box(x, y, z, sx, sy, sz):
@@ -77,11 +81,99 @@ class Forge(unittest.TestCase):
         drawn, solid = self.obj(box(0, 0, 0, 1, 1, 1)), self.obj(box(0, 0, 0, 1, 1, 3), name="a_col.obj")
         self.assertIn("invisible wall", audit.audit(drawn, solid)[2][0])
 
+    def solid(self, *box_):
+        return audit.Mesh(self.obj(box(*box_))).p
+
+    def test_attached(self):
+        """A handle 5 mm off its can: an error when the recipe says what it is on, a warning when it does not."""
+        can, handle = self.solid(0, 0, 0, 1, 1, 1), self.solid(.3, .3, 1.005, .3, .1, .1)
+        said = audit.attachments([("can", (), can), ("handle", ("can",), handle)])
+        self.assertEqual((len(said[0]), said[1]), (1, []))
+        self.assertIn("handle stands 5.0 mm off can", said[0][0])
+        errors, warnings = audit.attachments([("can", [], can), ("handle", [], handle)])
+        self.assertEqual(errors, [])
+        self.assertIn("handle stands 5.0 mm off can", warnings[0])
+
+    def test_attached_far_or_to_nothing(self):
+        can = self.solid(0, 0, 0, 1, 1, 1)
+        self.assertIn("500.0 mm off can", audit.attachments([("can", (), can), ("lid", ("can",), self.solid(0, 0, 1.5, 1, 1, .1))])[0][0])
+        self.assertIn("no part has that name", audit.attachments([("can", (), can), ("lid", ("cna",), can)])[0][0])
+        self.assertIn("20.0 mm off ground", audit.attachments([("can", ("ground",), self.solid(0, 0, .02, 1, 1, 1))])[0][0])
+
+    def test_attached_through_its_own_part_or_buried(self):
+        """A ring on a neck on a can: both are the same part, only the neck touches. A piece wholly inside another holds."""
+        can, neck, ring = self.solid(0, 0, 0, 1, 1, 1), self.solid(.4, .4, 1, .1, .1, .2), self.solid(.35, .35, 1.2, .2, .2, .1)
+        self.assertEqual(audit.attachments([("can", (), can), ("neck", ("can",), neck), ("neck", ("can",), ring)]), ([], []))
+        self.assertEqual(audit.attachments([("can", (), can), ("core", ("can",), self.solid(.4, .4, .4, .1, .1, .1))]), ([], []))
+
+    def picture(self, *boxes, size=(400, 600), ground=(240, 240, 240)):
+        im = Image.new("RGB", size, ground)
+        for b in boxes:
+            ImageDraw.Draw(im).rectangle(b, fill=(60, 90, 50))
+        return im
+
+    def test_compared_with_itself(self):
+        mesh = audit.Mesh(self.obj(box(-.5, 0, 0, 1, .5, 2)))
+        match, said, *_ = compare.against(mesh, "right", self.picture((100, 100, 299, 499)))
+        self.assertGreater(match, .98)
+        self.assertEqual(said, [])
+
+    def test_what_differs_is_measured(self):
+        """The reference has a 20 cm chimney in front that the model lacks: said in the model's own metres, from either side."""
+        mesh = audit.Mesh(self.obj(box(-.5, 0, 0, 1, .5, 1.6), box(-.5, 0, 1.6, .2, .5, .4)))
+        for view, chimney in (("right", (260, 100, 299, 180)), ("left", (100, 100, 139, 180))):
+            match, said, *_ = compare.against(mesh, view, self.picture((100, 180, 299, 499), chimney))
+            self.assertLess(match, .95)
+            missing = next(s for s in said if s.startswith("missing"))
+            self.assertRegex(missing, r"x 0\.(29|30|31)\d to 0\.(49|50|51)\d, z 1\.[56]\d+ to (1\.99|2\.00)")
+
+    def test_width(self):
+        mesh = audit.Mesh(self.obj(box(-.5, 0, 0, 1, .5, 2)))
+        self.assertRegex(compare.against(mesh, "right", self.picture((75, 100, 324, 499)))[1][0], r"model is 100\.\d cm across, the reference 125\.\d cm")
+
+    def test_unusable_reference(self):
+        noisy = Image.fromarray(np.random.default_rng(0).integers(0, 255, (200, 200, 3), np.uint8))
+        for im in (noisy, self.picture()):
+            with self.assertRaises(compare.Unusable):
+                compare.cut_out(im)
+
+    def test_references(self):
+        root = Path(self.folder.name)
+        (root / "a/ref").mkdir(parents=True)
+        (root / "b/ref").mkdir(parents=True)
+        for n in ("a/ref/can.left.png", "b/ref/can.left.png", "a/ref/can.photo.jpg", "a/ref/can.txt", "a/ref/cannon.left.png"):
+            (root / n).write_bytes(b"")
+        self.assertEqual(compare.references([root / "a", root / "b"], "can"), [("left", root / "b/ref/can.left.png"), ("photo", root / "a/ref/can.photo.jpg")])
+
+    def test_variants(self):
+        source = Path(self.folder.name) / "can.py"
+        source.write_text('SIZE = (1, 1, 1)\nVARIANTS = {"red": dict(colour="ff0000", SIZE=(2, 1, 1)), "odd": dict(colr="0")}\ndef make(f, colour="0"):\n    pass')
+        module = common.load(source)
+        self.assertEqual(common.variant(module, "can"), ({}, {"SIZE": (1, 1, 1)}))
+        self.assertEqual(common.variant(module, "can", "red"), ({"colour": "ff0000"}, {"SIZE": (2, 1, 1)}))
+        for which in ("odd", "blue"):
+            with self.assertRaises(SystemExit):
+                common.variant(module, "can", which)
+
+    def test_rules(self):
+        """Kept in order, one line each, the project's own after those of every project."""
+        root = Path(self.folder.name).resolve()
+        (root / "a.sbproj").write_text("{}")
+        project = common.Project(root)
+        everywhere, here = root / "all.md", root / "forge/RULES.md"
+        project.rule_files = lambda: [everywhere, here]
+        project.add_rule("handles\n are round")
+        project.add_rule("no moss", here=True)
+        project.add_rule("bolts have a head")
+        self.assertEqual([r.split(" (")[0] for r in project.rules()], ["- handles are round", "- bolts have a head", "- no moss"])
+
     def test_recipes(self):
         """Each example says its size, its budget and what it is, which `make` checks the model against."""
         project = common.Project()
         for name, path in project.recipes().items():
-            project.recipe(name)      # stops on a surface s&box does not know
+            module = project.recipe(name)[1]      # stops on a surface s&box does not know
+            for which in getattr(module, "VARIANTS", {}):
+                common.variant(module, name, which)
             tree = ast.parse(path.read_text(encoding="utf-8"))
             names = {t.id for n in tree.body if isinstance(n, ast.Assign) for t in n.targets} | {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
             self.assertTrue(ast.get_docstring(tree) and {"SIZE", "TRIS", "make"} <= names, path.name)

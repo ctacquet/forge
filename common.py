@@ -1,5 +1,7 @@
 """The s&box project Forge sbox works for: its settings (forge.json), its recipes, its surfaces."""
+import datetime
 import importlib.util
+import inspect
 import json
 import sys
 from pathlib import Path
@@ -10,11 +12,33 @@ SURFACES = {"cardboard", "ceramic", "default", "dirt", "fabric", "flesh", "glass
             "rubber", "wood", "wood.sheet"}
 
 
+RULES = """# Rules learnt from corrections
+
+One line per correction the person made, written as what to do next time. Read before each new object: `look` and `make` print them.
+"""
+
+
 def load(path):
     spec = importlib.util.spec_from_file_location("recipe_" + Path(path).stem, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def variant(module, name, which=None):
+    """(what `make` is given, the settings) of a recipe or of one of its VARIANTS: small letters go to `make`, capitals replace a setting."""
+    how = {k: v for k, v in vars(module).items() if k.isupper()}
+    variants = how.pop("VARIANTS", {})
+    if which is None:
+        return {}, how
+    if which not in variants:
+        sys.exit(f"{name} has no variant {which}: {', '.join(variants) or 'it has none (VARIANTS)'}")
+    said = variants[which]
+    values = {k: v for k, v in said.items() if not k.isupper()}
+    unknown = set(values) - set(list(inspect.signature(module.make).parameters)[1:])
+    if unknown:
+        sys.exit(f"{name}:{which}: make() takes no {', '.join(sorted(unknown))}")
+    return values, {**how, **{k: v for k, v in said.items() if k.isupper()}}
 
 
 class Project:
@@ -27,11 +51,12 @@ class Project:
         self.assets = self.root and self.root / "Assets"
         path = Path(config).resolve() if config else self.root and self.root / "forge.json"
         said = json.loads(path.read_text(encoding="utf-8")) if config or path and path.exists() else {}
-        unknown = set(said) - {"folder", "prefix", "material", "recipes"}
+        unknown = set(said) - {"folder", "prefix", "material", "recipes", "metal"}
         if unknown:
             sys.exit(f"{path}: unknown setting {', '.join(sorted(unknown))}")
         self.folder, self.prefix = said.get("folder", "models/props").strip("/"), said.get("prefix", "")
         self.material = path.parent / said["material"] if "material" in said else HERE / "templates" / "complex.vmat"
+        self.metal = said.get("metal", True)
         self.sources = [HERE / "recipes"] + ([self.root / said.get("recipes", "forge")] if self.root else [])
         self.work = (self.root or Path.cwd()) / ".forge"      # pictures and quick looks: never in Assets
 
@@ -40,6 +65,24 @@ class Project:
         """The project around a folder."""
         start = Path(start).resolve()
         return cls(next((p for p in (start, *start.parents) if any(p.glob("*.sbproj"))), None), config)
+
+    def rule_files(self):
+        """The corrections to respect: those for every project, then this one's."""
+        return [folder / "RULES.md" for folder in self.sources[1:] + [HERE]][::-1]
+
+    def rules(self):
+        """The recorded corrections, one per line."""
+        return [line for p in self.rule_files() if p.exists() for line in p.read_text(encoding="utf-8").splitlines() if line.startswith("- ")]
+
+    def add_rule(self, text, here=False):
+        """Records a correction, for every project or for this one."""
+        if here and not self.root:
+            sys.exit("no s&box project here: without --here the rule is for every project")
+        path = self.rule_files()[1 if here else 0]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        was = path.read_text(encoding="utf-8").rstrip() if path.exists() else RULES
+        path.write_text(f"{was}\n- {' '.join(text.split())} ({datetime.date.today():%d/%m/%Y})\n", encoding="utf-8", newline="\n")
+        return path
 
     def recipes(self):
         """name -> file; a recipe of the project wins over the example of the same name."""

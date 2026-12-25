@@ -1,6 +1,7 @@
-"""Materials of Forge sbox, in metres: tone, worn edges, dirt in the corners, rust, relief and roughness, baked into three maps per model.
+"""Materials of Forge sbox, in metres: tone, worn edges, dirt in the corners, rust, relief, roughness, metal and shaded recesses, baked into five maps per model.
 
-No metalness map is made: bare metal has to look like metal through its colour and its roughness.
+Metal: steel and gunmetal, and paint worn down to the metal. Rust, dirt and mud are not metal. With `metal` off (a shader that ignores it, see
+forge.json) no metal map is made and bare metal has to look like metal through its colour and its roughness.
 """
 import bpy
 
@@ -19,11 +20,17 @@ LOOKS = {
     "rubber": ("232322", "3d3c39", .15, .90, "fine", .0004), "cloth": ("8d7b58", "b0a07c", .35, .95, "weave", .0008),
     "concrete": ("8b8880", "a7a49b", .35, .93, "rough", .0015),
 }
+METALS = {"steel", "gunmetal"}
 RELIEFS = {"fine", "brushed", "rough", "wood", "weave"}
 
 
-def material(name, look, colour, wear, dirt, rust, width, seed):
-    """width: how far wear reaches from an edge, in metres (it follows the size of the model)."""
+def bright(colour):
+    """A metal reflects by its colour: what a photo shows as mid grey is a light grey there."""
+    return tuple(c ** .55 for c in colour[:3]) + (1.0,)
+
+
+def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reach=.1):
+    """width: how far wear reaches from an edge, in metres (it follows the size of the model); reach: how far a recess is shaded."""
     own, under, tone_change, rough, relief, depth = LOOKS[look]
     m = bpy.data.materials.new(name)
     m.use_nodes = True
@@ -75,6 +82,10 @@ def material(name, look, colour, wear, dirt, rust, width, seed):
         return n.outputs[0]
 
     base, bare = rgb(colour or own), rgb(under)
+    if metal and look in METALS:
+        base = bright(base)
+    if metal and look in METALS | {"paint"}:
+        bare = bright(bare)
     dim = tuple(c * (1 - tone_change * .7) for c in base[:3]) + (1.0,)
     lit = tuple(min(1, c * (1 + tone_change * .6)) for c in base[:3]) + (1.0,)
     if look == "wood":           # the grain follows the long side of each board, given by the kit as an attribute
@@ -108,17 +119,27 @@ def material(name, look, colour, wear, dirt, rust, width, seed):
     blotch = noise(width * 3, detail=8, shift=3)
     # an inner corner turns as much as an outer one: only the open ones wear
     edge = maths("MULTIPLY", maths("MULTIPLY", ramp(bend(width * .6), .01, .10), ramp(blotch, .56 - wear * .3, .70 - wear * .25)), ramp(open_(width * 1.5), .55, .85))
-    worn = maths("MULTIPLY", edge, min(1.0, wear * 1.6))
+    worn = maths("MULTIPLY", maths("MULTIPLY", edge, ramp(noise(width * 7, detail=3, shift=13), .40, .56)), min(1.0, wear * 1.6))      # in places, not all along
+    if look == "paint" and wear:            # chips on the flats too, in patches
+        chips = maths("MULTIPLY", ramp(noise(width * .55, detail=3, shift=17), .74 - wear * .10, .76 - wear * .10), ramp(noise(width * 9, detail=2, shift=19), .45, .60))
+        worn = maths("MAXIMUM", worn, chips)
     height = maths("MULTIPLY", worn, -.5)
     if rust:
         near = maths("MULTIPLY", ramp(bend(width * 2.5), .0, .12), .16)
         spots = maths("ADD", noise(width * 4, detail=10, shift=7), near)
         limit = .84 - rust * .32
         halo, core = ramp(spots, limit - .05, limit + .03), ramp(spots, limit + .02, limit + .05)
-        tone = mix(maths("MULTIPLY", halo, .75), tone, rgb("6b3d24"))
-        tone = mix(core, tone, mix(ramp(noise(width * .7, shift=9), .4, .6), rgb("4a2c1d"), rgb("8a5230")))
+        tone = mix(maths("MULTIPLY", halo, .75), tone, rgb("5c3a26"))
+        tone = mix(core, tone, mix(ramp(noise(width * .7, shift=9), .4, .6), rgb("452a1d"), rgb("75452a")))
         height = maths("SUBTRACT", height, maths("MULTIPLY", core, .6))
     tone = mix(worn, tone, mix(ramp(blotch, .4, .7), mix(.5, base, bare), bare))
+    if dirt:                                # runs of rain, along z on the sides
+        runs = ramp(noise(width * .7, (1, 1, .06), 4, shift=23), .58, .72)
+        sides = node("ShaderNodeSeparateXYZ")
+        L.new(here, sides.inputs[0])
+        upright = maths("SUBTRACT", 1.0, maths("ABSOLUTE", sides.outputs[2]))
+        runs = maths("MULTIPLY", maths("MULTIPLY", runs, upright), maths("MULTIPLY", ramp(noise(width * 10, detail=2, shift=29), .42, .62), dirt * .8))
+        tone = mix(runs, tone, mix(1.0, tone, (.50, .36, .26, 1.0) if rust else (.62, .54, .46, 1.0), "MULTIPLY"))
     grime = maths("MULTIPLY", maths("SUBTRACT", 1.0, ramp(open_(width * 4), .25, .95)), dirt)
     stain = maths("MULTIPLY", ramp(noise(width * 9, detail=8, shift=5), .5, .72), dirt * .5)
     tone = mix(stain, tone, mix(1.0, tone, (.62, .52, .42, 1.0), "MULTIPLY"))
@@ -158,10 +179,19 @@ def material(name, look, colour, wear, dirt, rust, width, seed):
     shiny = mix(maths("ADD", grime, mud), shiny, (.95,) * 3 + (1.0,))
     if rust:
         shiny = mix(halo, shiny, (.95,) * 3 + (1.0,))
+    # what is metal: the bare sheet, less what covers it
+    shown = 1.0 if look in METALS else maths("MULTIPLY", worn, 1.0) if look == "paint" else 0.0
+    if metal and shown:
+        cover = maths("ADD", grime, mud)
+        if rust:
+            cover = maths("MAXIMUM", cover, maths("MAXIMUM", core, maths("MULTIPLY", halo, .8)))
+        shown = maths("MULTIPLY", shown, maths("SUBTRACT", 1.0, cover))
+    # recesses: only what the light of the sky does not reach, so softer and wider than the dirt
+    shade = maths("POWER", open_(reach), 1.2)
     out = node("ShaderNodeOutputMaterial")
-    for which, value in (("color", tone), ("rough", shiny)):
+    for which, value in (("color", tone), ("rough", shiny), ("metal", shown if metal else 0.0), ("ao", shade)):
         e = node("ShaderNodeEmission")
-        put(e.inputs[0], value)
+        put(e.inputs[0], (value,) * 3 + (1.0,) if isinstance(value, float) else value)
         m[which] = e.name
     d = node("ShaderNodeBsdfDiffuse")
     L.new(bump.outputs[0], d.inputs["Normal"])

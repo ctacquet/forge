@@ -1,4 +1,4 @@
-"""From the parts of a recipe to what the game loads: one mesh, its three maps, its collision, its .vmat and .vmdl. Runs in Blender."""
+"""From the parts of a recipe to what the game loads: one mesh, its maps, its collision, its .vmat and .vmdl. Runs in Blender."""
 import math
 import random
 from pathlib import Path
@@ -81,9 +81,10 @@ def pieces(me):
     return [(points, faces) for points, faces, _ in shells.values()]
 
 
-def assemble(kit, key, width, baked):
+def assemble(kit, key, width, baked, metal=True, seed=0):
     """One object from the parts, its materials ready to bake (or plain colours for a quick look)."""
-    rnd, made, obs = random.Random(3), {}, []
+    rnd, made, obs = random.Random(3 + seed), {}, []
+    size = max(max(p["solid"].box()[1][i] for p in kit.parts) - min(p["solid"].box()[0][i] for p in kit.parts) for i in range(3))
     for p in kit.parts:
         me = p["solid"].me
         if not len(me.polygons):
@@ -93,7 +94,7 @@ def assemble(kit, key, width, baked):
         if p["look"] not in looks.LOOKS:
             raise RecipeError(f"unknown look {p['look']}: {', '.join(looks.LOOKS)}")
         if look not in made:
-            made[look] = looks.material(key, *look, width, len(made) * 3.7) if baked else plain(key, *look)
+            made[look] = looks.material(key, *look, width, len(made) * 3.7 + seed * 11.3, metal, min(.3, max(.03, size * .15))) if baked else plain(key, *look)
         me.materials.clear()
         me.materials.append(made[look])
         while me.uv_layers:
@@ -151,11 +152,16 @@ def unwrap(ob, size):
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
-def bake(ob, materials, folder, key, size):
+# map: how it is baked, and how finely
+MAPS = {"color": ("EMIT", 6), "normal": ("NORMAL", 3), "rough": ("EMIT", 3), "metal": ("EMIT", 3), "ao": ("EMIT", 8)}
+
+
+def bake(ob, materials, folder, key, size, maps):
     sc = bpy.context.scene
     sc.render.engine, sc.cycles.device, sc.cycles.use_denoising = "CYCLES", "CPU", False
     sc.render.bake.margin = max(4, size // 128)
-    for which, kind, samples in (("color", "EMIT", 6), ("normal", "NORMAL", 3), ("rough", "EMIT", 3)):
+    for which in maps:
+        kind, samples = MAPS[which]
         im = bpy.data.images.new(f"{key}_{which}", size, size, alpha=False)
         im.colorspace_settings.name = "sRGB" if which == "color" else "Non-Color"
         for m in materials:
@@ -174,21 +180,21 @@ def texture_size(ob, density):
     return min(2048, max(256, 2 ** round(math.log2(math.sqrt(area / .62) * density))))
 
 
-def finished(ob, key, folder):
-    """The model wearing its baked maps, as the game shows it."""
+def finished(ob, key, folder, maps):
+    """The model wearing its baked maps, as the game shows it (less the shaded recesses: here the light finds them by itself)."""
     m = bpy.data.materials.new(key + "_baked")
     m.use_nodes = True
     N, L = m.node_tree.nodes, m.node_tree.links
     b = N["Principled BSDF"]
-    for which in ("color", "rough", "normal"):
+    for which in (w for w in maps if w != "ao"):
         t = N.new("ShaderNodeTexImage")
         t.image = bpy.data.images.load(str(folder / f"{key}_{which}.png"))
         if which == "color":
             L.new(t.outputs[0], b.inputs["Base Color"])
             continue
         t.image.colorspace_settings.name = "Non-Color"
-        if which == "rough":
-            L.new(t.outputs[0], b.inputs["Roughness"])
+        if which in ("rough", "metal"):
+            L.new(t.outputs[0], b.inputs["Roughness" if which == "rough" else "Metallic"])
         else:
             n = N.new("ShaderNodeNormalMap")
             L.new(t.outputs[0], n.inputs["Color"])
