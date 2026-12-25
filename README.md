@@ -142,7 +142,22 @@ Le corps reste celui de s&box, lu dans le jeu installé (trouvé tout seul par S
 - **`b.gesture("wave", 2.4, [(0, {}), (.5, dict(right=(.2, -.3, 1.64), right_fist=0)), ...])`** : des poses à des instants, la main va à une place en mètres, le coude se plie seul. Joué sur le haut du corps par `b_wave`, pendant que les jambes marchent. `Parameters.Trigger("b_wave")` le joue une fois, `Set(..., true)` le répète.
 - Fichiers en plus : `.clothing`, `.prefab` (l'humain habillé) et `.ag` (ses gestes par-dessus son graphe).
 
-Pas encore vu dans s&box.
+Essai en cours : les gestes marchent dans s&box, la coupe de la veste reste à soigner.
+
+## Un lieu à parcourir
+
+`python ../forge scene clearing` écrit une scène s&box complète depuis `scenes/clearing.py` (les siennes vont dans `forge/scenes/` du projet) : sol et collines, herbe, ciel, soleil, brume, pluie, objets posés sur le sol et joueur habillé. Faire les objets avec `make` d'abord.
+
+```python
+def scene(s):
+    s.ground(size=70, hills=1.1, flat=[(0, 0, 3.5)])       # mètres ; `flat` : des endroits plats
+    s.sky("sunrise")                                       # day, overcast, sunrise, night
+    s.put("chest", 1.2, .6, turn=200)
+    s.grass(per_m2=9)
+    s.rain(.5)                                             # ou s.snow()
+    s.player(-4.5, -3, turn=35)
+    s.camera(-4.6, -5.4, up=1.6, look=(2, 1.2, .5))
+```
 
 ## Ce que `check` trouve
 
@@ -170,7 +185,9 @@ Tests : `python tests/test_forge.py` et `python tests/test_rig.py`, sans Blender
 Le 24/12/2026, moteur 26.12.18, dans un projet vierge avec les réglages par défaut : `weapon_crate` et la caisse de munitions du README compilent, à la bonne taille, avec leur collision et deux versions de loin.
 Le 25/12/2026, même moteur : `jerrycan`, `jerrycan:rusty` et `barrel` compilent, à la bonne taille, avec leur collision ; le métal reflète le ciel et les creux sont ombrés.
 Le même jour : `jerrycan` et `weapon_crate` avec leurs marquages, lisibles, à l'endroit et sur les bons côtés. Les textures fines arrivent avec un léger retard : une capture prise trop tôt est floue.
-Pas encore vu dans s&box : `water_pump`, `basket`, `tarp`, `cover`, un marquage fait d'un logo, et ces objets avec un shader à soi.
+Le même jour : `chest` s'ouvre et se ferme, sa collision suit le couvercle ; `boar` marche, court, charge et meurt sans que ses pieds glissent, son poil est découpé, et ses versions de loin gardent des mèches entières. La scène `clearing` s'ouvre et se joue, avec ses valeurs de lumière, de brume et de pluie réglées à l'œil dans le moteur.
+En cours d'essai : la veste et les gestes de l'humain (`field_jacket`), dont le col reste à reprendre.
+Pas encore vu dans s&box : les ciels `day`, `overcast` et `night`, `water_pump`, `basket`, `tarp`, `cover`, un marquage fait d'un logo, et ces objets avec un shader à soi.
 
 s&box ne signale pas un nom de réglage faux dans un `.vmat` : il compile, et la texture manque sans un mot. Après un changement de `templates/`, regarder le modèle dans le moteur, dans une scène avec un ciel (sans reflets, le métal est noir).
 

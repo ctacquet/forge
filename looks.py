@@ -21,6 +21,7 @@ LOOKS = {
     "wood": ("8a6a48", "b48d62", .45, .85, "wood", .0010), "plastic": ("2c2d2c", "5a5a57", .15, .60, "fine", .0002),
     "rubber": ("232322", "3d3c39", .15, .90, "fine", .0004), "cloth": ("8d7b58", "b0a07c", .35, .95, "weave", .0008),
     "concrete": ("8b8880", "a7a49b", .35, .93, "rough", .0015),
+    "eye": ("120b08", "120b08", 0, .10, "fine", 0),       # wet: a dull pupil looks grey
     "picture": ("7a6650", "7a6650", 0, .82, "seen", .0025),      # its colour comes from pictures of the real thing: views.py
     "fur": ("4a3a2c", "7a6650", .45, .92, "hair", .0030), "hide": ("6b5a4c", "8f7a68", .30, .75, "rough", .0008), "horn": ("cfc3a4", "e8e0c8", .30, .45, "fine", .0002),
 }
