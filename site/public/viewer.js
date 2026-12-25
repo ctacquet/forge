@@ -1,4 +1,4 @@
-// The 3D views: small binary models written by tools/export.py, drawn only while they are on screen.
+// The 3D views: small binary models written by site/data.py, drawn only while they are on screen.
 import * as THREE from 'three';
 import { OrbitControls } from './lib/OrbitControls.js';
 import { RoomEnvironment } from './lib/RoomEnvironment.js';
@@ -11,9 +11,9 @@ const once = (key, make) => {
 };
 
 export const model = name => once(name, async () => {
-  const r = await fetch(`m/${name}.bin`);
+  const r = await fetch(`m/${name}.json`);
   if (!r.ok) throw new Error(name);
-  const b = await r.arrayBuffer();
+  const b = Uint8Array.from(atob((await r.json()).data), c => c.charCodeAt(0)).buffer;
   const [n, count, size, hull] = new Uint32Array(b, 0, 4), [x, y, z, s] = new Float32Array(b, 16, 4);
   const g = new THREE.BufferGeometry(), q = new Uint16Array(b, 32, n * 8), p = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {

@@ -3,6 +3,7 @@
   python site/data.py <s&box project> jerrycan jerrycan_rusty barrel ...     models already made there with `make`
   python site/data.py --steps                                                the ammo box after each line of its recipe (needs bpy)
 """
+import base64
 import json
 import struct
 import sys
@@ -42,7 +43,8 @@ def pack(name, v, vt, vn, faces, hull=None):
     body += b"\0" * (-len(body) % 4)
     solid = hull[0][hull[1]].astype(np.float32) if hull else np.zeros((0, 3, 3), np.float32)
     head = struct.pack("<4I4f", len(v), faces.size, index.itemsize, solid.size // 3, *lo, size)
-    (MODELS / f"{name}.bin").write_bytes(head + q.tobytes() + body + solid.tobytes())
+    data = base64.b64encode(head + q.tobytes() + body + solid.tobytes()).decode()      # as text: some hosts refuse to serve a .bin
+    (MODELS / f"{name}.json").write_text(json.dumps(dict(data=data)), encoding="utf-8")
 
 
 def model(project, key):
