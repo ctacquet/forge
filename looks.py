@@ -19,7 +19,7 @@ LOOKS = {
     "paint": ("5b6148", "8a8882", .30, .62, "fine", .0004), "steel": ("5f6163", "a5a6a5", .30, .45, "brushed", .0002),
     "gunmetal": ("35373a", "8f9192", .25, .42, "fine", .0001), "rust": ("6a3f28", "8d6a52", .80, .92, "rough", .0012),
     "wood": ("8a6a48", "b48d62", .45, .85, "wood", .0010), "plastic": ("2c2d2c", "5a5a57", .15, .60, "fine", .0002),
-    "rubber": ("232322", "3d3c39", .15, .90, "fine", .0004), "cloth": ("8d7b58", "b0a07c", .35, .95, "weave", .0008),
+    "rubber": ("232322", "3d3c39", .15, .90, "fine", .0004), "cloth": ("8d7b58", "b0a07c", .35, .95, "weave", .0003),
     "concrete": ("8b8880", "a7a49b", .35, .93, "rough", .0015),
     "eye": ("120b08", "120b08", 0, .10, "fine", 0),       # wet: a dull pupil looks grey
     "picture": ("7a6650", "7a6650", 0, .82, "seen", .0025),      # its colour comes from pictures of the real thing: views.py
@@ -254,7 +254,7 @@ def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reac
         for axis in "XZ":
             w = node("ShaderNodeTexWave", bands_direction=axis)
             L.new(place, w.inputs["Vector"])
-            w.inputs["Scale"].default_value, w.inputs["Distortion"].default_value = 45, .6
+            w.inputs["Scale"].default_value, w.inputs["Distortion"].default_value = 130, .6
             waves.append(w.outputs["Fac"])
         grain_h = maths("MULTIPLY", maths("ADD", *waves), .5)
     else:

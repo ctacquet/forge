@@ -153,10 +153,8 @@ Le corps reste celui de s&box, lu dans le jeu installé (trouvé tout seul par S
 
 - **`b = f.person()`**, en premier, puis **`f.cloth("torso", "arms", "legs", cuts=[...], gap=.012)`** : un vêtement taillé dans la peau de ces zones, décollé d'elle. Chaque coupe `(place, direction)` enlève ce qui est au-delà ; `b.across("arm_lower_L", "hand_L", .92)` donne celle d'une manche. Prendre aussi la zone voisine (ici `legs`) et couper droit, sinon l'ourlet suit la peau.
 - **`f.part(..., bone=b.bones, soft=.02)`** : la pièce suit le corps.
-- **`b.gesture("wave", 2.4, [(0, {}), (.5, dict(right=(.2, -.3, 1.64), right_fist=0)), ...])`** : des poses à des instants, la main va à une place en mètres, le coude se plie seul. Joué sur le haut du corps par `b_wave`, pendant que les jambes marchent. `Parameters.Trigger("b_wave")` le joue une fois, `Set(..., true)` le répète.
+- **`b.gesture("wave", 2.4, [(0, {}), (.5, dict(right=(.2, -.3, 1.64), right_fist=0)), ...])`** : des poses à des instants, la main va à une place en mètres, le coude se plie seul, `right_index=-.2` tend l'index d'un poing fermé. Joué sur le haut du corps par `b_wave`, pendant que les jambes marchent. `Parameters.Trigger("b_wave")` le joue une fois, `Set(..., true)` le répète.
 - Fichiers en plus : `.clothing`, `.prefab` (l'humain habillé) et `.ag` (ses gestes par-dessus son graphe).
-
-Essai en cours : les gestes marchent dans s&box, la coupe de la veste reste à soigner.
 
 ## Un lieu à parcourir
 
@@ -164,13 +162,13 @@ Essai en cours : les gestes marchent dans s&box, la coupe de la veste reste à s
 
 ```python
 def scene(s):
-    s.ground(size=70, hills=1.1, flat=[(0, 0, 3.5)])       # mètres ; `flat` : des endroits plats
+    s.ground(size=70, hills=1.1, flat=[(0, 0, 4.6)])       # mètres ; `flat` : des endroits plats
     s.sky("sunrise")                                       # day, overcast, sunrise, night
-    s.put("chest", 1.2, .6, turn=200)
+    s.put("chest", 1.2, .6, turn=200, clear=(.72, 1.06))    # `clear` : pas d'herbe à travers le fond du coffre ouvert
     s.grass(per_m2=9)
     s.rain(.5)                                             # ou s.snow()
     s.player(-4.5, -3, turn=35)
-    s.camera(-4.6, -5.4, up=1.6, look=(2, 1.2, .5))
+    s.camera(-7.4, -5.6, up=1.7, look=(-.2, .6, .8))
 ```
 
 ## Ce que `check` trouve
@@ -200,7 +198,7 @@ Le 24/12/2026, moteur 26.12.18, dans un projet vierge avec les réglages par dé
 Le 25/12/2026, même moteur : `jerrycan`, `jerrycan:rusty` et `barrel` compilent, à la bonne taille, avec leur collision ; le métal reflète le ciel et les creux sont ombrés.
 Le même jour : `jerrycan` et `weapon_crate` avec leurs marquages, lisibles, à l'endroit et sur les bons côtés. Les textures fines arrivent avec un léger retard : une capture prise trop tôt est floue.
 Le même jour : `chest` s'ouvre et se ferme, sa collision suit le couvercle ; `boar` marche, court, charge et meurt sans que ses pieds glissent, son poil est découpé, et ses versions de loin gardent des mèches entières. La scène `clearing` s'ouvre et se joue, avec ses valeurs de lumière, de brume et de pluie réglées à l'œil dans le moteur.
-En cours d'essai : la veste et les gestes de l'humain (`field_jacket`), dont le col reste à reprendre.
+Le même jour : `field_jacket` sur l'humain, sans trou ni peau qui traverse ; ses trois gestes se jouent une fois chacun pendant que les jambes marchent. Pas vu : la veste sur le corps féminin, ni ses versions de loin.
 Pas encore vu dans s&box : les ciels `day`, `overcast` et `night`, `water_pump`, `basket`, `tarp`, `cover`, un marquage fait d'un logo, et ces objets avec un shader à soi.
 
 s&box ne signale pas un nom de réglage faux dans un `.vmat` : il compile, et la texture manque sans un mot. Après un changement de `templates/`, regarder le modèle dans le moteur, dans une scène avec un ciel (sans reflets, le métal est noir).
