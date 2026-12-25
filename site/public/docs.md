@@ -26,18 +26,37 @@ Run them from the s&box project (the folder that holds the `.sbproj`), or add `-
 | `python ../forge make NAME:VARIANT` | one variant; `NAME:all` for the recipe and all of them |
 | `python ../forge make NAME --out FOLDER` | the same, elsewhere |
 | `python ../forge check` | checks the models of the project, without Blender |
-| `python ../forge rule "..."` | records a correction from the person; without text, prints them all |
+| `python ../forge rule "..."` | records a correction from the person; without text, prints them all; with `--here`, for this project only |
 
 The exit code is 1 when a model has an error. The picture is `.forge/NAME.png` in the project.
 
 ## How to work
 
-1. Ask for, or look up, the real dimensions of the object. If the person has a flat photo without perspective, save it as `forge/ref/NAME.front.png` (or `back`, `left`, `right`, `top`): `look` then measures the difference and says where it is.
-2. Write `SIZE` and the `PARTS` list first, then the shapes, in `forge/NAME.py` of the s&box project.
-3. Run `look`. Correct every error, starting with the first. Then **open the picture and look at it**: the checks do not judge beauty. Compare the proportions, look for parts that float, sharp edges without a bevel, and shapes that are too plain.
-4. After three tries, show the person the picture instead of going on.
-5. `make` replaces the model of the same name in `Assets`, which may reach players at the next publication. Run it when the person agrees with the shape. Then open the picture again: it now shows the textures.
-6. When the person corrects something, record it at once with `rule`, written as what to do next time: `rule "Handles are round, never square"`.
+1. Run `rule` without text and read what it prints: the corrections to respect, and the world of the game if it is known.
+2. Ask what is missing, once (see "Questions before the first shape").
+3. Write `SIZE` and the `PARTS` list first, then the shapes, in `forge/NAME.py` of the s&box project.
+4. Run `look`. Correct every error, starting with the first. Then **open the picture and look at it**: the checks do not judge beauty. Do not ask yourself whether it is good: name the worst defect, in one sentence that says where it is, correct that one, and look again. Usual suspects: proportions, a plain block where the real object has a mechanism, a part that hides a marking or holds on nothing, sharp edges without a bevel.
+5. After three tries, show the person the picture and name the worst defect that is left, instead of going on.
+6. `make` replaces the model of the same name in `Assets`, which may reach players at the next publication. Run it when the person agrees with the shape. Then open the picture again: it now shows the textures, so name the worst defect once more.
+7. When the person corrects something, record it at once with `rule`, written as what to do next time: `rule "Handles are round, never square"`.
+
+### Questions before the first shape
+
+Ask only what the request does not say and you cannot look up. One message, five questions at most, each with the answer you would choose, so that "yes" is enough. If the person has already said everything, or tells you to go ahead, ask nothing: take your own answers and say which.
+
+- **Size**: the real dimensions. Look them up and propose them.
+- **Model**: a precise one, or a photo? A flat photo without perspective goes in `forge/ref/NAME.front.png` (or `back`, `left`, `right`, `top`): `look` then measures the difference and says where it is.
+- **Period and style**, unless the world of the game says it.
+- **Condition**: new, used or rusty, and where. What happened to this object? A dent or a missing latch says more than "realistic".
+- **What makes it recognisable**: two or three details, and the exact words written on it.
+
+**The world of the game** is asked once per project, with the first object, as one of the five questions: place, period, general condition, what to avoid. Record the answer with `rule --here "World: ..."`. After that a request of one line is enough, and you ask only about the object itself.
+
+**No photo?** If the person has an image generator, offer them this request, once per view, changing the view and the name:
+
+> The [object], seen exactly from the front, flat like a technical drawing, without perspective. The whole object, centred, on a plain white background. Even light, no cast shadow, nothing else in the picture.
+
+One view per picture, never several on a sheet. A generated picture gives a shape, not true dimensions: `SIZE` still comes from the real object.
 
 ## Write a recipe
 

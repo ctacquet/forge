@@ -128,9 +128,11 @@ figure{margin:0}figcaption{font-size:15px;margin-top:8px;line-height:1.35}
 .picks button{display:block;text-align:left;padding:0;border:3px solid transparent;overflow:hidden;font-size:15px;background:#fff}.picks button:hover{background:#fff;transform:translateY(-3px)}.picks button[aria-pressed=true]{border-color:var(--hot);background:#fff;color:var(--ink)}
 .picks img{width:100%;height:auto;aspect-ratio:1;object-fit:cover;display:block}.picks span{display:block;padding:7px 9px 9px}
 
+textarea{resize:vertical;line-height:1.4}.asks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin:18px 0}.asks img{width:100%;height:auto;display:block;border-radius:8px}
+
 /* markings */
 .field{display:grid;gap:6px;font-weight:700;margin:0 0 14px}
-input[type=text]{font:600 18px Saira,sans-serif;min-height:50px;padding:8px 14px;border:2px solid var(--yellow);border-radius:6px;background:#12150c;color:#fff;width:100%}
+input[type=text],textarea{font:600 18px Saira,sans-serif;min-height:50px;padding:8px 14px;border:2px solid var(--yellow);border-radius:6px;background:#12150c;color:#fff;width:100%}
 #words{font:400 28px Stencil,sans-serif;text-transform:uppercase}
 #mark-code{margin-bottom:14px;white-space:pre-wrap}
 .stamps{display:grid;grid-template-columns:1fr 1fr;gap:12px}.stamps .view{grid-column:1/-1;aspect-ratio:16/11;background:radial-gradient(closest-side,#59643b,#2a301e00)}.stamps img:not(.spare){width:100%;height:auto;display:block;border-radius:8px}
@@ -189,6 +191,7 @@ footer{background:var(--ink);color:#e9ebdc;padding-block:40px;font-size:15px}
  #years .view{height:56vh}#plan .sheet{order:2}
 }
 @media(max-width:560px){
+ .asks{grid-template-columns:minmax(0,1fr)}
  body{font-size:16px}.tools{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tool{padding:10px 12px 12px}
  .maps{grid-template-columns:repeat(3,minmax(0,1fr))}.six figcaption{position:static;grid-template:none/repeat(3,1fr);gap:4px;margin-top:8px}.six span{margin:0;font-size:13px;align-self:start;background:none;color:inherit;padding:0}
  .faults{grid-template-columns:minmax(0,1fr);gap:16px}#licence{grid-template-columns:minmax(0,1fr)}.knobs{gap:10px}.knobs dd{font-size:15px}
