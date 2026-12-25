@@ -1,0 +1,103 @@
+"""Scenes, without Blender nor s&box."""
+import json
+import re
+import sys
+import tempfile
+import types
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import numpy as np  # noqa: E402
+
+import scene  # noqa: E402
+from rig import INCH, turned  # noqa: E402
+
+
+def matrix(q):
+    x, y, z, w = q
+    return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                     [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+
+
+def place(text):
+    return np.array([float(v) for v in text.split(",")]) / INCH
+
+
+class Scenes(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.assets = Path(self.folder.name)
+        self.project = types.SimpleNamespace(folder="models/props", prefix="", assets=self.assets, root=None)
+        self.s = scene.Scene(self.project, "try")
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def test_turns(self):
+        for yaw, pitch, roll in ((90, 0, 0), (0, 30, 0), (0, 0, 40), (35, -20, 10)):
+            np.testing.assert_allclose(matrix(scene.spin(yaw, pitch, roll)), turned((roll, pitch, yaw)), atol=1e-9)
+
+    def test_flat_places_are_level(self):
+        land = scene.Ground(60, 1.5, 5, [(5, 5, 3)], 1)
+        x, y = 5 + 2.9 * np.cos(np.arange(8)), 5 + 2.9 * np.sin(np.arange(8))
+        self.assertLess(np.ptp(land.height(x, y)), 1e-9)
+        self.assertGreater(np.ptp(scene.Ground(60, 1.5, 5, [], 1).height(x, y)), .05)
+
+    def test_things_stand_on_the_ground(self):
+        self.s.ground(size=20)
+        made = self.s.put("thing", 3, -4)
+        np.testing.assert_allclose(place(made["Position"]), (3, -4, self.s.height(3, -4)), atol=1e-4)
+        self.assertEqual(self.s.missing, ["thing"])
+
+    def test_the_camera_looks_at_its_place(self):
+        self.s.camera(-4, 2, up=2, look=(1, 1, .5))
+        seen = self.s.objects[-1]
+        way = matrix([float(v) for v in seen["Rotation"].split(",")]) @ (1, 0, 0)
+        to = np.array([1, 1, .5]) - (-4, 2, 2)
+        np.testing.assert_allclose(way, to / np.linalg.norm(to), atol=1e-4)
+
+    def test_what_is_written(self):
+        s = self.s
+        s.ground(size=20)
+        s.sky("overcast")
+        s.grass(per_m2=2)
+        s.rain()
+        s.player(0, 0)
+        s.camera(-3, 0)
+        path = s.write(self.assets)
+        text = path.read_text()
+        said = json.loads(text)
+        ids = re.findall(r'"__guid": "([^"]+)"', text)
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertNotIn("Rain", [o["Name"] for o in said["GameObjects"]])        # it goes with the player
+        self.assertIn("Rain", [c["Name"] for o in said["GameObjects"] if o["Name"] == "Player" for c in o["Children"]])
+        out = self.assets / s.base
+        for file in [*out.glob("*.vm*"), *out.glob("*.clutter")]:
+            self.assertNotIn("$", file.read_text())
+            for name in re.findall(rf'"({s.base}/[^"]+)"', file.read_text()):
+                self.assertTrue((self.assets / name).exists(), name)
+
+    def test_two_of_the_same_prefab_share_nothing(self):
+        folder = self.assets / "models/props/box"
+        folder.mkdir(parents=True)
+        root = {"__guid": "00000000-0000-0000-0000-000000000001", "Name": "box", "Components": []}
+        (folder / "box.prefab").write_text(json.dumps({"RootObject": root}))
+        a, b = self.s.put("box", 0, 0), self.s.put("box", 1, 0)
+        self.assertNotEqual(a["__guid"], b["__guid"])
+
+    def test_same_recipe_same_file(self):
+        def text():
+            s = scene.Scene(self.project, "try")
+            s.camera(1, 1)
+            return s.text()
+        self.assertEqual(text(), text())
+
+    def test_no_camera(self):
+        with self.assertRaises(scene.SceneError):
+            self.s.text()
+
+
+if __name__ == "__main__":
+    unittest.main()

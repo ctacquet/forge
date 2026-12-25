@@ -281,7 +281,7 @@ class Scene:
         self.seen = True
         self.add("Main Camera", eye, self.part("CameraComponent", BackgroundColor="0.33,0.46,0.52,1", ClearFlags="All", EnablePostProcessing=True, FieldOfView=fov, FovAxis="Horizontal", IsMainCamera=True,
                                                Orthographic=False, Priority=1, RenderExcludeTags="", RenderTags="", TargetEye="None", Viewport="0,0,1,1", ZFar=20000, ZNear=4),
-                 self.part("Tonemapping"), tags="maincamera")
+                 self.part("Tonemapping"), turn=turn, tags="maincamera")
 
     def player(self, x, y, turn=0.0, third=True):
         """The s&box human with its own controller: walks, runs, jumps."""
