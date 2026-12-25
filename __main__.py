@@ -8,6 +8,7 @@
 
 A variant is <recipe>:<variant>, and <recipe>:all makes the recipe and each of them. With pictures of the real thing in ref/ beside the recipe,
 `look` and `make` also measure the difference and write a brief for a reviewer; --fresh counts the tries from one again.
+--draw also writes .forge/<name>.svg: front, right side and top, hidden edges dashed, with the sizes.
 
 The project is the .sbproj around the current folder, or --project FOLDER. --config FILE reads another forge.json.
 --out FOLDER writes `make` there instead of Assets. Pictures: .forge/<name>.png in the project. Exit code 1 when a model has an error.
@@ -54,7 +55,7 @@ def blender():
     sys.exit("no Blender: set BLENDER to blender.exe, or pip install bpy")
 
 
-def build(project, name, full, assets, fresh=False):
+def build(project, name, full, assets, fresh=False, draw=False):
     from PIL import Image
 
     import numpy as np
@@ -70,9 +71,12 @@ def build(project, name, full, assets, fresh=False):
     flats = [v for v, _ in compare.references(project.sources, stem) if v in compare.VIEWS]
     seed = how.get("SEED", 0)
     folder = f"{project.folder}/{key}"
+    project.work.mkdir(parents=True, exist_ok=True)
+    (project.work / ".gitignore").write_text("*\n", encoding="utf-8")
     with tempfile.TemporaryDirectory() as views:
         job = dict(source=str(source), key=key, folder=folder, material=str(project.material), full=full, assets=str(assets), views=views,
-                   values=values, how={k: v for k, v in how.items() if k in PASSED}, seed=seed, metal=project.metal, flats=flats)
+                   values=values, how={k: v for k, v in how.items() if k in PASSED}, seed=seed, metal=project.metal, flats=flats,
+                   draw=str(project.work / f"{key}.svg") if draw else None)
         run = subprocess.run([*blender(), str(HERE / "build.py"), "--", json.dumps(job)],
                              capture_output=True, text=True, encoding="utf-8", errors="replace")
         done = [line for line in run.stdout.splitlines() if line.startswith("FORGE_JSON ")]
@@ -89,8 +93,6 @@ def build(project, name, full, assets, fresh=False):
         for i in range(6):
             with Image.open(Path(views) / f"{i}.png") as im:
                 shots.append(im.convert("RGB"))
-        project.work.mkdir(parents=True, exist_ok=True)
-        (project.work / ".gitignore").write_text("*\n", encoding="utf-8")
         w, h = shots[0].size
         whole = Image.new("RGB", (w * 3, h * 2))
         for i, s in enumerate(shots):
@@ -110,6 +112,8 @@ def build(project, name, full, assets, fresh=False):
             print(f"     {line}")
     maps = f", maps {did['pixels']} px" if full else ""
     print(f"     shape {did['shape']} s, all {did['seconds']} s, {did['buried']} buried faces dropped{maps}\n     picture: {picture}")
+    if draw:
+        print(f"     drawing: {project.work / key}.svg")
     return bad
 
 
@@ -169,6 +173,7 @@ def main(args):
     for option in ("--project", "--config", "--out"):
         ap.add_argument(option)
     ap.add_argument("--fresh", action="store_true")
+    ap.add_argument("--draw", action="store_true")
     ap.add_argument("--here", action="store_true")
     a = ap.parse_intermixed_args(args)
     project = Project(a.project, a.config) if a.project else Project.find(Path.cwd(), a.config)
@@ -202,7 +207,7 @@ def main(args):
         recipe, _, which = n.partition(":")
         every = [recipe, *(f"{recipe}:{v}" for v in getattr(project.recipe(recipe)[1], "VARIANTS", {}))] if which == "all" else [n]
         for one in every:
-            bad |= build(project, one, a.order == "make", assets, a.fresh)
+            bad |= build(project, one, a.order == "make", assets, a.fresh, a.draw)
             made.setdefault(recipe, []).append(project.prefix + one.replace(":", "_"))
     for recipe, keys in made.items():
         if len(keys) > 1:
