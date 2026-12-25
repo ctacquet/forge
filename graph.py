@@ -3,6 +3,7 @@
 Same shape as the files s&box ships (addons/sandbox/Assets/weapons, December 2026).
 """
 import json
+import math
 import uuid
 
 KV3 = "<!-- kv3 encoding:text:version{e21c7f3c-8a33-41c5-9977-a76d3a32aa0d} format:generic:version{7412167c-06e9-4698-aff2-e63eb59037e7} -->\n"
@@ -45,9 +46,9 @@ class Graph:
             "PreviewStartBone": ""})
         return self.parameters[-1]
 
-    def plays(self, clip, loop=False):
+    def plays(self, clip, loop=False, fast=1):
         return self.node("AnimationClipNode", Loop=loop, SampleRootMotion=False, GraphEvents=[], PlayInReverse=NONE, ResetTime=NONE,
-                         DefaultVariationData={"AnimationName": clip, "SpeedMultiplier": 1, "StartSyncEventOffset": 0}, Overrides=[])
+                         DefaultVariationData={"AnimationName": clip, "SpeedMultiplier": fast, "StartSyncEventOffset": 0}, Overrides=[])
 
     def holds(self, clip, at):
         """One picture of a clip: 0 its start, 1 its end."""
@@ -88,10 +89,10 @@ class Graph:
         return {"From": was, "To": then, "Graph": {"Version": 1, "nodes": [asked, self.leads("TransitionNode", f"{was} to {then}", condition=self.out(asked), seconds=seconds)]}}
 
     def blends(self, parameter, points):
-        """Between clips that loop, by a number: points are (clip, its value)."""
+        """Between clips that loop, by a number: points are (name, clip, its value, how fast it plays)."""
         asked = self.node("FloatParameterNode", -340, 0, ParameterIdentifier=parameter["Identifier"], ParameterName=parameter["Name"])
         return [asked, self.node("Blend1DNode", Parameter=self.out(asked, "Value"), Loop=True,
-                                 Points=[{"Name": name, "Value": value, "Graph": self.result(self.plays(clip, True))} for name, clip, value in points])]
+                                 Points=[{"Name": name, "Value": value, "Graph": self.result(self.plays(clip, True, fast))} for name, clip, value, fast in points])]
 
     def machine(self, states, ways):
         """Starts in the first state."""
@@ -128,6 +129,19 @@ def human_controls(g):
     return HUMAN
 
 
+def paces(ways, step=1.45):
+    """(clip, its own speed, how fast it plays) from the slowest. Between two clips the feet would slide: each is also given slower and faster, and one takes
+    over from the other in a single short step."""
+    out = [(n, s, 1.0) for n, s in ways if not s]
+    moving = sorted(((s, n) for n, s in ways if s))
+    for i, (s, n) in enumerate(moving):
+        low = .3 if i == 0 else (moving[i - 1][0] / s) ** .4
+        high = 1.5 if i == len(moving) - 1 else (moving[i + 1][0] / s) ** .52
+        down, up = (max(1, math.ceil(math.log(v) / math.log(step) - .01)) for v in (1 / low, high))
+        out += [(n, s, low ** (1 - k / down)) for k in range(down)] + [(n, s, 1.0)] + [(n, s, high ** (k / up)) for k in range(1, up + 1)]
+    return out
+
+
 def written(said, model, skel, clips):
     """The .ag of what a recipe asks. said: ("play", clip) or ("toggle", parameter, clip when it turns true, clip when it turns false),
     or ("gestures", [(parameter, clip)]) over the graph of the human,
@@ -139,7 +153,7 @@ def written(said, model, skel, clips):
     if said[0] == "beast":
         _, ways, attack, death = said
         speed = g.boolean("move_groundspeed", "Float")
-        gaits = [(name, clips[name][0], round(pace * INCH, 1)) for name, pace in ways]
+        gaits = [(name, clips[name][0], round(pace * fast * INCH, 1), round(fast, 3)) for name, pace, fast in paces(ways)]
         states, leads = [g.state("Move", g.blends(speed, gaits), 0, 0)], []
         if death:
             dead = g.boolean("b_dead")

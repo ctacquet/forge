@@ -11,7 +11,7 @@ import uuid
 import numpy as np
 
 import dmx
-import fur
+import hair
 from common import HERE
 from rig import INCH
 
@@ -314,7 +314,7 @@ class Scene:
         out.mkdir(parents=True, exist_ok=True)
         for name, v in self.files.items():
             if name.endswith(".png"):
-                (out / name).write_bytes(fur.png(v))
+                (out / name).write_bytes(hair.png(v))
             elif name.endswith(".dmx"):
                 dmx.mesh(out / name, name[:-4], [], v["points"], v["normals"], v["uv"], v["corners"], None, "grass", v["colours"])
             else:

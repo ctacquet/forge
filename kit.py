@@ -19,6 +19,7 @@ import gaps
 import marks
 import person
 import rig
+import views
 from sketch import Sketch
 
 
@@ -432,6 +433,7 @@ def slab(sketch, near, far, name):
 class Kit:
     math = math                  # for recipes: f.math.sin
     def __init__(self, seed=0, folder=".", game=None):
+        self.hairs, self.fringe = [], None
         self.parts, self.hulls, self.marks, self.random, self.folder = [], [], [], random.Random(seed), folder
         self.rig, self.hull_bones, self.game, self.wearer = rig.Rig(), [], game, None
 
@@ -553,15 +555,38 @@ class Kit:
     def flesh(self, *limbs, round=.08, voxel=.02, tris=3000, name="flesh"):
         """A soft body: limbs that melt into each other and into one skin, with a round of that radius where they meet. Each limb is a path of
         (x, y, z, half width, half height). Give the left side and the middle: the right side is their mirror."""
-        points, faces = flesh.surface(limbs, round, voxel)
-        bm = bmesh.new()
-        made = [bm.verts.new(p) for p in points.tolist()]
-        for q in faces.tolist():
-            bm.faces.new([made[i] for i in q])
-        s = Solid(bm, name).decimate(tris)
-        if s.leaks():
-            raise RecipeError(f"{name}: the skin leaks where two limbs almost touch: try another voxel= (it was {voxel})")
-        return s
+        for grid in (1, .97, 1.04, .93, 1.08):              # two limbs that almost touch can share a point: another grid parts them
+            points, faces = flesh.surface(limbs, round, voxel * grid)
+            bm = bmesh.new()
+            made = [bm.verts.new(p) for p in points.tolist()]
+            for q in faces.tolist():
+                bm.faces.new([made[i] for i in q])
+            s = Solid(bm, name).decimate(tris)
+            if not s.leaks():
+                return s
+        raise RecipeError(f"{name}: the skin leaks where two limbs almost touch: try another voxel= (it was {voxel})")
+
+    def limb(self, *stations, toward=(0, 0, 1), round=None, cut=False, end=None):
+        """For `flesh`: a limb with a front, a back and a width of its own, running smoothly through its stations (x, y, z, half width, front, back) and, if
+        wanted, how square it is (2: an oval, 3: almost a box). toward: where its front is: up for a trunk, (1, 0, 0) for a leg. cut: it is carved out;
+        end: how far its ends bulge, if not round (.005: cut flat)."""
+        return flesh.Limb(stations, toward, round, cut, end)
+
+    def view(self, file, way, at, place, scale, where=None, both=True, clear=(), power=3.0):
+        """A picture of `ref/` beside the recipe, laid on the skin from where it was seen: views.py. `part(..., "picture", views=[...])` wears it."""
+        path = Path(file) if Path(file).is_absolute() else Path(self.folder) / file
+        if not path.exists():
+            raise RecipeError(f"view {file}: no such picture in {path.parent}")
+        return views.View(path, way, at, place, scale, where, both, clear, power)
+
+    def hair(self, on, count, long, lie, wide=.03, lift=.25, where=None, tone=1.0, steps=3):
+        """Locks growing on a part already added: cut-out cards, of the colour of the skin under them (hair.py). count: how many; long: metres;
+        lie(x, y, z) -> which way they lie, or one direction for all; where(x, y, z): how thick it grows, 0 to 1. long, lift and wide may be functions too."""
+        if not any(p["name"] == on for p in self.parts):
+            raise RecipeError(f"hair on {on}: no such part yet")
+        if not self.rig:
+            raise RecipeError(f"hair on {on}: needs a model with bones")
+        self.hairs.append(dict(on=on, count=count, long=long, lie=lie, wide=wide, lift=lift, where=where, tone=tone, steps=steps))
 
     def load(self, file, part=None, scale=1, name=None):
         """The shape of a file of `ref/` beside the recipe (glb, gltf, obj, stl, ply, fbx), tidied and closed, in metres, its ends up as in the file.
@@ -883,15 +908,14 @@ class Kit:
         return float(least)
 
     # ---- the model
-    def part(self, solids, look, colour=None, wear=.5, dirt=.5, rust=0.0, smooth=35, name=None, on=None, bone="root", soft=0.0, follow=None, hair=0.0, lie=(-1, 0, -.6)):
+    def part(self, solids, look, colour=None, wear=.5, dirt=.5, rust=0.0, smooth=35, name=None, on=None, bone="root", soft=0.0, follow=None, views=None):
         """Adds solids to the model. look: a material of looks.py; colour: "4a5238"; wear, dirt, rust: 0 to 1.
         on: the name of the part it is attached to (or several, or "ground"): checked to the millimetre.
         bone: the one that carries it, or a list, and then it bends between them, over about `soft` metres.
         follow: the name of a part added before, a skin that bends: this one moves as if it grew on it (hair, an ear).
-        hair: its length, in metres: real hair in s&box, over the colour of the part (fur.py). It costs HAIR_LAYERS times the triangles of the
-        part. A function of the place (x, y, z) gives less of it on a face or a foot. lie: which way it lies, from the skin."""
-        if hair and not self.rig:
-            raise RecipeError(f"{name or 'part'}: hair= needs a model with bones")
+        views: for the look "picture", what paints it: see `view`."""
+        if (look == "picture") != bool(views):
+            raise RecipeError(f"{name or 'part'}: the look picture and views= go together")
         if follow is not None:
             grown = next((p for p in self.parts if p["name"] == follow), None)
             if not grown:
@@ -902,7 +926,7 @@ class Kit:
             self.rig.index(b)
         on = (on,) if isinstance(on, str) else tuple(on or ())
         for s in flat([solids]):
-            self.parts.append(dict(solid=s, look=look, colour=colour or s.colour, wear=wear, dirt=dirt, rust=rust, smooth=smooth, name=name or s.name, on=on, bone=bone, soft=soft, follow=follow, hair=hair, lie=lie))
+            self.parts.append(dict(solid=s, look=look, colour=colour or s.colour, wear=wear, dirt=dirt, rust=rust, smooth=smooth, name=name or s.name, on=on, bone=bone, soft=soft, follow=follow, views=views))
 
     def mark(self, text=None, at=(0, 0, 0), facing="right", height=None, width=None, image=None, colour=None, wear=.5, on=None, rot=0, stencil=True, font=None, depth=.02):
         """Paints words or a picture on the model, before the wear. at: its middle, on the surface; facing: front, back, left, right or top.

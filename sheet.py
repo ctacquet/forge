@@ -188,6 +188,8 @@ def render(ob, kit, out, samples, flats=(), close=None):
     shoot("2.png", (.45, -1.3, .35), Vector(((left + hi.x) / 2, mid.y, (lo.z + top) / 2)), Vector((hi.x - left, hi.y - lo.y, top - lo.z)).length * .95)
     for o in beside:
         o.hide_render = True
+    if kit.fringe:
+        kit.fringe[0].hide_render = True
     grey = clay()
     for i in range(len(ob.data.materials)):
         ob.data.materials[i] = grey

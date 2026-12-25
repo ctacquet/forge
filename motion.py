@@ -32,6 +32,9 @@ def film(ob, kit, links, views, full):
         eye.rotation_euler = (-way).to_track_quat("-Z", "Y").to_euler()
         for i, m in enumerate(made):
             pack.place(ob, m)
+            if kit.fringe:
+                shown, cards = kit.fringe
+                pack.place(shown, rig.posed(cards["points"], cards["links"], c, times[i]))
             if body:
                 pack.place(kit.wearer.shown, body[i])
             sc.render.filepath = str(views / f"clip_{c.name}_{i:03}.png")
@@ -39,5 +42,7 @@ def film(ob, kit, links, views, full):
         for o in (eye, ground, *(x for x in sc.objects if x.type == "LIGHT")):
             bpy.data.objects.remove(o)
     pack.place(ob, rest)
+    if kit.fringe:
+        pack.place(kit.fringe[0], kit.fringe[1]["points"])
     if kit.wearer:
         pack.place(kit.wearer.shown, kit.wearer.points)

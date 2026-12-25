@@ -33,7 +33,7 @@
 								from = "${key}.vmat"
 								to = "${folder}/${key}.vmat"
 							},
-${fur_material}						]
+${hair_material}						]
 						use_global_default = false
 						global_default_material = "materials/default.vmat"
 					},
@@ -60,7 +60,7 @@ ${fur_material}						]
 							exception_list = [  ]
 						}
 					},
-${fur_mesh}				]
+${hair_mesh}				]
 			},
 			{
 				_class = "LODGroupList"
@@ -69,7 +69,7 @@ ${fur_mesh}				]
 					{
 						_class = "LODGroup"
 						switch_threshold = 0.0
-						meshes = [ "lod0"${fur_shown} ]
+						meshes = [ "lod0"${hair_shown} ]
 					},
 					{
 						_class = "LODGroup"

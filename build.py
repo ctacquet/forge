@@ -50,6 +50,7 @@ def build(source, key, folder, material, full, assets, views, values, how, seed,
         shape = time.time() - t
         if draw:
             Path(draw).write_text(drawing.svg([p["solid"].me for p in k.parts], key), encoding="utf-8")
+        pack.skins(k)
         buried = pack.hidden(k.parts, k.rig)
         width = how.get("WEAR_WIDTH", min(.03, max(.004, max(how.get("SIZE", (1,))) * .02)))
         ob, materials = pack.assemble(k, key, width, full, metal, seed)
@@ -72,7 +73,10 @@ def build(source, key, folder, material, full, assets, views, values, how, seed,
         pack.bake(ob, materials, out, key, pixels, maps)
         pack.place(ob, at_rest)
         pack.finished(ob, key, out, maps)
-    pack.write(ob, k, key, assets, folder, how.get("SURFACE", "default"), material, links, how.get("WEARS"))
+    cards = pack.hairy(ob, k, links)
+    if cards:
+        k.fringe = pack.shown_hair(cards, out, key), cards
+    pack.write(ob, k, key, assets, folder, how.get("SURFACE", "default"), material, links, how.get("WEARS"), cards)
     moves = k.rig.problems(pack.points(ob), links) if links else ([], [])
     if k.wearer:
         sheet.dressed(k)
