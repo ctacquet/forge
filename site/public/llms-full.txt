@@ -206,7 +206,7 @@ f.part(f.scan("boar.glb", 1.54, tris=19500), "scan", bone=[*b.bones, "tail"], so
 b.idle(); b.walk(.40); b.run(.55); b.attack(); b.death(); b.play()
 ```
 
-Measure the joints on the scan itself, from the side and from the front: they must be inside the legs. `hind` and `front` take one leg, (top, middle, ankle, sole), mirrored for the other side, or both, (left, right), when the model stands with one foot ahead. It must stand on four separate legs, its tail away from the body. In the game `b_dead` is for one shot standing, `b_dead_run` for one shot at a run: stop moving it then, the clip carries it forward. Look at the clips from the side: a joint in the wrong place shows at the knees. The mouth and the ears stay still. Its collision: a few `f.hull(..., bone=...)`, as in `recipes/boar.py`.
+Measure the joints on the scan itself, from the side and from the front: they must be inside the legs. `hind` and `front` take one leg, (top, middle, ankle, sole), mirrored for the other side, or both, (left, right), when the model stands with one foot ahead. It must stand on four separate legs, its tail away from the body. In the game `b_dead` is for one shot standing, `b_dead_run` for one shot at a run: stop moving it then, the clip carries it forward, and leave `move_groundspeed` as it is for .3 s. Look at the clips from the side: a joint in the wrong place shows at the knees. The mouth and the ears stay still. Its collision: a few `f.hull(..., bone=...)`, as in `recipes/boar.py`.
 
 Before a model goes in a published game, the person checks that their Tripo plan allows commercial use. The same goes for the licence of any other downloaded model.
 
@@ -324,7 +324,7 @@ Renderer.Animation.Parameters.Trigger( "b_attack" );                   // once; 
 Renderer.Animation.Parameters.Set( "b_dead", true );               // shot where it stands; at a run: "b_dead_run" instead
 ```
 
-Death is not drawn, it is worked out (`fall.py`): the weight of each bone, the stops of the joints, the muscles that let go one after the other, and the ground. Write `b.death()` after the skin (`f.part`), because the animal falls on it, and after `b.run(...)`, from which `death_run` starts. The body goes forward in the clip itself: when it dies, the game stops moving the animal. The ground is taken as flat.
+Death is not drawn, it is worked out (`fall.py`): the weight of each bone, the stops of the joints, the muscles that let go one after the other, and the ground. Write `b.death()` after the skin (`f.part`), because the animal falls on it, and after `b.run(...)`, from which `death_run` starts. The body goes forward in the clip itself: when it dies, the game stops moving the animal. Keep `move_groundspeed` as it is for .3 s more: set to 0 at once, the animal straightens up for a moment before it falls. The ground is taken as flat.
 
 ## 7. Look before showing
 
