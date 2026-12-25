@@ -10,6 +10,8 @@ import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
+import marks
+
 
 class RecipeError(Exception):
     pass
@@ -255,8 +257,8 @@ def shell(rings, thick, name):
 
 class Kit:
     math = math                  # for recipes: f.math.sin
-    def __init__(self, seed=0):
-        self.parts, self.hulls, self.random = [], [], random.Random(seed)
+    def __init__(self, seed=0, folder="."):
+        self.parts, self.hulls, self.marks, self.random, self.folder = [], [], [], random.Random(seed), folder
 
     # ---- shapes
     def box(self, sx, sy, sz, at=(0, 0, 0), rot=(0, 0, 0), name="box"):
@@ -486,6 +488,15 @@ class Kit:
         on = (on,) if isinstance(on, str) else tuple(on or ())
         for s in flat([solids]):
             self.parts.append(dict(solid=s, look=look, colour=colour, wear=wear, dirt=dirt, rust=rust, smooth=smooth, name=name or s.name, on=on))
+
+    def mark(self, text=None, at=(0, 0, 0), facing="right", height=None, width=None, image=None, colour=None, wear=.5, on=None, rot=0, stencil=True, font=None, depth=.02):
+        """Paints words or a picture on the model, before the wear. at: its middle, on the surface; facing: front, back, left, right or top.
+        height: of a capital, or of the picture (or its width). image, font: files of `ref/` beside the recipe. on: only these parts."""
+        on = (on,) if isinstance(on, str) else tuple(on or ())
+        try:
+            self.marks.append(marks.make(text, image, at, facing, height, width, colour, wear, on, rot, stencil, font, depth, self.folder))
+        except (ValueError, RuntimeError) as e:
+            raise RecipeError(f"mark {text or image!r}: {e}") from None
 
     def hull(self, *solids):
         """What stops players and bullets: the convex hull of each solid, whatever is drawn. Without any, one box round the model."""

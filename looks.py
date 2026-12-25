@@ -29,7 +29,51 @@ def bright(colour):
     return tuple(c ** .55 for c in colour[:3]) + (1.0,)
 
 
-def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reach=.1):
+def stamp(t, tone, marks, spots=None):
+    """Paints markings over a colour: (the new colour, how much paint covers it, or None). spots( mark ): where its paint is gone, from 0 to 1."""
+    N, L = t.nodes, t.links
+
+    def node(kind, op=None, **inputs):
+        n = N.new(kind)
+        if op:
+            n.operation = op
+        for i, v in inputs.items():
+            s = n.inputs[int(i[1:])]
+            if hasattr(v, "node"):
+                L.new(v, s)
+            else:
+                s.default_value = v
+        return n
+    place, normal = N.new("ShaderNodeTexCoord").outputs["Object"], N.new("ShaderNodeNewGeometry").outputs["True Normal"]
+    cover = None
+    for m in marks:
+        near = node("ShaderNodeVectorMath", "SUBTRACT", _0=place, _1=m["at"]).outputs[0]
+
+        def along(way, start=0.0):
+            return node("ShaderNodeMath", "ADD", _0=node("ShaderNodeVectorMath", "DOT_PRODUCT", _0=near, _1=way).outputs["Value"], _1=start).outputs[0]
+        uv = node("ShaderNodeCombineXYZ", _0=along(m["right"] / m["size"][0], .5), _1=along(m["up"] / m["size"][1], .5)).outputs[0]
+        im = N.new("ShaderNodeTexImage")
+        im.image, im.extension = m["image"], "CLIP"
+        L.new(uv, im.inputs[0])
+        deep = node("ShaderNodeMath", "LESS_THAN", _0=node("ShaderNodeMath", "ABSOLUTE", _0=along(m["out"])).outputs[0], _1=m["depth"]).outputs[0]
+        faces = node("ShaderNodeMath", "GREATER_THAN", _0=node("ShaderNodeVectorMath", "DOT_PRODUCT", _0=normal, _1=m["out"]).outputs["Value"], _1=.5).outputs[0]
+        here = node("ShaderNodeMath", "MULTIPLY", _0=im.outputs["Alpha"], _1=node("ShaderNodeMath", "MULTIPLY", _0=deep, _1=faces).outputs[0]).outputs[0]
+        if spots:
+            here = node("ShaderNodeMath", "MULTIPLY", _0=here, _1=node("ShaderNodeMath", "SUBTRACT", _0=1.0, _1=spots(m)).outputs[0]).outputs[0]
+        mix = N.new("ShaderNodeMix")
+        mix.data_type = "RGBA"
+        L.new(here, mix.inputs[0])
+        for s, v in ((mix.inputs[6], tone), (mix.inputs[7], rgb(m["colour"]) if m["colour"] else im.outputs["Color"])):
+            if hasattr(v, "node"):
+                L.new(v, s)
+            else:
+                s.default_value = v
+        tone = mix.outputs[2]
+        cover = here if cover is None else node("ShaderNodeMath", "MAXIMUM", _0=cover, _1=here).outputs[0]
+    return tone, cover
+
+
+def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reach=.1, marks=()):
     """width: how far wear reaches from an edge, in metres (it follows the size of the model); reach: how far a recess is shaded."""
     own, under, tone_change, rough, relief, depth = LOOKS[look]
     m = bpy.data.materials.new(name)
@@ -100,6 +144,21 @@ def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reac
     else:
         tone = mix(ramp(noise(width * 12), .3, .7), dim, lit)
     tone = mix(maths("MULTIPLY", ramp(noise(width * .8, detail=8), .4, .7), .18), tone, mix(1.0, tone, (1.5, 1.5, 1.5, 1.0), "MULTIPLY"))
+
+    def gone(m):
+        """Where the paint of a marking is gone: along the grain on wood, in a few chips elsewhere; and it was never even."""
+        if not m["wear"]:
+            return 0.0
+        w = m["wear"]
+        thin = maths("MULTIPLY", ramp(noise(m["tall"] * 1.5, detail=3, shift=37), .35, .7), .5 * w)
+        if look == "wood":
+            flaked = maths("SUBTRACT", 1.0, ramp(streaks, .31 + w * .14, .39 + w * .14))
+        else:
+            flaked = ramp(noise(m["tall"] * .35, detail=7, shift=31), .67 - w * .14, .70 - w * .14)
+        return maths("MAXIMUM", flaked, thin)
+    painted = None
+    if marks:
+        tone, painted = stamp(t, tone, marks, gone)
 
     here = node("ShaderNodeNewGeometry").outputs["Normal"]
 
@@ -175,6 +234,8 @@ def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reac
     L.new(n.outputs[0], bump.inputs["Height"])
 
     shiny = maths("ADD", rough - .10, maths("MULTIPLY", ramp(blotch, .3, .7), .20))
+    if painted:
+        shiny = mix(painted, shiny, (.68,) * 3 + (1.0,))
     shiny = mix(worn, shiny, (.38,) * 3 + (1.0,)) if look in ("paint", "steel", "gunmetal") else shiny
     shiny = mix(maths("ADD", grime, mud), shiny, (.95,) * 3 + (1.0,))
     if rust:
@@ -183,6 +244,8 @@ def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reac
     shown = 1.0 if look in METALS else maths("MULTIPLY", worn, 1.0) if look == "paint" else 0.0
     if metal and shown:
         cover = maths("ADD", grime, mud)
+        if painted and look in METALS:                  # paint on bare steel hides it, unless worn
+            cover = maths("MAXIMUM", cover, maths("MULTIPLY", painted, maths("SUBTRACT", 1.0, worn)))
         if rust:
             cover = maths("MAXIMUM", cover, maths("MAXIMUM", core, maths("MULTIPLY", halo, .8)))
         shown = maths("MULTIPLY", shown, maths("SUBTRACT", 1.0, cover))
