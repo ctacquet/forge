@@ -5,8 +5,7 @@
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:16px;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--blanc);color:var(--encre);font:17px/1.55 Saira,system-ui,sans-serif;overflow-x:clip}
-section,header,footer{padding:clamp(44px,6vw,92px) max(5vw,16px)}
-section>*,header>*,footer>*{max-width:1240px;margin-inline:auto}
+section,header,footer{padding:clamp(44px,6vw,92px) max(5vw,16px,50% - 620px)}
 h1,h2{font-family:Stencil,Impact,sans-serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
 h1{font-size:clamp(36px,5vw,64px)}h2{font-size:clamp(30px,3.6vw,46px)}
 h3{font-size:20px;line-height:1.25;margin:0 0 6px;font-weight:700}
@@ -79,6 +78,7 @@ header .row{margin-top:24px}
 .usure text{font:600 17px Saira,sans-serif;fill:var(--encre)}
 .usure .petit{font-weight:400;font-size:15px}
 
+.marques{display:grid;gap:12px}
 .contours{display:grid;grid-template-columns:1fr 1fr;gap:24px}
 .contours figure,figure{margin:0}.contours img{width:100%;max-height:440px;object-fit:contain;display:block}
 .contours strong{font:400 clamp(34px,5vw,60px)/1 Stencil,sans-serif;display:block;margin-top:12px}
