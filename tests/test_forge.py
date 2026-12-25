@@ -90,18 +90,18 @@ class Forge(unittest.TestCase):
         """Found from a folder inside it; its settings, its own recipes and its own surfaces count."""
         root = Path(self.folder.name).resolve()
         (root / "a.sbproj").write_text("{}")
-        (root / "laforge.json").write_text('{"folder": "models/things", "prefix": "prop_", "material": "own.vmat"}')
-        for sub in ("Code/Deep", "laforge", "Assets/surfaces"):
+        (root / "forge.json").write_text('{"folder": "models/things", "prefix": "prop_", "material": "own.vmat"}')
+        for sub in ("Code/Deep", "forge", "Assets/surfaces"):
             (root / sub).mkdir(parents=True)
         (root / "Assets/surfaces/snow.surface").write_text("{}")
-        (root / "laforge/jerrycan.py").write_text('SURFACE = "snow"')
-        (root / "laforge/bad.py").write_text('SURFACE = "snwo"')
+        (root / "forge/jerrycan.py").write_text('SURFACE = "snow"')
+        (root / "forge/bad.py").write_text('SURFACE = "snwo"')
         project = common.Project.find(root / "Code/Deep")
         self.assertEqual((project.root, project.folder, project.material), (root, "models/things", root / "own.vmat"))
-        self.assertEqual(project.recipe("prop_jerrycan")[0], root / "laforge/jerrycan.py")
+        self.assertEqual(project.recipe("prop_jerrycan")[0], root / "forge/jerrycan.py")
         with self.assertRaises(SystemExit):
             project.recipe("bad")
-        (root / "laforge.json").write_text('{"foldr": "models/things"}')
+        (root / "forge.json").write_text('{"foldr": "models/things"}')
         with self.assertRaises(SystemExit):
             common.Project(root)
 

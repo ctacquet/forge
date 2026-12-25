@@ -1,4 +1,4 @@
-"""The part of LaForge that needs Blender: builds one recipe, writes its files and three views, says what it did as JSON."""
+"""The part of Forge sbox that needs Blender: builds one recipe, writes its files and three views, says what it did as JSON."""
 import json
 import sys
 import time

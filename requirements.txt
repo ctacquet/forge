@@ -1,4 +1,4 @@
-# for the Python that runs LaForge; Blender's own needs nothing
+# for the Python that runs Forge sbox; Blender's own needs nothing
 numpy
 scipy
 Pillow

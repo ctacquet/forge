@@ -1,4 +1,4 @@
-"""The s&box project LaForge works for: its settings (laforge.json), its recipes, its surfaces."""
+"""The s&box project Forge sbox works for: its settings (forge.json), its recipes, its surfaces."""
 import importlib.util
 import json
 import sys
@@ -18,22 +18,22 @@ def load(path):
 
 
 class Project:
-    """root: the folder of a .sbproj, or None (then only `look` and `make --out` work). config: a laforge.json kept elsewhere."""
+    """root: the folder of a .sbproj, or None (then only `look` and `make --out` work). config: a forge.json kept elsewhere."""
 
     def __init__(self, root=None, config=None):
         self.root = Path(root).resolve() if root else None
         if root and not any(self.root.glob("*.sbproj")):
             sys.exit(f"no .sbproj in {self.root}")
         self.assets = self.root and self.root / "Assets"
-        path = Path(config).resolve() if config else self.root and self.root / "laforge.json"
+        path = Path(config).resolve() if config else self.root and self.root / "forge.json"
         said = json.loads(path.read_text(encoding="utf-8")) if config or path and path.exists() else {}
         unknown = set(said) - {"folder", "prefix", "material", "recipes"}
         if unknown:
             sys.exit(f"{path}: unknown setting {', '.join(sorted(unknown))}")
         self.folder, self.prefix = said.get("folder", "models/props").strip("/"), said.get("prefix", "")
         self.material = path.parent / said["material"] if "material" in said else HERE / "templates" / "complex.vmat"
-        self.sources = [HERE / "recipes"] + ([self.root / said.get("recipes", "laforge")] if self.root else [])
-        self.work = (self.root or Path.cwd()) / ".laforge"      # pictures and quick looks: never in Assets
+        self.sources = [HERE / "recipes"] + ([self.root / said.get("recipes", "forge")] if self.root else [])
+        self.work = (self.root or Path.cwd()) / ".forge"      # pictures and quick looks: never in Assets
 
     @classmethod
     def find(cls, start, config=None):

@@ -209,7 +209,7 @@ def obj_text(ob, key):
     me.uv_layers["UVMap"].data.foreach_get("uv", uv)
     corner = np.c_[co.reshape(-1, 3)[at].round(5), uv.reshape(-1, 2).round(5), no.reshape(-1, 3).round(3)]
     corner, index = np.unique(corner, axis=0, return_inverse=True)
-    out = [f"# {key}, made by LaForge\n"]
+    out = [f"# {key}, made by Forge sbox\n"]
     out += [f"v {y:.5f} {z:.5f} {x:.5f}\n" for x, y, z in corner[:, :3]]
     out += [f"vt {u:.5f} {v:.5f}\n" for u, v in corner[:, 3:5]]
     out += [f"vn {y:.3f} {z:.3f} {x:.3f}\n" for x, y, z in corner[:, 5:]]

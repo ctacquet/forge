@@ -1,4 +1,4 @@
-"""Materials of LaForge, in metres: tone, worn edges, dirt in the corners, rust, relief and roughness, baked into three maps per model.
+"""Materials of Forge sbox, in metres: tone, worn edges, dirt in the corners, rust, relief and roughness, baked into three maps per model.
 
 No metalness map is made: bare metal has to look like metal through its colour and its roughness.
 """

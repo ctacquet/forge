@@ -1,12 +1,12 @@
-"""LaForge: from a short recipe to a prop s&box can load, and a check of the models a project has (README.md).
+"""Forge sbox: from a short recipe to a prop s&box can load, and a check of the models a project has (README.md).
 
-  python <laforge> look jerrycan          shape, checks and a picture, in seconds (nothing written in Assets)
-  python <laforge> make jerrycan          everything, in the project's Assets, and the picture
-  python <laforge> check [name ...]       what is wrong with models (all those of the project's props folder without a name; a .vmdl or .obj path works too)
-  python <laforge> list                   the recipes
+  python <forge-sbox> look jerrycan          shape, checks and a picture, in seconds (nothing written in Assets)
+  python <forge-sbox> make jerrycan          everything, in the project's Assets, and the picture
+  python <forge-sbox> check [name ...]       what is wrong with models (all those of the project's props folder without a name; a .vmdl or .obj path works too)
+  python <forge-sbox> list                   the recipes
 
-The project is the .sbproj around the current folder, or --project FOLDER. --config FILE reads another laforge.json.
---out FOLDER writes `make` there instead of Assets. Pictures: .laforge/<name>.png in the project. Exit code 1 when a model has an error.
+The project is the .sbproj around the current folder, or --project FOLDER. --config FILE reads another forge.json.
+--out FOLDER writes `make` there instead of Assets. Pictures: .forge/<name>.png in the project. Exit code 1 when a model has an error.
 """
 import argparse
 import ast
@@ -116,7 +116,7 @@ def check(project, names):
 
 
 def main(args):
-    ap = argparse.ArgumentParser(prog="laforge", usage=__doc__)
+    ap = argparse.ArgumentParser(prog="forge-sbox", usage=__doc__)
     ap.add_argument("order", choices=("look", "make", "check", "list"))
     ap.add_argument("names", nargs="*")
     for option in ("--project", "--config", "--out"):

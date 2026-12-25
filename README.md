@@ -1,4 +1,4 @@
-# LaForge : un objet s&box en une recette
+# Forge sbox : un objet s&box en une recette
 
 Une recette de 20 à 40 lignes donne tout ce que s&box attend : forme, textures peintes et usées, relief, collision, versions de loin, `.vmdl` et `.vmat`.
 Elle se construit dans Blender et marche pour n'importe quel projet s&box.
@@ -11,38 +11,38 @@ Pour les objets fixes. Pas pour ce qui bouge ou se tient en main, ni pour ce qui
 
 ## Utiliser
 
-Depuis le dossier d'un projet s&box (ou un de ses sous-dossiers), avec LaForge rangé à côté de lui :
+Depuis le dossier d'un projet s&box (ou un de ses sous-dossiers), avec Forge sbox rangé à côté de lui :
 
 ```
-python ../laforge look jerrycan            forme et contrôles, sans textures : environ 10 s
-python ../laforge make jerrycan            tout, dans Assets/models/props/jerrycan/ : 1 à 3 min
-python ../laforge make jerrycan --out X    la même chose dans le dossier X
-python ../laforge check                    contrôle les modèles du projet, sans Blender
-python ../laforge check jerrycan a.obj     contrôle ceux-là
-python ../laforge list                     les recettes
+python ../forge-sbox look jerrycan            forme et contrôles, sans textures : environ 10 s
+python ../forge-sbox make jerrycan            tout, dans Assets/models/props/jerrycan/ : 1 à 3 min
+python ../forge-sbox make jerrycan --out X    la même chose dans le dossier X
+python ../forge-sbox check                    contrôle les modèles du projet, sans Blender
+python ../forge-sbox check jerrycan a.obj     contrôle ceux-là
+python ../forge-sbox list                     les recettes
 ```
 
 D'ailleurs : `--project <dossier du .sbproj>`.
-Images dans `.laforge/<nom>.png` du projet (ignoré par git) : deux vues, puis l'objet à côté d'un joueur de 1,8 m avec sa collision en orange. Toujours les ouvrir : les contrôles ne jugent pas la beauté.
+Images dans `.forge/<nom>.png` du projet (ignoré par git) : deux vues, puis l'objet à côté d'un joueur de 1,8 m avec sa collision en orange. Toujours les ouvrir : les contrôles ne jugent pas la beauté.
 
 **`make` sans `--out` écrit dans `Assets/` du projet** et remplace le modèle du même nom : ce qui s'y trouve peut partir chez les joueurs à la prochaine publication.
 
 ## Régler un projet
 
-Rien n'est obligatoire. Pour changer quelque chose, un `laforge.json` à côté du `.sbproj` :
+Rien n'est obligatoire. Pour changer quelque chose, un `forge.json` à côté du `.sbproj` :
 
 | Réglage | Par défaut | Sert à |
 |---|---|---|
 | `folder` | `models/props` | où vont les modèles, dans `Assets` |
 | `prefix` | rien | début du nom des modèles, par exemple `prop_` |
-| `material` | `complex.shader` de s&box | un modèle de `.vmat` à soi, chemin depuis le `laforge.json` ; `${key}` et `${folder}` y sont remplacés |
-| `recipes` | `laforge` | dossier des recettes du projet ; elles passent avant les exemples du même nom |
+| `material` | `complex.shader` de s&box | un modèle de `.vmat` à soi, chemin depuis le `forge.json` ; `${key}` et `${folder}` y sont remplacés |
+| `recipes` | `forge` | dossier des recettes du projet ; elles passent avant les exemples du même nom |
 
-`--config <fichier>` lit un autre `laforge.json`. `examples/rustlegacy/` donne les réglages de Rust Legacy (`prop_`, `models/legacy`, son shader).
+`--config <fichier>` lit un autre `forge.json`. `examples/rustlegacy/` donne les réglages de Rust Legacy (`prop_`, `models/legacy`, son shader).
 
 ## Écrire une recette
 
-`laforge/<nom>.py` dans le projet, en mètres, Z en haut, posé sur z = 0. La première ligne dit ce que c'est.
+`forge/<nom>.py` dans le projet, en mètres, Z en haut, posé sur z = 0. La première ligne dit ce que c'est.
 
 ```python
 """Small ammo box."""
@@ -91,4 +91,4 @@ Avec les réglages de Rust Legacy, le jerrycan sort identique à celui de l'outi
 
 ## Origine
 
-Sortie de Rust Legacy (`tools/forge`, commit 9994ab1cd du 24/12/2026). La façon de travailler (recette courte, contrôles expliqués en mots, aperçu rapide) vient de [Bob](https://github.com/Bndrwe/bob), sous licence MIT ; LaForge est écrite à part, en Python pour Blender.
+Sortie de Rust Legacy (`tools/forge`, commit 9994ab1cd du 24/12/2026). La façon de travailler (recette courte, contrôles expliqués en mots, aperçu rapide) vient de [Bob](https://github.com/Bndrwe/bob), sous licence MIT ; Forge sbox est écrit à part, en Python pour Blender.

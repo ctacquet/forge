@@ -1,4 +1,4 @@
-"""Shapes of a LaForge recipe (README.md): metres, x forward, y left, z up, the ground at 0.
+"""Shapes of a Forge sbox recipe (README.md): metres, x forward, y left, z up, the ground at 0.
 
 Every shape is a closed solid. Cuts and fusions are checked on the spot: a leak stops the recipe with the names of the two pieces, instead of
 turning up as a hole in game. `Kit.part` gives a solid its material and adds it to the model; `Kit.hull` adds what stops a player.
