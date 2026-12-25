@@ -195,7 +195,8 @@ def worn(name, model, human, ag):
     def thing(what, title, *parts, children=()):
         return {"__guid": id(what), "__version": 2, "Flags": 0, "Name": title, "Position": "0,0,0", "Rotation": "0,0,0,1", "Scale": "1,1,1", "Tags": "", "Enabled": True,
                 "NetworkMode": 2, "Components": list(parts), "Children": list(children)}
-    drawn = {"__type": "Sandbox.SkinnedModelRenderer", "__guid": id("renderer"), "__enabled": True, "Model": human, "UseAnimGraph": True, "CreateBoneObjects": False,
+    # the body groups: one head and one body, those s&box starts with; without them it draws them all
+    drawn = {"__type": "Sandbox.SkinnedModelRenderer", "__guid": id("renderer"), "__enabled": True, "Model": human, "BodyGroups": 2396161, "UseAnimGraph": True, "CreateBoneObjects": False,
              "Animation": {"Graph": ag}}
     over = {"__type": "Sandbox.SkinnedModelRenderer", "__guid": id("cloth"), "__enabled": True, "Model": model, "UseAnimGraph": False, "CreateBoneObjects": False,
             "BoneMergeTarget": {"_type": "component", "component_id": id("renderer"), "go": id("object"), "component_type": "SkinnedModelRenderer"}}

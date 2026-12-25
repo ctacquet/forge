@@ -139,7 +139,7 @@ Le corps reste celui de s&box, lu dans le jeu installé (trouvé tout seul par S
 
 - **`b = f.person()`**, en premier, puis **`f.cloth("torso", "arms", "legs", cuts=[...], gap=.012)`** : un vêtement taillé dans la peau de ces zones, décollé d'elle. Chaque coupe `(place, direction)` enlève ce qui est au-delà ; `b.across("arm_lower_L", "hand_L", .92)` donne celle d'une manche. Prendre aussi la zone voisine (ici `legs`) et couper droit, sinon l'ourlet suit la peau.
 - **`f.part(..., bone=b.bones, soft=.02)`** : la pièce suit le corps.
-- **`b.gesture("wave", 2.4, [(0, {}), (.5, dict(right=(.2, -.3, 1.64), right_fist=0)), ...])`** : des poses à des instants, la main va à une place en mètres, le coude se plie seul. Joué sur le haut du corps par `b_wave`, pendant que les jambes marchent.
+- **`b.gesture("wave", 2.4, [(0, {}), (.5, dict(right=(.2, -.3, 1.64), right_fist=0)), ...])`** : des poses à des instants, la main va à une place en mètres, le coude se plie seul. Joué sur le haut du corps par `b_wave`, pendant que les jambes marchent. `Parameters.Trigger("b_wave")` le joue une fois, `Set(..., true)` le répète.
 - Fichiers en plus : `.clothing`, `.prefab` (l'humain habillé) et `.ag` (ses gestes par-dessus son graphe).
 
 Pas encore vu dans s&box.

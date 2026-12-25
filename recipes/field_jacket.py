@@ -32,7 +32,7 @@ def make(f, colour="58603f", dark="3c422c"):
     up = dict(right=(.22, -.36, 1.62), right_elbow=(-.2, -1, -.5), right_fingers=(0, 0, 1), right_palm=(1, 0, 0), right_fist=.05)
     left, right = ({**up, "right": (.20, y, 1.64), "right_fingers": (0, k, 1)} for y, k in ((-.28, .35), (-.44, -.35)))
     b.gesture("wave", 2.4, [(0, {}), (.45, left), (.75, right), (1.05, left), (1.35, right), (1.65, left), (2.3, {})])
-    brow = dict(right=(.13, -.24, 1.60), right_elbow=(0, -1, -.35), right_fingers=(.05, 1, .35), right_palm=(.25, .2, -1), right_fist=0)
+    brow = dict(right=(.10, -.27, 1.60), right_elbow=(-.1, -1, -.35), right_fingers=(.0, .9, .45), right_palm=(.25, .2, -1), right_fist=0)
     b.gesture("salute", 2.2, [(0, {}), (.4, brow), (1.6, brow), (2.1, {})])
     far = dict(right=(.45, -.16, 1.40), right_elbow=(-.1, -.6, -1), right_fingers=(1, .1, 0), right_palm=(0, 1, -.4), right_fist=.0, head=(0, 0, 8))
     b.gesture("point", 1.8, [(0, {}), (.4, far), (1.2, far), (1.75, {})])
