@@ -93,9 +93,10 @@ def family(bones, made):
     return [e for e, b in zip(made, bones) if b[1] < 0]
 
 
-def mesh(path, name, bones, points, normals, uv, corners, links, material):
+def mesh(path, name, bones, points, normals, uv, corners, links, material, colours=None):
     """bones: [(name, parent, place in its parent)], every one straight at rest. corners: for each corner of each triangle, its place in
-    points, normals and uv, which are one line per corner kind. links: (bone numbers, weights), four of each per point."""
+    points, normals and uv, which are one line per corner kind. links: (bone numbers, weights), four of each per point.
+    colours: (red, green, blue, alpha) of each corner kind, from 0 to 1."""
     joints = [Element("DmeJoint", n, transform=(ELEMENT, place(n, at))) for n, _, at in bones]
     tops = family(bones, joints)
     n = len(points)
@@ -106,6 +107,9 @@ def mesh(path, name, bones, points, normals, uv, corners, links, material):
                 "texcoord$0": (VEC2 + MANY, uv), "texcoord$0Indices": (INT + MANY, range(n)),
                 "blendweights$0": (FLOAT + MANY, links[1].ravel()), "blendindices$0": (INT + MANY, links[0].ravel() + 1),      # 0 is the model itself
                 "normal$0": (VEC3 + MANY, normals), "normal$0Indices": (INT + MANY, range(n))})
+    if colours is not None:
+        next(a for a in data.said if a[0] == "vertexFormat")[2].append("color$0")
+        data.put(**{"color$0": (VEC4 + MANY, colours), "color$0Indices": (INT + MANY, range(n))})
     faces = Element("DmeFaceSet", material, material=(ELEMENT, Element("DmeMaterial", material, mtlName=(STRING, material))),
                     faces=(INT + MANY, np.c_[corners, np.full(len(corners), -1)].ravel()))
     shape = Element("DmeMesh", name, visible=(BOOL, True), bindState=(ELEMENT, data), currentState=(ELEMENT, data),

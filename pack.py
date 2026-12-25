@@ -11,6 +11,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 import dmx
+import fur
 import graph
 import looks
 from kit import RecipeError, link
@@ -324,7 +325,8 @@ def solid_text(kit, key, bone=None):
         base = len(v) + 1
         v += [tuple(p.co) for p in s.me.vertices]
         f += [[base + i for i in q.vertices] for q in s.me.polygons]
-    return (f"# collision of {key}\n" + "".join(f"v {y:.4f} {z:.4f} {x:.4f}\n" for x, y, z in v) + "usemtl collision\n"
+    k = INCH if bone else 1                              # with a bone, import_scale would move the bone's place too: inches then
+    return (f"# collision of {key}\n" + "".join(f"v {y * k:.4f} {z * k:.4f} {x * k:.4f}\n" for x, y, z in v) + "usemtl collision\n"
             + "".join("f " + " ".join(map(str, t)) + "\n" for t in f))
 
 
@@ -338,11 +340,68 @@ def blocks(name, **said):
     return Template(text).substitute(said)
 
 
+HAIR_LAYERS = 8
+HAIR_MESH = '''					{
+						_class = "RenderMeshFile"
+						name = "fur"
+						filename = "$at_fur.dmx"
+						import_translation = [ 0.0, 0.0, 0.0 ]
+						import_rotation = [ 0.0, 0.0, 0.0 ]
+						import_scale = 1.0
+						align_origin_x_type = "None"
+						align_origin_y_type = "None"
+						align_origin_z_type = "None"
+						parent_bone = ""
+						import_filter =
+						{
+							exclude_by_default = false
+							exception_list = [  ]
+						}
+					},
+'''
+HAIR_PAINT = '''							{
+								from = "$key_fur.vmat"
+								to = "$at_fur.vmat"
+							},
+'''
+
+
+def hair_tiling(ob, wide=.004):
+    """How many times the picture of hairs goes across the texture for a hair to be `wide` metres."""
+    corner, index, _ = corners(ob)
+    a, b, c = (corner[index[:, i]] for i in range(3))
+    real = np.linalg.norm(np.cross(b[:, :3] - a[:, :3], c[:, :3] - a[:, :3]), axis=1).sum()
+    e, f = b[:, 3:5] - a[:, 3:5], c[:, 3:5] - a[:, 3:5]
+    across = (real / np.abs(e[:, 0] * f[:, 1] - e[:, 1] * f[:, 0]).sum()) ** .5       # metres that the whole texture covers
+    return max(1, min(64, across / (fur.HAIRS * wide)))
+
+
+def hairy(ob, kit, key, out, corner, index, which, links):
+    """Writes the hair of a model: its copies of the skin, seen from near only, and its picture."""
+    owner = points(ob, "owner")[which]
+    made, base = [], 0
+    for i, p in enumerate(kit.parts):
+        mine = index[(owner[index] == i).all(1)]
+        if not p["hair"] or not len(mine):
+            continue
+        long = np.array([p["hair"](*q) for q in corner[:, :3].tolist()]) if callable(p["hair"]) else np.full(len(corner), p["hair"])
+        mine = mine[(long[mine] > .002).any(1)]
+        co, uv, no, red, tris, was = fur.shells(corner[:, :3], corner[:, 3:5], corner[:, 5:], mine, long, HAIR_LAYERS, p["lie"])
+        made.append((co, uv, no, red, tris + base, was))
+        base += len(co)
+    co, uv, no, red, tris, was = (np.concatenate(x) for x in zip(*made))
+    dmx.mesh(out / f"{key}_fur.dmx", f"{key}_fur", kit.rig.bones(), co * INCH, no, uv, tris, (links[0][which][was], links[1][which][was]), f"{key}_fur",
+             np.c_[red, red, red, np.ones(len(red))])
+    (out / f"{key}_furnoise.png").write_bytes(fur.png(fur.noise()))
+
+
 def moving(ob, kit, key, assets, folder, links):
     """What a model with bones has more: its mesh with them, its clips, its graph, and a prefab that plays them."""
     rig, out, at = kit.rig, assets / folder, f"{folder}/{key}"
     corner, index, which = corners(ob)
     dmx.mesh(out / f"{key}.dmx", key, rig.bones(), corner[:, :3] * INCH, corner[:, 5:], corner[:, 3:5], index, (links[0][which], links[1][which]), key)
+    if any(p["hair"] for p in kit.parts):
+        hairy(ob, kit, key, out, corner, index, which, links)
     files = {f"{key}.skel": graph.skeleton(f"{at}.dmx")}
     clips = {}
     for c in rig.clips.values():
@@ -361,8 +420,14 @@ def write(ob, kit, key, assets, folder, surface, material, links=None):
     solid = solid_text(kit, key)                         # first: it makes the box of a recipe without hull
     if links:
         held = list(dict.fromkeys(kit.hull_bones))
-        files = {f"{key}.vmdl": blocks("rigged.vmdl", **said, each=[dict(bone=b) for b in held]), **moving(ob, kit, key, assets, folder, links),
+        hair = any(p["hair"] for p in kit.parts)
+        at = f"{folder}/{key}"
+        said_more = dict(fur_mesh=HAIR_MESH.replace("$at", at) if hair else "", fur_material=HAIR_PAINT.replace("$key", key).replace("$at", at) if hair else "",
+                         fur_shown=', "fur"' if hair else "")
+        files = {f"{key}.vmdl": blocks("rigged.vmdl", **said, **said_more, each=[dict(bone=b) for b in held]), **moving(ob, kit, key, assets, folder, links),
                  **{f"{key}_col_{b}.obj": solid_text(kit, key, b) for b in held}}
+        if hair:                                         # a hair 4 mm wide, whatever the size of the texture
+            files[f"{key}_fur.vmat"] = Template((TEMPLATES / "fur.vmat").read_text(encoding="utf-8")).substitute(said, tiling=f"{hair_tiling(ob):.2f}")
     else:
         files = {f"{key}.vmdl": blocks("model.vmdl", **said)}
     files.update({f"{key}.obj": obj_text(ob, key), f"{key}_col.obj": solid, f"{key}.vmat": Template(Path(material).read_text(encoding="utf-8")).substitute(said)})

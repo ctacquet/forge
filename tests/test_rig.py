@@ -12,6 +12,7 @@ import numpy as np  # noqa: E402
 
 import beast  # noqa: E402
 import dmx  # noqa: E402
+import fur  # noqa: E402
 import graph  # noqa: E402
 import rig  # noqa: E402
 
@@ -188,6 +189,21 @@ def links(said):
                 walk(x)
     walk(said)
     return known, asked
+
+
+class Hair(unittest.TestCase):
+    def test_layers(self):
+        points, normals = np.array([[0.0, 0, 0], [1, 0, 0], [0, 1, 0], [5, 5, 5]]), np.array([[0.0, 0, 1]] * 4)
+        co, uv, no, red, tris, was = fur.shells(points, np.zeros((4, 2)), normals, np.array([[0, 1, 2]]), np.full(4, .04), 4, (-1, 0, 0))
+        self.assertEqual((len(co), len(tris), sorted(set(red))), (12, 4, [.25, .5, .75, 1]))
+        self.assertTrue((np.diff(co[::3, 2]) > 0).all() and (np.diff(co[::3, 0]) < 0).all())     # higher, and further back
+        self.assertEqual(was.tolist(), [0, 1, 2] * 4)
+
+    def test_picture_repeats(self):
+        n = fur.noise().astype(int)
+        step = np.abs(np.diff(n, axis=1)).max()
+        self.assertLessEqual(np.abs(n[:, 0] - n[:, -1]).max(), step)
+        self.assertLessEqual(np.abs(n[0] - n[-1]).max(), step)
 
 
 class Graphs(unittest.TestCase):

@@ -213,6 +213,20 @@ def run():
             self.assertGreater(s.leaks(), 0)
             self.closed(s.repair(), 1, 1e-5)
 
+        def test_collision_of_what_moves(self):
+            """One closed piece per hull, in inches and at its place in the model: s&box makes a shape of each."""
+            import pack
+            self.f.bone("lid", (0, 0, .5))
+            self.f.hull(self.f.box(1, 2, .1), self.f.box(1, 2, .1, at=(0, 0, .2)))
+            self.f.hull(self.f.box(.5, .5, .1, at=(1, 0, .5)), bone="lid")
+            said = pack.solid_text(self.f, "k", "lid")
+            v = [[float(x) for x in line.split()[1:]] for line in said.splitlines() if line.startswith("v ")]
+            self.near([max(p[2] for p in v), min(p[1] for p in v)], (1.25 * 39.37, .5 * 39.37), 1e-3)       # written y, z, x
+            self.assertEqual(pack.solid_text(self.f, "k", "root").count("\nv "), 16)
+            made = pack.blocks("rigged.vmdl", key="k", folder="f", surface="wood", fur_mesh="", fur_material="", fur_shown="", each=[dict(bone="lid")])
+            for words in ('"PhysicsHullFile"', '"HullPerElement"', 'import_scale = 1.0'):       # ModelPhysics leaves out a PhysicsMeshFile
+                self.assertIn(words, made[made.index("PhysicsShapeList"):])
+
         def test_drawing(self):
             """A box in front of a smaller one: from the front the small one is all dashed; the sizes are said."""
             import drawing

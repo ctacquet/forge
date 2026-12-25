@@ -882,11 +882,15 @@ class Kit:
         return float(least)
 
     # ---- the model
-    def part(self, solids, look, colour=None, wear=.5, dirt=.5, rust=0.0, smooth=35, name=None, on=None, bone="root", soft=0.0, follow=None):
+    def part(self, solids, look, colour=None, wear=.5, dirt=.5, rust=0.0, smooth=35, name=None, on=None, bone="root", soft=0.0, follow=None, hair=0.0, lie=(-1, 0, -.6)):
         """Adds solids to the model. look: a material of looks.py; colour: "4a5238"; wear, dirt, rust: 0 to 1.
         on: the name of the part it is attached to (or several, or "ground"): checked to the millimetre.
         bone: the one that carries it, or a list, and then it bends between them, over about `soft` metres.
-        follow: the name of a part added before, a skin that bends: this one moves as if it grew on it (hair, an ear)."""
+        follow: the name of a part added before, a skin that bends: this one moves as if it grew on it (hair, an ear).
+        hair: its length, in metres: real hair in s&box, over the colour of the part (fur.py). It costs HAIR_LAYERS times the triangles of the
+        part. A function of the place (x, y, z) gives less of it on a face or a foot. lie: which way it lies, from the skin."""
+        if hair and not self.rig:
+            raise RecipeError(f"{name or 'part'}: hair= needs a model with bones")
         if follow is not None:
             grown = next((p for p in self.parts if p["name"] == follow), None)
             if not grown:
@@ -897,7 +901,7 @@ class Kit:
             self.rig.index(b)
         on = (on,) if isinstance(on, str) else tuple(on or ())
         for s in flat([solids]):
-            self.parts.append(dict(solid=s, look=look, colour=colour or s.colour, wear=wear, dirt=dirt, rust=rust, smooth=smooth, name=name or s.name, on=on, bone=bone, soft=soft, follow=follow))
+            self.parts.append(dict(solid=s, look=look, colour=colour or s.colour, wear=wear, dirt=dirt, rust=rust, smooth=smooth, name=name or s.name, on=on, bone=bone, soft=soft, follow=follow, hair=hair, lie=lie))
 
     def mark(self, text=None, at=(0, 0, 0), facing="right", height=None, width=None, image=None, colour=None, wear=.5, on=None, rot=0, stencil=True, font=None, depth=.02):
         """Paints words or a picture on the model, before the wear. at: its middle, on the surface; facing: front, back, left, right or top.

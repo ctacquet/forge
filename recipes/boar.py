@@ -17,7 +17,10 @@ def make(f, fur="54402f", dark="2b2119"):
         [(.27, .10, .50, .08, .13), (.235, .125, .34, .054, .066), (.28, .125, .175, .038, .042), (.287, .125, .10, .030, .033), (.292, .125, .055, .035, .039)],
         round=.10, voxel=.016, tris=4000, name="skin")
     skin.cut(f.box(.2, .3, .3, at=(1.01, 0, .24)).rot(0, 22, 0, about=(.91, 0, .43)))              # the snout ends flat
-    f.part(skin, "fur", colour=fur, wear=0, dirt=.35, smooth=80, bone=b.bones, soft=b.soft)
+
+    def hair(x, y, z):                                  # long on the back, short on the legs and the head, none on the snout
+        return min(.012 + .020 * max(0, min(1, (z - .34) / .25)), max(0, (.86 - x) * .06), max(0, (z - .06) * .2))
+    f.part(skin, "fur", colour=fur, wear=0, dirt=.35, smooth=80, bone=b.bones, soft=b.soft, hair=hair)
 
     # snout, eyes, ears, tusks
     def ahead(solid):
