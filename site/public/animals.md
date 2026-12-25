@@ -61,6 +61,10 @@ f.part(skin, "picture", views=[side, head, face, back, top], wear=0, dirt=0, smo
 `at` is the pixel where the point `place` of the model falls, `scale` the pixels per metre. Each view paints what faces it, and `where` says where to trust it: the head sheet for the head, the back for the rump, the top for the spine.
 The grey background is replaced by the nearest colour. `clear=[(x0, y0, x1, y1)]` wipes what is not skin: a tusk, the iris. The lights and darks of the picture also give the relief.
 
+A picture already holds its own light: lit a second time in the game, it turns pale. `shade=.8` darkens it and `rich=1.2` brings its colours back; these are the defaults.
+
+The eye is not painted: it would be a dozen blurred pixels. Eyeball, iris, pupil and lids are shapes set in the socket.
+
 ## 5. Hair
 
 ```python
@@ -72,6 +76,7 @@ Narrow cut-out strips laid on the skin, which take the colour of the place they 
 - The painted skin does most of the work: strips break the outline and give depth. Few on the face, none round the eyes.
 - One set per job: flanks, crest, throat and belly, legs, tail, ear rims.
 - Count 8 triangles per strip with `steps=2`: 1,500 strips make 12,000 triangles.
+- From afar, Forge removes whole locks and widens those that stay. The automatic simplification of s&box would cut them to crumbs, so it is switched off for these models.
 - No layered fur (`fur.shader`) for a bristly animal: close up, it looks like beads.
 
 ## 6. Movement
