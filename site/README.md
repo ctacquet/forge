@@ -6,6 +6,7 @@ En ligne : https://forge.ctacquet.com (Cloudflare Pages, projet `forge-sbox`). C
 - `public/index.html` : la page, en anglais ; `public/fr.js` : la même en français, une entrée par `data-t` ou `data-tl`. Les textes des boutons et des étapes sont par paires [anglais, français] dans `app.js` et `glyphs.js`.
 - `public/story.js` : la pompe qui se construit, entièrement calculée à partir d'un temps en secondes.
 - `public/viewer.js` : la 3D (three.js 0.180.0, dans `public/lib/`), un seul moteur de rendu pour toutes les vues ; `public/icons.svg` : les icônes.
+- "Puis joue dedans" : `img/game-NOM.webp` (Forge seul) et `img/game-NOM-tripo.webp`, prises avec la même caméra ; la liste est `twins` dans `app.js`.
 - `cutouts.mjs` : refait les images sans fond (`img/cut-*.webp`) à partir des modèles du site. `img/game-*.webp` : captures prises dans s&box, réduites.
 - Réglages (rouage) : langue, animations, qualité de la 3D, gardés dans le navigateur. Une langue de plus : un fichier comme `fr.js`, un drapeau dans `icons.svg`, un bouton dans `#langs`, et les paires de `app.js`.
 - `recipes/` : les recettes montrées qui ne sont pas des exemples de l'outil. `broken_box` est ratée exprès.

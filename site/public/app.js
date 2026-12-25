@@ -493,7 +493,12 @@ glyphs.forEach(([call, a, b, art]) => {
 /* ---- pictures taken in the game, some of them twice: Forge alone, and with models from Tripo ---- */
 {
   const shots = [['clearing', ['The clearing', 'La clairière']], ['jacket', ['Jacket', 'Veste']], ['chest', ['Chest', 'Coffre']], ['boar', ['Boar', 'Sanglier']], ['sandbags', ['Sandbags', 'Sacs']]];
-  const twins = [];                                             // the pictures that also exist as img/game-NAME-tripo.webp
+  const twins = {                                               // the pictures that also exist as img/game-NAME-tripo.webp, and who did what in them
+    clearing: ['Boar, crate, barrel, chest and sandbags started as Tripo models. The jacket and the scene are by Forge sbox.', 'Sanglier, caisse, tonneau, coffre et sacs sont partis de modèles Tripo. La veste et la scène sont de Forge sbox.'],
+    chest: ['Tripo for the outside. Forge sbox for the inside, the hinges and the opening. 11,703 triangles.', "Tripo pour l'extérieur. Forge sbox pour l'intérieur, les charnières et l'ouverture. 11 703 triangles."],
+    boar: ['Tripo for the shape and the coat. Forge sbox for the skeleton and the movements. About 19,500 triangles.', 'Tripo pour la forme et le pelage. Forge sbox pour le squelette et les mouvements. Environ 19 500 triangles.'],
+    sandbags: ['Tripo for the shape, 992,066 triangles brought down to 15,500 by Forge sbox.', 'Tripo pour la forme, 992 066 triangles ramenés à 15 500 par Forge sbox.']
+  };
   const scene = $('scene'), first = scene.querySelector('img'), made = { 'game-clearing': first };
   let on = 0, tripo = false, under = first, over = null;
   const picture = async (name, words) => {
@@ -503,11 +508,11 @@ glyphs.forEach(([call, a, b, art]) => {
     return pic;
   };
   const draw = async () => {
-    const [key, words] = shots[on], has = twins.includes(key), wanted = [on, tripo].join();
+    const [key, words] = shots[on], has = key in twins, wanted = [on, tripo].join();
     press($('shots'), $('shots').children[on]);
     press($('way'), $('way').children[+(tripo && has)]);
     $('way').children[1].disabled = !has;
-    $('way-note').textContent = !has && twins.length ? T(['Clothes are always cut by Forge sbox: they have to follow the body.', 'Les vêtements sont toujours taillés par Forge sbox : ils doivent suivre le corps.']) : '';
+    $('way-note').textContent = !has ? T(['Clothes are always cut by Forge sbox: they have to follow the body.', 'Les vêtements sont toujours taillés par Forge sbox : ils doivent suivre le corps.']) : tripo ? T(twins[key]) : '';
     const plain = await picture(`game-${key}`, words), twin = has && tripo ? await picture(`game-${key}-tripo`, words) : null;
     if (wanted !== [on, tripo].join()) return;                   // another one was chosen meanwhile
     if (under !== plain) { if (under !== first) under.classList.remove('on'); plain.classList.add('on'); under = plain; }
@@ -515,7 +520,6 @@ glyphs.forEach(([call, a, b, art]) => {
   };
   shots.forEach(([, words], i) => { const b = el('button', { type: 'button', onclick: () => { on = i; draw(); } }); $('shots').append(b); speak(() => b.textContent = T(words)); });
   [['Forge alone', 'Forge seul'], ['Forge + Tripo', 'Forge + Tripo']].forEach((words, i) => { const b = el('button', { type: 'button', onclick: () => { tripo = !!i; draw(); } }); $('way').append(b); speak(() => b.textContent = T(words)); });
-  $('way').hidden = !twins.length;
   speak(draw);
 }
 
