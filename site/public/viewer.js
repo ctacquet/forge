@@ -4,7 +4,7 @@ import { OrbitControls } from './lib/OrbitControls.js';
 import { RoomEnvironment } from './lib/RoomEnvironment.js';
 
 export { THREE };
-export const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const still = document.documentElement.classList.contains('still');       // set in the page's head: the person's choice, or their system's
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const ease = x => { x = clamp(x); return x * x * (3 - 2 * x); };
 
@@ -158,8 +158,14 @@ export async function rigged(name) {
 }
 
 /* ---- the shared renderer ---- */
-let R, env, slow = 16, sharp = 1, last = 0, judge = 0, raised = 0;
+let R, env, quality = 'auto', slow = 16, sharp = 1, last = 0, judge = 0, raised = 0;
 const stages = new Set();
+/** auto: fewer pixels when the images come too slowly; high: all of them; light: few from the start. */
+export function setQuality(to) {
+  quality = to;
+  sharp = to === 'light' ? .5 : 1; slow = 16; raised = 0; judge = performance.now() + 4000;
+  for (const s of stages) s.size();
+}
 function renderer() {
   if (R) return R;
   R = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -181,7 +187,7 @@ function loop(now) {
   for (const s of stages) if (s.seen) drew = s.frame(now, Math.min(gap, 60) / 1000) || drew;
   if (!drew || gap > 120) return;                     // a long gap is a file being read, not a weak graphics card
   slow += (gap - slow) * .02;
-  if (now < judge) return;
+  if (now < judge || quality !== 'auto') return;
   // too slow for a while: fewer pixels rather than fewer images; quick again: the pixels come back, twice at most
   const to = slow > 36 && sharp > .55 ? sharp * .8 : slow < 19 && sharp < 1 && raised < 2 ? 1 : 0;
   if (!to) return;

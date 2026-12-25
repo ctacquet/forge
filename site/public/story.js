@@ -54,7 +54,7 @@ glow+=${HOT}*uSeam*(smoothstep(.055,0.,length(vW-vec3(0.,.9,.075))-.045)+smooths
   pieces.pebbles.sort((a, b) => a.userData.home.x - b.userData.home.x);
   pieces.fork.sort((a, b) => a.userData.home.x - b.userData.home.x);
   const raw = (m, colour) => { const o = new Mesh(m.g, material(colour, colour, false)); s.add(o); return o; };
-  const blockM = raw(block, looks.slab[0]), footM = raw(foot, '#f0b323'), columnM = raw(column, CLAY), spoutM = raw(spout, '#ff8a3c'), blend = blends.map(b => raw(b, CLAY));
+  const blockM = raw(block, looks.slab[0]), footM = raw(foot, '#bcaaff'), columnM = raw(column, CLAY), spoutM = raw(spout, '#ff8a3c'), blend = blends.map(b => raw(b, CLAY));
   const toolM = new Mesh(tool.g, new THREE.MeshStandardMaterial({ color: 0xff5a1f, emissive: 0xff3a08, emissiveIntensity: .9, roughness: .4 }));
   s.add(toolM);
 
@@ -66,7 +66,7 @@ glow+=${HOT}*uSeam*(smoothstep(.055,0.,length(vW-vec3(0.,.9,.075))-.045)+smooths
   const arc = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 41 }, (_, i) => {
     const a = i / 40 * 35 * Math.PI / 180, v = new Vector3(0, .815, -.436).sub(PIN);
     return v.applyAxisAngle(new Vector3(1, 0, 0), a).add(PIN);
-  })), new THREE.LineBasicMaterial({ color: 0xffc83a, transparent: true }));
+  })), new THREE.LineBasicMaterial({ color: 0xd8ff4a, transparent: true }));
   s.add(arc);
 
   const hulls = new Group(), boxes = whole.col.attributes.position, each = 36;

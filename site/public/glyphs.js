@@ -1,6 +1,6 @@
 // The twelve moves of the toolbox: [call, English, French, drawing]. Each drawing plays its move once, in style.css.
 const iso = (x, y, w, h, d, a, b, c) => `<path fill="${a}" d="M${x} ${y}l${w}-${w / 2} ${w} ${w / 2}-${w} ${w / 2}z"/><path fill="${b}" d="M${x} ${y}l${w} ${w / 2}v${h}l-${w}-${w / 2}z"/><path fill="${c}" d="M${x + w} ${y + w / 2}l${w}-${w / 2}v${h}l-${w} ${w / 2}z"/>`;
-const Y = '#f0b323', y2 = '#c98e12', y3 = '#a06d08', K = '#dcdfcf', k2 = '#aeb39a', k3 = '#878d72', H = '#ff6a2b';
+const Y = '#ff5a26', y2 = '#cf3f10', y3 = '#982a05', K = '#e9e2f7', k2 = '#b9acd2', k3 = '#8a7ba6', H = '#d8ff4a';
 const plate = 'M35 58 80 36q5-2 10 0l45 22q5 3 0 6L90 86q-5 2-10 0L35 64q-5-3 0-6zM85 51q-12 0-12 8t12 8 12-8-12-8z';
 const peb = [[52, 70], [74, 60], [92, 74], [70, 80], [110, 62], [88, 56], [120, 72], [98, 88]];
 export default [

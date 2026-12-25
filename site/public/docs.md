@@ -2,7 +2,7 @@
 
 Forge sbox turns a short Python recipe into a prop for s&box: shape, five baked textures with wear, collision, distance versions, `.vmdl` and `.vmat`. Parts can move: lids, doors, levers, played by AnimGraph 2. It drives Blender without a window. MIT licence: the tool, its example recipes and the props it makes may be used in commercial games.
 
-It makes objects built from parts (crates, cans, barrels, furniture, pumps, sandbags, chests that open). It also makes four-legged animals, but only from generated pictures: read `ANIMALS.md` (https://forge.ctacquet.com/animals.md) first. It does not make human characters or held weapons. Say so rather than trying.
+It makes objects built from parts (crates, cans, barrels, furniture, pumps, sandbags, chests that open). It also makes four-legged animals, but only from generated pictures: read `ANIMALS.md` (https://forge.ctacquet.com/animals.md) first. It does not make human characters or held weapons. Say so rather than trying. For a fixed sculpted object (a statue, a rock, a trophy), a finished model from elsewhere can be turned into a prop: see "A finished model, and Tripo".
 
 `README.md` (in French) holds every detail. This file is enough for most props.
 
@@ -27,6 +27,7 @@ Run them from the s&box project (the folder that holds the `.sbproj`), or add `-
 | `python ../forge make NAME --out FOLDER` | the same, elsewhere |
 | `python ../forge check` | checks the models of the project, without Blender |
 | `python ../forge rule "..."` | records a correction from the person; without text, prints them all; with `--here`, for this project only |
+| `python ../forge tripo` | whether this person uses Tripo (optional); `tripo yes`, `tripo no` or `tripo forget` saves it on their computer |
 
 The exit code is 1 when a model has an error. The picture is `.forge/NAME.png` in the project.
 
@@ -131,6 +132,46 @@ f.toggle("b_open", on="open", off="close")           # or f.play("spin") for a c
 - Two surfaces in the same plane flicker: move one by a millimetre.
 - Good examples to read before starting: `recipes/weapon_crate.py` (boards and `PARTS`), `recipes/jerrycan.py` (sheet metal), `recipes/water_pump.py` (joined shapes, sketches), `recipes/barrel.py` (ready-made shapes), `recipes/sandbag_wall.py`.
 
+## A finished model, and Tripo
+
+`f.scan` turns a finished model with its textures (glb, gltf, fbx, obj) into a prop: fewer triangles, right size, its colours, shine and fine relief painted again on the light shape, then the same collision, distance versions and checks as any recipe. The file goes in `forge/ref/`.
+
+```python
+"""Stone lion."""
+SIZE = (1.10, .52, 1.30)    # what `look` measures, once you agree with it
+TRIS = 5000
+
+
+def make(f):
+    f.part(f.scan("stone_lion.glb", 1.30, tris=4500, turn=90), "scan", name="lion", on="ground")
+    f.hull(f.box(1.05, .50, .30), f.box(.60, .45, 1.25, at=(.1, 0, 0)))
+```
+
+The second argument is its longest side in metres (or three sizes, which stretch it). `turn` brings its front to +x, `at` places it: do it there, because a scan moved afterwards loses its textures, and `make` says so. `wear`, `dirt` and `rust` do nothing on a scan; `f.mark` works, and other parts can stand beside it.
+
+**Tripo is optional.** It is a paid service that makes such models from a picture or a sentence. Forge sbox works fully without it, and never calls it by itself: you do, through its connector.
+
+1. Run `tripo`. "Not asked yet": the first time a shape would need it, ask the person once whether they have a subscription and want to use it, then save `tripo yes` or `tripo no`. "No": do not mention it again; build with shapes, or say it cannot be done.
+2. "Yes": use it for what Forge sbox cannot build, or when the person asks. Crates, cans and furniture stay recipes: lighter, sharper, with exact sizes, and free.
+3. You need the tools of Tripo's connector (`tripo_image_to_model`, `tripo_text_to_model`, `tripo_export_model`...). Missing? The person adds a custom connector with the address `https://msapi.tripo3d.ai/mcp` and signs in themselves; it uses their Studio credits, without a key. In Claude Code: `claude mcp add --transport http tripo https://msapi.tripo3d.ai/mcp`. Never ask for a password or a key. If they cannot now, go on without it and leave the saved answer as it is.
+4. Say the cost in credits before each model and wait for a yes, unless they already gave one. The tools never show the price nor the balance: say it is an estimate (about 55 for HD v3.1 with 4K textures, December 2026) and that the Studio page shows the real one. Every try is paid at full price: never start again because an answer is late, look the task up first with its `idempotency_key`.
+5. Pictures: `tripo_create_image_upload_grant` (type and exact size in bytes), then an HTTP PUT of the file with the headers it returns, then its `object_key` as `front`, `left`, `back` or `right` of `tripo_multiview_to_model` (no top view). One picture: `tripo_image_to_model`.
+6. Ask for `texture` and `pbr`, one object, without a base or a ground. Then `tripo_get_model_task` until `success` (a minute or two), `tripo_export_model` in glb, and `tripo_get_model_export` with the `export_id` for the link. Save the file at once in `forge/ref/NAME.glb`: the link expires. Tripo refuses downloads from cloud servers: there, the person opens the link in their own browser. Never write the link in a file.
+7. Leave the reduction of triangles to `scan`, it is free: a boar of 992,000 triangles still looked right at 19,500. Blender 5.2 opens Tripo's compressed glb as it is.
+8. Then write the recipe above, and `look`. From front, left and back pictures, the front was already at +x (`turn=0`). Look closely at what is thin: ears and tufts of hair become jagged.
+
+**A scan that moves.** A finished model of a four-legged animal can go on the bones of `f.quadruped`, with its walk, run, attack and death:
+
+```python
+b = f.quadruped(hips=..., chest=..., neck=..., head=..., nose=..., tail=..., hind=(left, right), front=...)
+f.part(f.scan("boar.glb", 1.54, tris=19500), "scan", bone=[*b.bones, "tail"], soft=b.soft)
+b.idle(); b.walk(.40); b.run(.55); b.attack(); b.death(half=.24); b.play()
+```
+
+Measure the joints on the scan itself, from the side and from the front: they must be inside the legs. `hind` and `front` take one leg, (top, middle, ankle, sole), mirrored for the other side, or both, (left, right), when the model stands with one foot ahead. It must stand on four separate legs, its tail away from the body. Look at the clips from the side: a joint in the wrong place shows at the knees. The mouth and the ears stay still. Its collision: a few `f.hull(..., bone=...)`, as in `recipes/boar.py`.
+
+Before a model goes in a published game, the person checks that their Tripo plan allows commercial use. The same goes for the licence of any other downloaded model.
+
 ## Errors
 
 | Message | Meaning |
@@ -143,6 +184,7 @@ f.toggle("b_open", on="open", off="close")           # or f.play("spin") for a c
 | `PARTS: no ...` | a planned part is missing |
 | `marking ... falls on the model` | a marking beside the object |
 | `the cut by ... removes nothing` | the cutting shape misses |
+| `moved or bent after f.scan` | place a scan with its own `turn=` and `at=` |
 | `the result leaks` | two shapes share a face: move one by a millimetre |
 
 Warnings (too many triangles, stretched texture, collision far from the drawing) are worth reading, but do not stop anything.

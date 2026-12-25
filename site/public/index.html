@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="en" data-v="b57920e213">
+<html lang="en" data-v="5a8e4a705b">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Forge sbox</title>
 <meta name="description" content="Describe a prop in a few dozen lines of Python. Forge sbox builds the shape, paints and ages it, and writes the files s&amp;box loads. MIT licence.">
 <meta property="og:title" content="Forge sbox">
@@ -10,126 +10,125 @@
 <meta property="og:image" content="https://forge.ctacquet.com/img/share.jpg">
 <meta property="og:url" content="https://forge.ctacquet.com/">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#f0b323">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23f0b323'/%3E%3Cpath d='M4 9h20q5 0 5 3-6 3-10 4v3l4 5H9l4-5v-3Q6 15 4 9z' fill='%231b1e14'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#ff5a26">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23ff5a26'/%3E%3Cpath d='M4 9h20q5 0 5 3-6 3-10 4v3l4 5H9l4-5v-3Q6 15 4 9z' fill='%23150f1b'/%3E%3C/svg%3E">
 <link rel="alternate" type="text/markdown" href="docs.md" title="Documentation in plain text">
-<link rel="preload" href="fonts/stencil.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=b57920e213">
-<script>document.documentElement.classList.add('js')</script>
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./fr.js":"./fr.js?v=b57920e213","./glyphs.js":"./glyphs.js?v=b57920e213","./story.js":"./story.js?v=b57920e213","./viewer.js":"./viewer.js?v=b57920e213"}}</script>
+<link rel="preload" href="fonts/anybody.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/instrument.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=5a8e4a705b">
+<script>{const c=document.documentElement.classList;let m;try{m=localStorage.motion}catch{}c.add('js');if(m==='off'||m!=='on'&&matchMedia('(prefers-reduced-motion:reduce)').matches)c.add('still')}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./fr.js":"./fr.js?v=5a8e4a705b","./glyphs.js":"./glyphs.js?v=5a8e4a705b","./story.js":"./story.js?v=5a8e4a705b","./viewer.js":"./viewer.js?v=5a8e4a705b"}}</script>
 </head>
 <body>
 <a class="skip" href="#build" data-t="skip">Skip to the build</a>
 <nav aria-label="Sections" data-tl="nav">
-  <a class="logo" href="#top"><svg><use href="icons.svg?v=b57920e213#anvil"/></svg>Forge sbox</a>
-  <div class="links"><a href="#build" data-t="n1">The build</a><a href="#shapes" data-t="n2">Shapes</a><a href="#objects" data-t="n3">Props</a><a href="#checks" data-t="n4">Checks</a><a href="#ai" data-t="n5">With an AI</a><a href="#start" data-t="n6">Get started</a></div>
-  <div class="lang" role="group" aria-label="Language"><button type="button" data-lang="en" lang="en" aria-label="English">EN</button><button type="button" data-lang="fr" lang="fr" aria-label="Français">FR</button></div>
+  <a class="logo" href="#top"><svg><use href="icons.svg?v=5a8e4a705b#anvil"/></svg>Forge sbox</a>
+  <div class="links"><a href="#build" data-t="n1">The build</a><a href="#objects" data-t="n3">Props</a><a href="#moves" data-t="n2">Movement</a><a href="#checks" data-t="n4">Checks</a><a href="#start" class="go" data-t="n6">Get started</a></div>
+  <button type="button" class="gear" id="gear" popovertarget="settings" aria-label="Settings and language" data-tl="set"><svg class="cog"><use href="icons.svg?v=5a8e4a705b#gear"/></svg><svg class="flag" id="flag" aria-hidden="true"><use href="icons.svg?v=5a8e4a705b#flag-en"/></svg></button>
   <i class="read" aria-hidden="true"></i>
 </nav>
+<div id="settings" popover>
+  <h2 data-t="set.h">Settings</h2>
+  <h3 data-t="set.l">Language</h3>
+  <div class="opts two-up" id="langs" role="group" aria-label="Language" data-tl="set.ll"><button type="button" data-lang="en" lang="en"><svg class="flag"><use href="icons.svg?v=5a8e4a705b#flag-en"/></svg>English</button><button type="button" data-lang="fr" lang="fr"><svg class="flag"><use href="icons.svg?v=5a8e4a705b#flag-fr"/></svg>Français</button></div>
+  <h3 data-t="set.m">Animations</h3>
+  <div class="opts two-up" id="motion" role="group" aria-label="Animations" data-tl="set.ml"><button type="button" data-v="on" data-t="set.on">On</button><button type="button" data-v="off" data-t="set.off">Off</button></div>
+  <h3 data-t="set.q">3D quality</h3>
+  <div class="opts" id="quality" role="group" aria-label="3D quality" data-tl="set.ql"><button type="button" data-v="auto" data-t="set.qa">Auto</button><button type="button" data-v="high" data-t="set.qh">Sharp</button><button type="button" data-v="light" data-t="set.qs">Light</button></div>
+  <p class="small" data-t="set.n">Light draws fewer pixels: pick it if the page is slow or your phone gets warm.</p>
+  <div class="menu"><a href="#build" data-t="n1">The build</a><a href="#objects" data-t="n3">Props</a><a href="#moves" data-t="n2">Movement</a><a href="#checks" data-t="n4">Checks</a><a href="#start" data-t="n6">Get started</a></div>
+</div>
 
 <header id="top">
-  <div class="giant" aria-hidden="true">FORGE</div>
-  <div class="wrap">
-    <div class="pitch">
-      <h1 data-t="h1">Props for s&amp;box, forged from a few lines of Python</h1>
-      <p class="lead" data-t="lead">Describe an object in a short recipe. Forge sbox builds the shape, paints it, ages it, and writes the files s&amp;box loads.</p>
-      <div class="row"><a class="btn full" href="#build"><svg><use href="icons.svg?v=b57920e213#play"/></svg><span data-t="cta1">Watch one being built</span></a><a class="btn" href="#start"><svg><use href="icons.svg?v=b57920e213#code"/></svg><span data-t="cta2">Get started</span></a></div>
-      <p class="free"><svg><use href="icons.svg?v=b57920e213#deal"/></svg><span data-t="free">MIT licence. Fine for commercial games, example props included.</span></p>
-    </div>
-    <div class="show">
-      <div class="view" id="hero" data-label="20 litre jerrycan made by Forge sbox, in 3D"><img class="spare" src="img/jerrycan.webp?v=b57920e213" alt="Green jerrycan made by Forge sbox"></div>
-      <div class="swatches" id="swatches" role="group" aria-label="Paint variants"></div>
-    </div>
+  <div class="word" id="word" aria-hidden="true"><b>F</b><b>O</b><b>R</b><b>G</b><b>E</b></div>
+  <div class="view" id="hero" data-label="20 litre jerrycan made by Forge sbox, in 3D"><img class="spare" src="img/jerrycan.webp?v=5a8e4a705b" alt="Green jerrycan made by Forge sbox"></div>
+  <div class="pitch">
+    <div><h1 data-t="h1">Props for s&amp;box, forged from a few lines of Python</h1></div>
+    <div><p class="lead" data-t="lead">Write a short recipe, or let your AI write it. Forge sbox builds the shape, paints it, ages it, and saves the files s&amp;box loads.</p>
+    <div class="row"><a class="btn full" href="#start"><span data-t="cta2">Get started</span></a><a class="btn" href="#build"><svg><use href="icons.svg?v=5a8e4a705b#play"/></svg><span data-t="cta1">Watch one being built</span></a></div></div>
+    <div class="paint"><div class="swatches" id="swatches" role="group" aria-label="Paint variants" data-tl="sw"></div><p data-t="free">Free, MIT licence. Fine for commercial games.</p></div>
   </div>
 </header>
 
 <section id="build" aria-labelledby="build-h">
   <div class="pin">
+    <div class="view" id="story" data-label="A cast iron water pump being built, step by step, in 3D"><img class="spare" src="img/water_pump.webp?v=5a8e4a705b" alt="Red cast iron water pump on a concrete slab"><span class="tag" id="story-tag"></span></div>
     <div class="side">
       <h2 id="build-h" data-t="b.h">Watch a pump being forged</h2>
-      <ol class="rail" id="rail"></ol>
       <div class="now"><h3 id="step-name"></h3><p id="step-text"></p></div>
       <pre class="typed" id="step-code" tabindex="0"></pre>
     </div>
-    <div class="view" id="story" data-label="A cast iron water pump being built, step by step, in 3D"><img class="spare" src="img/water_pump.webp?v=b57920e213" alt="Red cast iron water pump on a concrete slab"><span class="tag" id="story-tag"></span></div>
-    <div class="deck"><button type="button" id="play" class="round"></button><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Position in the build" data-tl="b.scrub"></div>
+    <div class="deck"><button type="button" id="play" class="round"></button><div class="reel"><ol class="rail" id="rail"></ol><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Position in the build" data-tl="b.scrub"></div></div>
   </div>
 </section>
 
-<section id="path" class="kaki">
-  <h2 class="up" data-t="p.h">From recipe to game, with no hand work between</h2>
-  <ol class="belt" id="belt">
-    <li class="up"><span class="disc"><svg><use href="icons.svg?v=b57920e213#shapes"/></svg></span><h3 data-t="p.1">Shapes</h3><p data-t="p.1t">Boxes, tubes, turned profiles, sketches, cuts. A cut that fails stops the recipe and says which one.</p></li>
-    <li class="up"><span class="disc"><svg><use href="icons.svg?v=b57920e213#broom"/></svg></span><h3 data-t="p.2">Clean-up</h3><p data-t="p.2t">Faces buried inside another part are removed. The pump loses 686 of them.</p></li>
-    <li class="up"><span class="disc"><svg><use href="icons.svg?v=b57920e213#unfold"/></svg></span><h3 data-t="p.3">Unwrap</h3><p data-t="p.3t">Every surface is laid flat, and the texture size follows the real area: 256 to 2048 pixels.</p></li>
-    <li class="up"><span class="disc"><svg><use href="icons.svg?v=b57920e213#brush"/></svg></span><h3 data-t="p.4">Paint</h3><p data-t="p.4t">Five textures baked by Cycles, Blender's render engine.</p></li>
-    <li class="up"><span class="disc hot"><svg><use href="icons.svg?v=b57920e213#cube"/></svg></span><h3 data-t="p.5">s&amp;box files</h3><p data-t="p.5t">Written in your project's <code>Assets/</code>, in the right place.</p></li>
-  </ol>
-  <div class="outputs">
-    <div class="maps up" id="maps"></div>
+<section id="objects">
+  <div class="top"><h2 class="up" data-t="o.h">Look under the paint</h2>
+  <p class="lead up" data-t="o.p">These props came out of the tool untouched. Pick one, turn it, then peel it layer by layer.</p></div>
+  <div class="booth" id="booth">
+    <div class="view" id="big" data-label="The chosen prop, in 3D"><img class="spare" src="img/weapon_crate.webp?v=5a8e4a705b" alt="Wooden weapon crate made by Forge sbox"></div>
+    <div class="plate"><h3 id="thing-name"></h3><p id="thing-text"></p></div>
+    <dl class="figures" id="figures"></dl>
+    <div class="dock"><p id="mode-text"></p><div class="modes"><button type="button" class="round tour" id="tour"></button><div id="modes" role="group" aria-label="What is shown" data-tl="o.modes"></div></div></div>
+  </div>
+  <div class="picks" id="picks" role="group" aria-label="Props" data-tl="n3"></div>
+  <div class="outputs" id="path">
+    <div><h3 class="big up" data-t="p.h">What lands in your project</h3><p class="up" data-t="p.t">Buried faces are removed, every surface is laid flat, five textures are baked in Blender. The files go straight into <code>Assets/</code>.</p>
+      <div class="maps up" id="maps"></div></div>
     <ul class="files up">
-      <li><svg><use href="icons.svg?v=b57920e213#cube"/></svg><div><code>pump.vmdl</code><span data-t="f.1">the model, with two lighter versions s&amp;box makes for distance</span></div></li>
-      <li><svg><use href="icons.svg?v=b57920e213#palette"/></svg><div><code>pump.vmat</code><span data-t="f.2">the material, on <code>complex.shader</code> or on your own</span></div></li>
-      <li><svg><use href="icons.svg?v=b57920e213#mesh"/></svg><div><code>pump.obj</code><span data-t="f.3">the visible shape</span></div></li>
-      <li><svg><use href="icons.svg?v=b57920e213#shield"/></svg><div><code>pump_col.obj</code><span data-t="f.4">the collision, separate and simple, with the right footstep and bullet sounds</span></div></li>
+      <li><code>pump.vmdl</code><span data-t="f.1">the model, with two lighter versions s&amp;box makes for distance</span></li>
+      <li><code>pump.vmat</code><span data-t="f.2">the material, on <code>complex.shader</code> or on your own</span></li>
+      <li><code>pump.obj</code><span data-t="f.3">the visible shape</span></li>
+      <li><code>pump_col.obj</code><span data-t="f.4">the collision, separate and simple, with the right footstep and bullet sounds</span></li>
     </ul>
   </div>
 </section>
 
-<section id="shapes" class="dark">
-  <h2 class="up" data-t="s.h">Twelve moves cover most props</h2>
-  <p class="lead up" data-t="s.p">Each one is a call in your recipe. Hover or tap a card to replay it.</p>
+<section id="years">
+  <div class="age-word" id="age-word" aria-hidden="true"></div>
+  <div class="view" id="can" data-label="The jerrycan at the chosen age, in 3D"><img class="spare" src="img/jerrycan_rusty.webp?v=5a8e4a705b" alt="Worn jerrycan"></div>
+  <div class="years-text">
+    <h2 class="up" data-t="y.h">Drag it from new to wreck</h2>
+    <p class="up" data-t="y.p">Wear goes where it would in real life. The tool measures the shape: an edge that sticks out chips to bare metal, a recess keeps its dirt.</p>
+    <svg class="cut-view" id="cut-view" viewBox="0 0 640 372" role="img" aria-label="Cross-section of a painted part: bare metal on the edge, dirt in the recess, streaks down the side, rust, mud at the foot" data-tl="y.svg">
+      <path d="M150 340V120q0-34 34-34h116v52h86V86h70q34 0 34 34v220z" fill="#a9a5b3"/>
+      <path d="M150 340V120q0-34 34-34h116v52h86V86h70q34 0 34 34v220" fill="none" stroke="#4a5a34" stroke-width="16"/>
+      <g class="w1"><path d="M150 146v-26q0-34 34-34h24" fill="none" stroke="#e8e4f2" stroke-width="17"/><path d="M158 146v-26q0-26 26-26h24" fill="none" stroke="#fff" stroke-width="5"/></g>
+      <path class="w2" d="M308 130v-26q4 22 20 24h30q16-2 20-24v26z" fill="#4b3a26"/>
+      <path class="w2" d="M482 148h16v42l-5 26-4-20-3 34-4-30z" fill="#7a5f42"/>
+      <path class="w3" d="M481 250q24-8 19 14 4 22-18 24-14-6-9-18-6-14 8-20z" fill="#a4481f"/>
+      <path class="w2" d="M140 340v-34q10-12 18 0v34zM482 340v-28q8-14 17-2v30z" fill="#6e5636"/>
+      <path d="M0 340h640" stroke="#150f1b" stroke-width="3"/>
+      <g fill="none" stroke="#150f1b" stroke-width="2"><path d="M116 66l40 30M343 50v72M546 136l-44 34M552 270h-46M92 316l44 10"/></g>
+      <g><text x="20" y="54" data-t="y.1">Edge: bare metal</text><text x="272" y="38" data-t="y.2">Recess: dirt</text><text x="512" y="126" data-t="y.3">Streaks</text><text x="558" y="277" data-t="y.4">Rust</text><text x="4" y="300" data-t="y.5">Foot: mud</text></g>
+    </svg>
+    <p class="small" data-t="y.m">Three numbers from 0 to 1 for each part: <code>wear</code>, <code>dirt</code>, <code>rust</code>. Nine materials are ready, from paint and steel to wood, cloth and concrete.</p>
+  </div>
+  <label class="age"><span data-t="y.l">Age</span><input type="range" id="age" min="0" max="300" value="0"><output id="age-out"></output></label>
+</section>
+
+<section id="shapes">
+  <div class="top"><h2 class="up" data-t="s.h">Twelve moves make most props</h2>
+  <p class="lead up" data-t="s.p">Each one is a call in the recipe. Hover or tap a card to replay it.</p></div>
   <div class="tools" id="tools"></div>
 </section>
 
-<section id="years" class="yellow">
+<section id="marks">
   <div class="two">
-    <div class="view" id="can" data-label="The jerrycan at the chosen age, in 3D"><img class="spare" src="img/jerrycan_rusty.webp?v=b57920e213" alt="Worn jerrycan"></div>
+    <div class="view" id="box" data-label="Ammo box with your text, in 3D"><img class="spare" src="img/ammo_box.webp?v=5a8e4a705b" alt="Ammo box"></div>
     <div>
-      <h2 class="up" data-t="y.h">Drag it from new to wreck</h2>
-      <p class="up" data-t="y.p">Wear goes where it would in real life. The tool measures the shape: an edge that sticks out chips to bare metal, a recess keeps its dirt. Nobody paints it by hand.</p>
-      <label class="age"><span data-t="y.l">Age</span><input type="range" id="age" min="0" max="300" value="0"><output id="age-out"></output></label>
-      <svg class="cut-view" id="cut-view" viewBox="0 0 640 400" role="img" aria-label="Cross-section of a painted part: bare metal on the edge, dirt in the recess, streaks down the side, rust, mud at the foot" data-tl="y.svg">
-        <rect width="640" height="400" rx="8" fill="#f8d57c"/><rect y="340" width="640" height="60" fill="#c99a3c"/>
-        <path d="M150 340V120q0-34 34-34h116v52h86V86h70q34 0 34 34v220z" fill="#8f949a"/>
-        <path d="M150 340V120q0-34 34-34h116v52h86V86h70q34 0 34 34v220" fill="none" stroke="#4a5a34" stroke-width="16"/>
-        <g class="w1"><path d="M150 146v-26q0-34 34-34h24" fill="none" stroke="#f8d57c" stroke-width="17"/><path d="M158 146v-26q0-26 26-26h24" fill="none" stroke="#fff" stroke-width="5"/></g>
-        <path class="w2" d="M308 130v-26q4 22 20 24h30q16-2 20-24v26z" fill="#4b3a26"/>
-        <path class="w2" d="M482 148h16v42l-5 26-4-20-3 34-4-30z" fill="#7a5f42"/>
-        <path class="w3" d="M481 250q24-8 19 14 4 22-18 24-14-6-9-18-6-14 8-20z" fill="#a4481f"/>
-        <path class="w2" d="M140 340v-34q10-12 18 0v34zM482 340v-28q8-14 17-2v30z" fill="#6e5636"/>
-        <g fill="none" stroke="#1b1e14" stroke-width="2"><path d="M116 66l40 30M343 50v72M546 136l-44 34M552 270h-46M92 316l44 10"/></g>
-        <g><text x="20" y="34" data-t="y.1">Edge: bare metal</text><text x="262" y="38" data-t="y.2">Recess: dirt</text><text x="510" y="126" data-t="y.3">Rain streaks</text><text x="558" y="276" data-t="y.4">Rust</text><text x="20" y="300" data-t="y.5">Foot: mud</text></g>
-      </svg>
-      <dl class="knobs"><div><dt>wear</dt><dd data-t="y.w">edges and chipped paint</dd></div><div><dt>dirt</dt><dd data-t="y.d">recesses, streaks, mud</dd></div><div><dt>rust</dt><dd data-t="y.r">stains and their halo</dd></div></dl>
-      <p data-t="y.m">Three numbers from 0 to 1, per part. Nine materials are ready: paint, steel, gunmetal, rust, wood, plastic, rubber, cloth and concrete.</p>
+      <h2 class="up" data-t="m.h">Stencil your own words</h2>
+      <p class="up" data-t="m.p">One line paints a text, a lot number or a logo. It lives in the texture, so it chips and rusts with the rest and costs no triangle.</p>
+      <label class="field"><span data-t="m.l">Type something</span><input id="words" type="text" maxlength="12" value="CAL .50" autocomplete="off" spellcheck="false"></label>
+      <pre id="mark-code" tabindex="0"></pre>
+      <div class="stamps"><img src="img/marque-caisse.webp?v=5a8e4a705b" width="640" height="480" loading="lazy" alt="Close-up of the weapon crate: RIFLES and CAL .30 stencilled on the boards"><img src="img/marque-jerrycan.webp?v=5a8e4a705b" width="640" height="480" loading="lazy" alt="Close-up of the jerrycan: FUEL 20 L stencilled on its side"></div>
+      <p class="small" data-t="m.n">Your text is a preview drawn by the browser. The two photos show the real result, worn with the paint. A logo works the same way: <code>f.mark(image="logo.png", ...)</code>.</p>
     </div>
   </div>
 </section>
 
-<section id="objects" class="kaki">
-  <h2 class="up" data-t="o.h">Look under the paint</h2>
-  <p class="lead up" data-t="o.p">All of these came out of the tool untouched. Pick one, then peel it: textures, triangles, collision.</p>
-  <div class="shop">
-    <div>
-      <div class="view" id="big" data-label="The chosen prop, in 3D"><img class="spare" src="img/weapon_crate.webp?v=b57920e213" alt="Wooden weapon crate made by Forge sbox"><button type="button" class="round tour" id="tour"></button></div>
-      <div class="modes" id="modes" role="group" aria-label="What is shown" data-tl="o.modes"></div>
-      <p id="mode-text"></p>
-    </div>
-    <div>
-      <h3 id="thing-name"></h3><p id="thing-text"></p>
-      <dl class="figures" id="figures"></dl>
-      <div class="picks" id="picks" role="group" aria-label="Props" data-tl="n3"></div>
-    </div>
-  </div>
-</section>
-
-<section id="moves" class="dark">
+<section id="moves">
   <div class="two">
-    <div>
-      <div class="view" id="chest" data-label="Wooden chest whose lid opens, in 3D"><img class="spare" src="img/chest.webp?v=b57920e213" alt="Wooden chest with iron straps, made by Forge sbox"><span class="tag" id="lid"></span></div>
-      <div class="row mid"><button type="button" class="hotbtn" id="open"></button><button type="button" id="axis" aria-pressed="false"></button><button type="button" id="hulls" aria-pressed="false"></button></div>
-    </div>
     <div>
       <h2 class="up" data-t="v.h">Give it a hinge and it opens</h2>
       <p class="up" data-t="v.p">Name a bone, say which parts follow it, write the gesture. Forge sbox writes the skeleton, the clips and the AnimGraph 2 graph that s&amp;box plays. The collision turns with the lid.</p>
@@ -143,23 +142,31 @@ f.clip("open", .9, {"lid": [
 f.toggle("b_open", on="open", off="close")</pre>
       <p class="gap" data-t="v.g">Drop <code>chest.prefab</code> in your scene, then in your game code:</p>
       <pre tabindex="0" id="cs"></pre>
-      <p class="gap" data-t="v.o">The same lines make a door, a drawer, a lever or a fan that never stops. A clip that jumps when it loops is an error, and a part that dips under the ground is a warning.</p>
+      <p class="gap small" data-t="v.o">The same lines make a door, a drawer, a lever or a fan that never stops.</p>
+    </div>
+    <div>
+      <div class="view" id="chest" data-label="Wooden chest whose lid opens, in 3D"><img class="spare" src="img/chest.webp?v=5a8e4a705b" alt="Wooden chest with iron straps, made by Forge sbox"><span class="tag" id="lid"></span></div>
+      <div class="row mid"><button type="button" class="hotbtn" id="open"></button><button type="button" id="axis" aria-pressed="false"></button><button type="button" id="hulls" aria-pressed="false"></button></div>
     </div>
   </div>
 </section>
 
-<section id="animals" class="yellow">
-  <h2 class="up" data-t="w.h">Animals start from pictures</h2>
-  <p class="lead up" data-t="w.p">An image model, Nano Banana 3, first draws the animal from every side. The recipe is fitted to those pictures, and the same pictures paint its skin.</p>
+<section id="animals">
+  <div class="top"><h2 class="up" data-t="w.h">Animals start from pictures</h2>
+  <p class="lead up" data-t="w.p">An image model, Nano Banana 3, first draws the animal from every side. The recipe follows those pictures, and the same pictures paint its skin.</p></div>
+  <div class="meadow">
+    <div class="view" id="boar" data-label="Wild boar with its movements, in 3D"><img class="spare" src="img/boar.webp?v=5a8e4a705b" alt="Wild boar made by Forge sbox"></div>
+    <div class="row mid" id="gaits" role="group" aria-label="Movements" data-tl="w.g"></div>
+  </div>
   <div class="two start">
     <div>
       <div class="versus wide" id="sheetcmp">
-        <img src="img/boar-model.webp?v=b57920e213" width="1200" height="753" alt="The wild boar made by Forge sbox, from the side">
-        <img class="over" src="img/boar-sheet.webp?v=b57920e213" width="1200" height="753" alt="The wild boar drawn by the image model, from the side">
+        <img src="img/boar-model.webp?v=5a8e4a705b" width="1200" height="753" loading="lazy" alt="The wild boar made by Forge sbox, from the side">
+        <img class="over" src="img/boar-sheet.webp?v=5a8e4a705b" width="1200" height="753" loading="lazy" alt="The wild boar drawn by the image model, from the side">
         <input type="range" id="sheetslide" min="0" max="100" value="50" aria-label="Generated picture or finished model" data-tl="w.sl">
         <div class="ends"><span data-t="w.a">Finished model</span><span data-t="w.b">Generated picture</span></div>
       </div>
-      <figure class="gap"><img class="large" src="img/boar-head.webp?v=b57920e213" width="1200" height="380" loading="lazy" alt="Second sheet: the head from the side, three-quarter, front and top"><figcaption data-t="w.f">The second sheet, the head alone. It was drawn with the first one as a reference, so it is the same animal.</figcaption></figure>
+      <figure class="gap"><img class="large" src="img/boar-head.webp?v=5a8e4a705b" width="1200" height="380" loading="lazy" alt="Second sheet: the head from the side, three-quarter, front and top"><figcaption data-t="w.f">The second sheet, the head alone, drawn with the first one as a reference.</figcaption></figure>
     </div>
     <ol class="way">
       <li><h3 data-t="w.1">Ask for two sheets</h3><p data-t="w.1t">The body, then the head, on plain grey, with no perspective and no shadow.</p></li>
@@ -167,125 +174,94 @@ f.toggle("b_open", on="open", off="close")</pre>
       <li><h3 data-t="w.3">Sculpt until the grey shape is recognisable</h3><p data-t="w.3t"><code>f.limb</code> lays sections from rump to snout and down each leg. <code>f.flesh</code> joins them into one skin.</p></li>
       <li><h3 data-t="w.4">Paint with the sheets</h3><p data-t="w.4t"><code>f.view</code> projects each picture on the side it shows.</p></li>
       <li><h3 data-t="w.5">Add hair</h3><p data-t="w.5t"><code>f.hair</code> plants cut-out strips that take the colour of the skin under them.</p></li>
-      <li><h3 data-t="w.6">Make it move</h3><p data-t="w.6t">Walk, run, attack and death come ready for anything on four legs.</p></li>
+      <li><h3 data-t="w.6">Make it move</h3><p data-t="w.6t">Standing, walking, running and charging come ready for anything on four legs.</p></li>
     </ol>
   </div>
-  <div class="two">
+  <div class="askbox">
     <div>
-      <div class="view" id="boar" data-label="Wild boar with its movements, in 3D"><img class="spare" src="img/boar.webp?v=b57920e213" alt="Wild boar made by Forge sbox"></div>
-      <div class="row mid" id="gaits" role="group" aria-label="Movements" data-tl="w.g"></div>
-    </div>
-    <div>
-      <h3 data-t="w.q">Ask for your own animal</h3>
+      <h3 class="big" data-t="w.q">Ask for your own animal</h3>
       <label class="field"><span data-t="w.l">Animal</span><input id="beast" type="text" maxlength="80" autocomplete="off"></label>
       <div class="row tabs" id="which" role="group" aria-label="Sheet" data-tl="w.s"></div>
-      <div class="cmd"><pre id="ask" tabindex="0"></pre><button type="button" data-copy="ask"></button></div>
-      <p class="small" data-t="w.n">Adapt what is between brackets. Count 6 to 8 cents per 4K picture on ElevenLabs in December 2026; Gemini and others offer the same model. Look at each sheet before modelling, and ask again if a leg is hidden or a view has perspective.</p>
-      <p data-t="w.d">The whole method, for you or your AI: <a href="animals.md">animals.md</a>.</p>
+      <p class="small" data-t="w.n">Adapt what is between brackets. Count 6 to 8 US cents per 4K picture on ElevenLabs in December 2026; Gemini and others offer the same model. Ask again if a leg is hidden or a view has perspective.</p>
+      <p class="small" data-t="w.d">The whole method, for you or your AI: <a href="animals.md">animals.md</a>.</p>
     </div>
-  </div>
-</section>
-
-<section id="cases">
-  <h2 class="up" data-t="u.h">Six jobs to give it</h2>
-  <div class="jobs" id="jobs"></div>
-</section>
-
-<section id="marks" class="dark">
-  <div class="two">
-    <div>
-      <h2 class="up" data-t="m.h">Stencil your own words</h2>
-      <p class="up" data-t="m.p">One line paints a text, a lot number or a logo. It lives in the texture, so it chips and rusts with the rest and costs no triangle.</p>
-      <label class="field"><span data-t="m.l">Try it</span><input id="words" type="text" maxlength="12" value="CAL .50" autocomplete="off" spellcheck="false"></label>
-      <pre id="mark-code" tabindex="0"></pre>
-      <p class="small" data-t="m.n">This preview is drawn by your browser, with the site's own stencil font. The two photos show the real result, worn with the paint.</p>
-      <p data-t="m.o">A logo: <code>f.mark(image="logo.png", ...)</code>. Another font: <code>font="x.ttf"</code>.</p>
-    </div>
-    <div class="stamps">
-      <div class="view" id="box" data-label="Ammo box with your text, in 3D"><img class="spare" src="img/ammo_box.webp?v=b57920e213" alt="Ammo box"></div>
-      <img src="img/marque-caisse.webp?v=b57920e213" width="640" height="480" loading="lazy" alt="Close-up of the weapon crate: RIFLES and CAL .30 stencilled on the boards">
-      <img src="img/marque-jerrycan.webp?v=b57920e213" width="640" height="480" loading="lazy" alt="Close-up of the jerrycan: FUEL 20 L stencilled on its side">
-    </div>
+    <div class="cmd"><pre id="ask" tabindex="0"></pre><button type="button" data-copy="ask"></button></div>
   </div>
 </section>
 
 <section id="checks">
-  <h2 class="up" data-t="c.h">It tells you what is wrong, in words</h2>
-  <p class="lead up" data-t="c.p">This box was botched on purpose. The lid floats 5 mm off the body: easy to miss by eye, impossible for the tool.</p>
-  <div class="two start">
-    <div class="view bench" id="faulty" data-label="Box with a floating lid and a handle in the air, in 3D"><img class="spare" src="img/erreurs.webp?v=b57920e213" alt="Box with a floating lid and handle"><span class="pinned" id="pin-lid">5.0 mm</span><span class="pinned" id="pin-handle">49.1 mm</span></div>
-    <div>
-      <pre class="term" id="report" tabindex="0" aria-live="polite"></pre>
-      <div class="row"><button type="button" class="hotbtn" id="fix"></button></div>
-    </div>
-  </div>
-  <ul class="faults" id="faults"></ul>
-</section>
-
-<section id="plan">
-  <div class="two">
-    <div class="sheet" id="sheet" role="img" aria-label="Dimensioned drawing of the pump: front, right side and top" data-tl="d.svg"></div>
-    <div>
-      <h2 class="up" data-t="d.h">Ask for the drawing too</h2>
-      <p class="up" data-t="d.p">Add <code>--draw</code> and you get three flat views with their sizes, hidden edges dashed. Handy to check a proportion before spending time on textures.</p>
-      <pre tabindex="0">python ../forge look water_pump <span class="j">--draw</span></pre>
-      <h3 class="gap" data-t="d.h2">Moving parts get room</h3>
-      <p data-t="d.p2">The recipe can prove that a lever swings without hitting anything. If it hits, the recipe stops with your message.</p>
-      <pre tabindex="0" data-code>assert f.swing_clear([lever, knob], [body, slab],
-    pin, "y", deg=-35) > .02, "the lever hits the pump"</pre>
-    </div>
-  </div>
-</section>
-
-<section id="photo" class="kaki">
-  <div class="two">
-    <div>
-      <h2 class="up" data-t="r.h">A photo of the real thing is the judge</h2>
-      <p class="up" data-t="r.p">Put a flat photo next to the recipe. The tool lays the model's outline over it, gives the share they have in common, and says where the biggest gaps are, in metres.</p>
-      <p><i class="key" style="background:#e24a2b"></i><span data-t="r.k1">material is missing</span><br><i class="key" style="background:#2f6fd0"></i><span data-t="r.k2">there is too much</span></p>
-      <p data-t="r.q">It also writes a brief for a reviewer, human or AI, who sees only the pictures and lists five defects at most.</p>
-    </div>
-    <div class="versus" id="versus">
-      <img src="img/contour-new.webp?v=b57920e213" alt="Outline of the corrected jerrycan, almost entirely on the photo's">
-      <img class="over" src="img/contour-old.webp?v=b57920e213" alt="Outline of the first jerrycan: large red areas at the top and left">
-      <strong id="score">97%</strong>
+  <div class="top"><h2 class="up" data-t="c.h">It tells you what is wrong, in words</h2>
+  <p class="lead up" data-t="c.p">This box was botched on purpose. Its lid floats 5 mm off the body: easy to miss by eye, impossible for the tool.</p></div>
+  <div class="bento">
+    <div class="tile lilac w7"><div class="view" id="faulty" data-label="Box with a floating lid and a handle in the air, in 3D"><img class="spare" src="img/erreurs.webp?v=5a8e4a705b" alt="Box with a floating lid and handle"><span class="pinned" id="pin-lid">5.0 mm</span><span class="pinned" id="pin-handle">49.1 mm</span></div></div>
+    <div class="tile ink w5 report"><pre class="term" id="report" tabindex="0" aria-live="polite"></pre><button type="button" class="hotbtn" id="fix"></button></div>
+    <ul class="faults w12" id="faults"></ul>
+    <div class="tile orange w5 judge">
+      <h3 class="big" data-t="r.h">A photo of the real thing is the judge</h3>
+      <div class="versus" id="versus">
+        <img src="img/contour-new.webp?v=5a8e4a705b" alt="Outline of the corrected jerrycan, almost entirely on the photo's">
+        <img class="over" src="img/contour-old.webp?v=5a8e4a705b" alt="Outline of the first jerrycan: large red areas at the top and left">
+        <strong id="score">97%</strong>
+      </div>
       <input type="range" id="slide" min="0" max="100" value="50" aria-label="First version or corrected version" data-tl="r.sl">
-      <div class="ends"><span data-t="r.a">First version, 90%</span><span data-t="r.b">Corrected, 97%</span></div>
+      <div class="ends"><span data-t="r.a">First version</span><span data-t="r.b">Corrected</span></div>
+      <p data-t="r.p">Put a flat photo next to the recipe. The tool lays the model's outline over it and says where the biggest gaps are, in metres. Red: something is missing. Blue: there is too much.</p>
     </div>
+    <div class="tile ink w7 plan" id="plan">
+      <div class="sheet" id="sheet" role="img" aria-label="Dimensioned drawing of the pump: front, right side and top" data-tl="d.svg"></div>
+      <div><h3 class="big" data-t="d.h">Ask for the drawing too</h3>
+      <p data-t="d.p">Add <code>--draw</code> and you get three flat views with their sizes. Handy to check a proportion before spending time on textures.</p>
+      <pre tabindex="0">python ../forge look water_pump <span class="j">--draw</span></pre></div>
+    </div>
+    <figure class="six w12"><img src="img/planche.webp?v=5a8e4a705b" width="1920" height="1280" loading="lazy" alt="Sheet of the weapon crate: two views, a comparison with a player, two close-ups, the bare shape">
+      <figcaption><span data-t="k.1">Front</span><span data-t="k.2">Back</span><span data-t="k.3">Next to a 1.80 m player, collision in orange</span><span data-t="k.4">Close-up</span><span data-t="k.5">Another close-up</span><span data-t="k.6">Bare shape and edges</span></figcaption></figure>
   </div>
+  <p class="lead gap" data-t="k.p">Checks can't judge beauty. So each try also renders these six pictures, to look at before you keep the prop.</p>
 </section>
 
-<section id="sheet6">
-  <h2 class="up" data-t="k.h">Six pictures to look at on every try</h2>
-  <p class="lead up" data-t="k.p">Checks can't judge beauty. So each try also renders this sheet, to open before you keep the prop.</p>
-  <figure class="six up"><img src="img/planche.webp?v=b57920e213" width="1920" height="1280" loading="lazy" alt="Sheet of the weapon crate: two views, a comparison with a player, two close-ups, the bare shape">
-    <figcaption><span data-t="k.1">Front</span><span data-t="k.2">Back</span><span data-t="k.3">Next to a 1.80 m player, collision in orange</span><span data-t="k.4">Close-up</span><span data-t="k.5">Another close-up</span><span data-t="k.6">Bare shape and edges</span></figcaption></figure>
+<section id="cases">
+  <div class="top"><h2 class="up" data-t="u.h">Six jobs to give it</h2></div>
+  <div class="jobs" id="jobs"></div>
 </section>
 
-<section id="ai" class="dark">
-  <h2 class="up" data-t="a.h">Let your AI assistant do the forging</h2>
-  <p class="lead up" data-t="a.p">Recipes are short text and mistakes come back in words, so an AI that can run commands does well here: Claude Code, Codex, opencode, Cursor. The project ships an <code>AGENTS.md</code> file that teaches it the job.</p>
-  <ol class="loop" id="loop"></ol>
-  <div class="two start">
-    <div>
-      <h3 data-t="a.1">1. Say what you want</h3>
-      <label class="field"><span data-t="a.l">Prop</span><textarea id="wish" rows="4" maxlength="400" autocomplete="off"></textarea></label>
+<section id="start">
+  <div class="top"><h2 class="up" data-t="a.h">Start with a sentence, or with a command</h2>
+  <p class="lead up" data-t="g.p">Either way you need <a href="https://www.blender.org/download/">Blender</a> (tried with 5.2) and Python 3.10 or newer on your machine.</p></div>
+  <div class="ways">
+    <div class="tile ink" id="ai">
+      <h3 class="big" data-t="a.1">Let your AI do the forging</h3>
+      <p data-t="a.p">Any assistant that can run commands will do: Claude Code, Codex, opencode, Cursor. It learns the job from the <code>AGENTS.md</code> file in the project.</p>
+      <label class="field"><span data-t="a.l">What do you want?</span><textarea id="wish" rows="4" maxlength="400" autocomplete="off"></textarea></label>
       <div class="chips" id="chips"></div>
-      <h3 class="gap" data-t="a.3">3. Judge, then correct</h3>
-      <p data-t="a.3t">Open the picture it shows you and answer in plain words: "the handles are round, never square". The assistant fixes the prop and records your remark with <code>rule</code>, so the next prop starts with it.</p>
-    </div>
-    <div>
-      <h3 data-t="a.2">2. Paste this in your assistant, opened in your s&amp;box project</h3>
+      <h4 data-t="a.2">Paste this in your assistant, opened in your s&amp;box project</h4>
       <div class="cmd"><pre id="prompt" tabindex="0"></pre><button type="button" data-copy="prompt"></button></div>
-      <p class="small" data-t="a.n">It installs Forge sbox on the first run. You need Blender and Python on your machine. The assistant writes in <code>Assets/</code> only when it runs <code>make</code>.</p>
+      <p class="small" data-t="a.3t">Then look at the picture it shows you and answer in plain words: "the handles are round, never square". It corrects the prop and remembers the remark for the next one.</p>
       <p class="small" data-t="a.d">Documentation for AIs, in plain text: <a href="docs.md">docs.md</a>, <a href="llms.txt">llms.txt</a>, <a href="llms-full.txt">llms-full.txt</a> with the recipes.</p>
     </div>
+    <div class="tile paper">
+      <h3 class="big" data-t="g.h">Or run it yourself</h3>
+      <p data-t="g.i">From your s&amp;box project's folder:</p>
+      <div class="cmd"><pre id="cmd" tabindex="0">git clone https://github.com/ctacquet/forge ../forge
+pip install -r ../forge/requirements.txt
+python ../forge look weapon_crate
+python ../forge make weapon_crate</pre><button type="button" data-copy="cmd"></button></div>
+      <dl class="cmds">
+        <div><dt>list</dt><dd data-t="g.1">the recipes and their variants</dd></div>
+        <div><dt>look name</dt><dd data-t="g.2">shape, checks and pictures, in under a minute</dd></div>
+        <div><dt>make name</dt><dd data-t="g.3">the finished prop in your project, in a few minutes</dd></div>
+        <div><dt>make name:all</dt><dd data-t="g.4">the prop and all its variants</dd></div>
+        <div><dt>check</dt><dd data-t="g.5">checks the models already in your project</dd></div>
+        <div><dt>rule "..."</dt><dd data-t="g.6">keeps a correction, shown again before each prop</dd></div>
+      </dl>
+      <p class="small" data-t="g.w"><code>make</code> replaces the model of the same name in <code>Assets/</code>. With <code>--out folder</code> it writes elsewhere.</p>
+      <a class="btn full" href="https://github.com/ctacquet/forge"><svg><use href="icons.svg?v=5a8e4a705b#code"/></svg><span data-t="g.b">Code on GitHub</span></a>
+    </div>
   </div>
-  <h3 class="gap" data-t="a.4">The more it knows, the closer it gets</h3>
-  <p data-t="a.4t">With a short request, the assistant first asks you a few questions: its size, a photo or an exact model, its period, its condition, what makes it recognisable. Answer them, or write it all at once. Describe your game's world once, and one line per prop is enough afterwards.</p>
+  <div class="more"><h3 class="big up" data-t="a.4">The more it knows, the closer it gets</h3>
+  <p class="up" data-t="a.4t">With a short request, the assistant first asks a few questions: size, model, period, condition, what makes it recognisable. Describe your game's world once, and one line per prop is enough afterwards.</p></div>
   <div class="asks">
-    <figure><img src="img/ask-short.webp?v=b57920e213" width="1280" height="640" loading="lazy" alt="Ammunition box covered in rust, with the word AMMUNITION"><figcaption data-t="a.s">"a rusty ammunition box"</figcaption></figure>
-    <figure><img src="img/ask-long.webp?v=b57920e213" width="1280" height="640" loading="lazy" alt="Green army ammunition box with worn corners, an end latch and CAL .50 on its side"><figcaption data-t="a.t">"an army ammunition box from the 1960s, 30 × 15 × 19 cm. Green metal, paint worn at the corners, a little rust at the foot. Hinged lid, handle on top, CAL .50 stencilled on the side."</figcaption></figure>
+    <figure><img src="img/ask-short.webp?v=5a8e4a705b" width="1280" height="640" loading="lazy" alt="Ammunition box covered in rust, with the word AMMUNITION"><figcaption data-t="a.s">"a rusty ammunition box"</figcaption></figure>
+    <figure><img src="img/ask-long.webp?v=5a8e4a705b" width="1280" height="640" loading="lazy" alt="Green army ammunition box with worn corners, an end latch and CAL .50 on its side"><figcaption data-t="a.t">"an army ammunition box from the 1960s, 30 × 15 × 19 cm. Green metal, paint worn at the corners, a little rust at the foot. Hinged lid, handle on top, CAL .50 stencilled on the side."</figcaption></figure>
   </div>
   <p class="small" data-t="a.u">An illustration, not a test: the same AI made both, one after the other, knowing they would be compared. Neither has been tried in s&amp;box yet.</p>
 </section>
@@ -297,40 +273,17 @@ f.toggle("b_open", on="open", off="close")</pre>
     <div class="up"><h3 data-t="l.2">Not made for</h3><ul class="no"><li data-t="l.2a">Human characters</li><li data-t="l.2b">Weapons and items held in hand</li><li data-t="l.2c">A sculpted thing with no picture to start from</li></ul></div>
     <div class="up"><h3 data-t="l.3">Tried in s&amp;box so far</h3><ul class="yes"><li data-t="l.3a">Jerrycan, weapon crate, barrel, ammo box, chest that opens, wild boar</li></ul><ul class="wait"><li data-t="l.3b">Not yet: water pump, basket, tarps, a logo as marking</li></ul></div>
   </div>
-  <figure class="up"><img class="large" src="img/moteur.webp?v=b57920e213" width="1150" height="470" loading="lazy" alt="Wooden weapon crate on the ground in the s&amp;box engine"><figcaption data-t="l.f">The weapon crate in the s&amp;box engine on 24 December 2026, before markings existed. Every other picture here comes from Blender or from your browser.</figcaption></figure>
+  <figure class="up"><img class="large" src="img/moteur.webp?v=5a8e4a705b" width="1150" height="470" loading="lazy" alt="Wooden weapon crate on the ground in the s&amp;box engine"><figcaption data-t="l.f">The weapon crate in the s&amp;box engine on 24 December 2026, before markings existed. The other pictures on this page come from Blender, from the image model or from your browser.</figcaption></figure>
 </section>
 
-<section id="licence" class="yellow">
-  <svg class="bigicon" aria-hidden="true"><use href="icons.svg?v=b57920e213#deal"/></svg>
-  <div><h2 class="up" data-t="z.h">Sell the game you make with it</h2>
-  <p class="lead" data-t="z.p">Forge sbox is under the MIT licence. Use the tool, the props you make and the example props from this page in commercial projects, no fee and no permission needed.</p>
-  <p data-t="z.n">MIT asks one thing: keep the licence notice if you pass on the tool or its recipes. Files you bring yourself, such as logos, fonts or loaded models, keep their own licence.</p></div>
-</section>
-
-<section id="start" class="dark">
-  <h2 class="up" data-t="g.h">Your first crate</h2>
-  <p class="lead up" data-t="g.p">You need <a href="https://www.blender.org/download/">Blender</a> (tried with 5.2) and Python 3.10 or newer. Run this from your s&amp;box project's folder.</p>
-  <div class="two start">
-    <div>
-      <div class="cmd"><pre id="cmd" tabindex="0">git clone https://github.com/ctacquet/forge ../forge
-pip install -r ../forge/requirements.txt
-python ../forge look weapon_crate
-python ../forge make weapon_crate</pre><button type="button" data-copy="cmd"></button></div>
-      <p class="warn" data-t="g.w"><code>make</code> writes in <code>Assets/</code> and replaces the model of the same name. With <code>--out folder</code> it writes elsewhere.</p>
-      <a class="btn full" href="https://github.com/ctacquet/forge"><svg><use href="icons.svg?v=b57920e213#code"/></svg><span data-t="g.b">Code on GitHub</span></a>
-    </div>
-    <dl class="cmds">
-      <div><dt>list</dt><dd data-t="g.1">the recipes and their variants</dd></div>
-      <div><dt>look name</dt><dd data-t="g.2">shape, checks and pictures, in under a minute</dd></div>
-      <div><dt>make name</dt><dd data-t="g.3">the finished prop in your project, in a few minutes</dd></div>
-      <div><dt>make name:all</dt><dd data-t="g.4">the prop and all its variants</dd></div>
-      <div><dt>check</dt><dd data-t="g.5">checks the models already in your project</dd></div>
-      <div><dt>rule "..."</dt><dd data-t="g.6">keeps a correction, shown again before each prop</dd></div>
-    </dl>
-  </div>
-</section>
-
-<footer><p data-t="foot">The way of working comes from <a href="https://github.com/Bndrwe/bob">Bob</a> (MIT licence). Forge sbox is written separately, in Python for Blender. 3D views: <a href="https://threejs.org">three.js</a>. Hobby project, not affiliated with Facepunch, the makers of s&amp;box.</p></footer>
-<script type="module" src="app.js?v=b57920e213"></script>
+<footer>
+  <div class="sell"><h2 class="up" data-t="z.h">Sell the game you make with it</h2>
+  <div><p class="lead" data-t="z.p">Use the tool, the props you make and the example props from this page in commercial projects, with no fee and no permission needed.</p>
+  <p data-t="z.n">The MIT licence asks one thing: keep its notice if you pass on the tool or its recipes. Files you bring yourself, such as logos, fonts or loaded models, keep their own licence.</p>
+  <div class="row"><a class="btn full" href="#start"><span data-t="cta2">Get started</span></a><a class="btn" href="https://github.com/ctacquet/forge"><span data-t="g.b">Code on GitHub</span></a></div></div></div>
+  <p class="small credit" data-t="foot">The way of working comes from <a href="https://github.com/Bndrwe/bob">Bob</a> (MIT licence). Forge sbox is written separately, in Python for Blender. 3D views: <a href="https://threejs.org">three.js</a>. Hobby project, not affiliated with Facepunch, the makers of s&amp;box.</p>
+  <div class="word" id="word2" aria-hidden="true"><b>F</b><b>O</b><b>R</b><b>G</b><b>E</b></div>
+</footer>
+<script type="module" src="app.js?v=5a8e4a705b"></script>
 </body>
 </html>
