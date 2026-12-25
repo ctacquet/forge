@@ -10,6 +10,7 @@ import dmx
 
 INCH = 39.37
 RATE = 30                       # frames per second of what is written
+FOLLOW = {f"{a}_{s}_IK_target": f"{b}_{s}" for s in "LR" for a, b in (("hand", "hand"), ("foot", "ankle"))}
 MOST = 4                        # bones that may pull one point: s&box drops the others
 
 
@@ -55,6 +56,14 @@ class Rig:
     def __init__(self):
         self.names, self.up, self.at, self.tip, self.apart, self.girth = ["root"], [-1], [np.zeros(3)], [None], [False], [0.0]
         self.clips, self.graph = {}, None
+        self.rest, self.unit, self.body = None, INCH, None      # a skeleton of somebody else's (person.py): how its bones are turned at rest, and its skin
+
+    def adopt(self, names, up, at, rest, body, unit):
+        """Takes the bones of a skeleton that exists instead of its own. body: (points, bone numbers, weights) of its skin, which clothes follow;
+        unit: how many of its files' lengths make a metre."""
+        n = len(names)
+        self.names, self.up, self.at, self.tip, self.apart, self.girth = list(names), list(up), list(np.array(at, float)), [None] * n, [False] * n, [0.0] * n
+        self.rest, self.unit, self.body = np.array(rest, float), unit, body
 
     def __bool__(self):
         return len(self.names) > 1
@@ -104,14 +113,14 @@ class Rig:
         places, turns = [], []
         for i, name in enumerate(self.names):
             rot, move = said.get(name, ((0, 0, 0), (0, 0, 0)))
-            places.append((self.at[i] - self.at[self.up[i]] if i else self.at[0]) + move)
-            turns.append(turned(rot))
+            places.append((self.at[i] - self.at[self.up[i]] if self.up[i] >= 0 else self.at[i]) + move)
+            turns.append(rot if np.ndim(rot) == 2 else turned(rot))
         return np.array(places), np.array(turns)
 
     def world(self, clip=None, t=0.0):
         places, turns = self.local(clip, t)
         for i, p in enumerate(self.up):
-            if i:
+            if p >= 0:
                 places[i], turns[i] = places[p] + turns[p] @ places[i], turns[p] @ turns[i]
         return places, turns
 
@@ -128,6 +137,9 @@ class Rig:
                 index[mine, 0] = self.index(said)
                 continue
             if not mine.any():
+                continue
+            if self.body:                                # clothes: each point as the skin nearest to it
+                index[mine], weight[mine] = self.as_skin(points[mine], soft[k] if len(soft) else 0)
                 continue
             some = np.array([self.index(b) for b in said])
             p, far = points[mine], []
@@ -164,6 +176,23 @@ class Rig:
         index[weight == 0] = 0
         return index, weight
 
+    def as_skin(self, points, soft):
+        """The weights of the body under each point, a mean of what lies within `soft` metres past the nearest."""
+        skin, bones, pulls = self.body
+        index, weight = np.zeros((len(points), MOST), int), np.zeros((len(points), MOST))
+        whole = np.zeros((len(skin), len(self.names)))
+        np.put_along_axis(whole, bones, pulls, 1)
+        for i in range(0, len(points), 500):
+            far = np.sqrt(((points[i:i + 500, None] - skin[None]) ** 2).sum(2))
+            past = far - far.min(1, keepdims=True)
+            pull = np.exp(-(past / max(soft, .004)) ** 2 * 2) * (past < 3 * max(soft, .004))
+            mean = pull @ whole / pull.sum(1, keepdims=True)
+            four = np.argsort(-mean, axis=1, kind="stable")[:, :MOST]
+            w = np.take_along_axis(mean, four, 1)
+            w[w < .02] = 0
+            index[i:i + 500], weight[i:i + 500] = four, w / w.sum(1, keepdims=True)
+        return index, weight
+
     def posed(self, points, links, clip, t):
         """Where the points are at t of a clip."""
         places, turns = self.world(clip, t)
@@ -191,14 +220,39 @@ class Rig:
             warnings.append("clips but no graph: nothing plays them (toggle or play)")
         return errors, warnings
 
-    # ---- files, in inches
-    def bones(self):
-        return [(n, p, (self.at[i] - self.at[p] if i else self.at[0]) * INCH) for i, (n, p) in enumerate(zip(self.names, self.up))]
+    # ---- files
+    def bones(self, unit=INCH):
+        """[(name, parent, place in the parent, turn in the parent)]."""
+        out = []
+        for i, (n, p) in enumerate(zip(self.names, self.up)):
+            at, turn = self.at[i] - (self.at[p] if p >= 0 else 0), dmx.STRAIGHT
+            if self.rest is not None:
+                back = self.rest[p].T if p >= 0 else np.eye(3)
+                at, turn = back @ at, dmx.quat(back @ self.rest[i])
+            out.append((n, p, at * unit, turn))
+        return out
+
+    def parts(self, clip, t):
+        """(places, turns) of each bone in its parent, as files say them: turns count from how the bone is at rest."""
+        if self.rest is None:
+            return self.local(clip, t)
+        places, turns = self.world(clip, t)
+        turns = turns @ self.rest
+        for target, bone in FOLLOW.items():                  # s&box brings hands and feet to these: they are where the hand is
+            if target in self.names and bone in self.names:
+                i, j = self.names.index(target), self.names.index(bone)
+                places[i] = places[j] + turns[j] @ self.rest[j].T @ (self.at[i] - self.at[j])
+                turns[i] = turns[j] @ self.rest[j].T @ self.rest[i]
+        out, ways = np.empty_like(places), np.empty_like(turns)
+        for i, p in enumerate(self.up):
+            back = turns[p].T if p >= 0 else np.eye(3)
+            out[i], ways[i] = back @ (places[i] - (places[p] if p >= 0 else 0)), back @ turns[i]
+        return out, ways
 
     def write_clip(self, path, clip):
-        made = [self.local(clip, f / (clip.frames - 1)) for f in range(clip.frames)]
+        made = [self.parts(clip, f / (clip.frames - 1)) for f in range(clip.frames)]
         turns = np.array([[dmx.quat(r) for r in turns] for _, turns in made])
         for f in range(1, len(turns)):                  # q and -q turn the same: keep the nearer one, or a bone spins between two frames
             turns[f][(turns[f] * turns[f - 1]).sum(1) < 0] *= -1
         rate = (clip.frames - 1) / clip.seconds
-        dmx.animation(path, clip.name, self.bones(), np.array([p for p, _ in made]) * INCH, turns, rate)
+        dmx.animation(path, clip.name, self.bones(self.unit), np.array([p for p, _ in made]) * self.unit, turns, rate)

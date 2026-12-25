@@ -94,11 +94,11 @@ def family(bones, made):
 
 
 def mesh(path, name, bones, points, normals, uv, corners, links, material, colours=None):
-    """bones: [(name, parent, place in its parent)], every one straight at rest. corners: for each corner of each triangle, its place in
+    """bones: [(name, parent, its place and its turn in the parent, at rest)]. corners: for each corner of each triangle, its place in
     points, normals and uv, which are one line per corner kind. links: (bone numbers, weights), four of each per point, or None for
     what does not move (and no bones).
     colours: (red, green, blue, alpha) of each corner kind, from 0 to 1."""
-    joints = [Element("DmeJoint", n, transform=(ELEMENT, place(n, at))) for n, _, at in bones]
+    joints = [Element("DmeJoint", n, transform=(ELEMENT, place(n, at, turn))) for n, _, at, turn in bones]
     tops = family(bones, joints)
     n = len(points)
     data = Element("DmeVertexData", "bind")
@@ -118,7 +118,7 @@ def mesh(path, name, bones, points, normals, uv, corners, links, material, colou
     shape = Element("DmeMesh", name, visible=(BOOL, True), bindState=(ELEMENT, data), currentState=(ELEMENT, data),
                     baseStates=(ELEMENT + MANY, [data]), faceSets=(ELEMENT + MANY, [faces]))
     dag = Element("DmeDag", name, shape=(ELEMENT, shape), transform=(ELEMENT, place(name, ORIGIN)))
-    base = Element("DmeTransformList", "base", transforms=(ELEMENT + MANY, [place(n, at) for n, _, at in bones] + [place(name, ORIGIN)]))
+    base = Element("DmeTransformList", "base", transforms=(ELEMENT + MANY, [place(n, at, turn) for n, _, at, turn in bones] + [place(name, ORIGIN)]))
     model = Element("DmeModel", name, children=(ELEMENT + MANY, tops + [dag]), baseStates=(ELEMENT + MANY, [base]), axisSystem=(ELEMENT, axes()),
                     transform=(ELEMENT, place(name, ORIGIN)))
     model.put(jointList=(ELEMENT + MANY, [model, *joints]))

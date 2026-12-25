@@ -20,7 +20,8 @@ def film(ob, kit, links, views, full):
         n = max(6, min(MOST, round(c.seconds * SHOTS))) if full else 6
         times = [i / n if c.loop else i / (n - 1) for i in range(n)]        # a loop: its end is its start, once is enough
         made = [rig.posed(rest, links, c, t) for t in times]
-        lo, hi = np.min([m.min(0) for m in made], 0), np.max([m.max(0) for m in made], 0)
+        body = kit.wearer and [rig.posed(kit.wearer.points, (kit.wearer.index, kit.wearer.weight), c, t) for t in times]
+        lo, hi = np.min([m.min(0) for m in body or made], 0), np.max([m.max(0) for m in body or made], 0)
         pack.place(ob, made[0])
         cam, eye, _, _, _, ground = sheet.studio(ob, kit, 12 if full else 6, (lo, hi))
         sc = bpy.context.scene
@@ -31,8 +32,12 @@ def film(ob, kit, links, views, full):
         eye.rotation_euler = (-way).to_track_quat("-Z", "Y").to_euler()
         for i, m in enumerate(made):
             pack.place(ob, m)
+            if body:
+                pack.place(kit.wearer.shown, body[i])
             sc.render.filepath = str(views / f"clip_{c.name}_{i:03}.png")
             bpy.ops.render.render(write_still=True)
         for o in (eye, ground, *(x for x in sc.objects if x.type == "LIGHT")):
             bpy.data.objects.remove(o)
     pack.place(ob, rest)
+    if kit.wearer:
+        pack.place(kit.wearer.shown, kit.wearer.points)

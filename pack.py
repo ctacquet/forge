@@ -14,6 +14,7 @@ import dmx
 import fur
 import graph
 import looks
+import person
 from kit import RecipeError, link
 from rig import INCH
 
@@ -395,26 +396,32 @@ def hairy(ob, kit, key, out, corner, index, which, links):
     (out / f"{key}_furnoise.png").write_bytes(fur.png(fur.noise()))
 
 
-def moving(ob, kit, key, assets, folder, links):
+def moving(ob, kit, key, assets, folder, links, wears=None):
     """What a model with bones has more: its mesh with them, its clips, its graph, and a prefab that plays them."""
     rig, out, at = kit.rig, assets / folder, f"{folder}/{key}"
     corner, index, which = corners(ob)
     dmx.mesh(out / f"{key}.dmx", key, rig.bones(), corner[:, :3] * INCH, corner[:, 5:], corner[:, 3:5], index, (links[0][which], links[1][which]), key)
     if any(p["hair"] for p in kit.parts):
         hairy(ob, kit, key, out, corner, index, which, links)
-    files = {f"{key}.skel": graph.skeleton(f"{at}.dmx")}
+    skel = person.SKEL if kit.wearer else f"{at}.skel"
+    files = {} if kit.wearer else {f"{key}.skel": graph.skeleton(f"{at}.dmx")}
     clips = {}
     for c in rig.clips.values():
         rig.write_clip(out / f"{key}_{c.name}.dmx", c)
-        files[f"{key}_{c.name}.anim"] = graph.animation(f"{at}_{c.name}.dmx", f"{at}.skel")
+        files[f"{key}_{c.name}.anim"] = graph.animation(f"{at}_{c.name}.dmx", skel)
         clips[c.name] = f"{at}_{c.name}.anim", c.loop
-    if rig.graph:
+    if kit.wearer:
+        if rig.graph:
+            files[f"{key}.ag"] = graph.written(rig.graph, person.MODEL, skel, clips)
+        files[f"{key}.clothing"] = graph.clothing(key, f"{at}.vmdl", wears or {})
+        files[f"{key}.prefab"] = graph.worn(key, f"{at}.vmdl", person.MODEL, f"{at}.ag" if rig.graph else person.GRAPH)
+    elif rig.graph:
         files[f"{key}.ag"] = graph.written(rig.graph, f"{at}.vmdl", f"{at}.skel", clips)
         files[f"{key}.prefab"] = graph.prefab(key, f"{at}.vmdl", f"{at}.ag")
     return files
 
 
-def write(ob, kit, key, assets, folder, surface, material, links=None):
+def write(ob, kit, key, assets, folder, surface, material, links=None, wears=None):
     """Writes the text files; the maps are already there. folder: from Assets; material: the .vmat template; links: the bones of each point."""
     said = dict(key=key, folder=folder, surface=surface)
     solid = solid_text(kit, key)                         # first: it makes the box of a recipe without hull
@@ -424,7 +431,7 @@ def write(ob, kit, key, assets, folder, surface, material, links=None):
         at = f"{folder}/{key}"
         said_more = dict(fur_mesh=HAIR_MESH.replace("$at", at) if hair else "", fur_material=HAIR_PAINT.replace("$key", key).replace("$at", at) if hair else "",
                          fur_shown=', "fur"' if hair else "")
-        files = {f"{key}.vmdl": blocks("rigged.vmdl", **said, **said_more, each=[dict(bone=b) for b in held]), **moving(ob, kit, key, assets, folder, links),
+        files = {f"{key}.vmdl": blocks("rigged.vmdl", **said, **said_more, each=[dict(bone=b) for b in held]), **moving(ob, kit, key, assets, folder, links, wears),
                  **{f"{key}_col_{b}.obj": solid_text(kit, key, b) for b in held}}
         if hair:                                         # a hair 4 mm wide, whatever the size of the texture
             files[f"{key}_fur.vmat"] = Template((TEMPLATES / "fur.vmat").read_text(encoding="utf-8")).substitute(said, tiling=f"{hair_tiling(ob):.2f}")

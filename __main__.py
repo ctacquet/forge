@@ -32,7 +32,7 @@ import common  # noqa: E402
 from common import Project  # noqa: E402
 
 
-PASSED = ("SIZE", "DENSITY", "SURFACE", "WEAR_WIDTH", "CLOSE")      # settings Blender needs
+PASSED = ("SIZE", "DENSITY", "SURFACE", "WEAR_WIDTH", "CLOSE", "WEARS")      # settings Blender needs
 
 
 def report(name, info, errors, warnings):
@@ -76,7 +76,7 @@ def build(project, name, full, assets, fresh=False, draw=False):
     (project.work / ".gitignore").write_text("*\n", encoding="utf-8")
     with tempfile.TemporaryDirectory() as views:
         job = dict(source=str(source), key=key, folder=folder, material=str(project.material), full=full, assets=str(assets), views=views,
-                   values=values, how={k: v for k, v in how.items() if k in PASSED}, seed=seed, metal=project.metal, flats=flats,
+                   values=values, how={k: v for k, v in how.items() if k in PASSED}, seed=seed, metal=project.metal, game=project.game, flats=flats,
                    draw=str(project.work / f"{key}.svg") if draw else None)
         run = subprocess.run([*blender(), str(HERE / "build.py"), "--", json.dumps(job)],
                              capture_output=True, text=True, encoding="utf-8", errors="replace")

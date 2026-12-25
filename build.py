@@ -36,13 +36,13 @@ def painted(ob, kit, pixels):
     return [(m["name"], *marks.landing(ob, m, names), m["tall"] * density) for m in kit.marks]
 
 
-def build(source, key, folder, material, full, assets, views, values, how, seed, metal, flats, draw=None):
+def build(source, key, folder, material, full, assets, views, values, how, seed, metal, flats, game=None, draw=None):
     """values: what a variant gives to `make`; how: the settings of the recipe (SIZE, DENSITY...); flats: the views to compare;
     draw: where to write the drawing."""
     t = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     module = load(source)
-    k = K.Kit(1 + seed, Path(source).parent / "ref")
+    k = K.Kit(1 + seed, Path(source).parent / "ref", game)
     try:
         module.make(k, **values)
         said, triangles = solids(k)
@@ -72,8 +72,10 @@ def build(source, key, folder, material, full, assets, views, values, how, seed,
         pack.bake(ob, materials, out, key, pixels, maps)
         pack.place(ob, at_rest)
         pack.finished(ob, key, out, maps)
-    pack.write(ob, k, key, assets, folder, how.get("SURFACE", "default"), material, links)
+    pack.write(ob, k, key, assets, folder, how.get("SURFACE", "default"), material, links, how.get("WEARS"))
     moves = k.rig.problems(pack.points(ob), links) if links else ([], [])
+    if k.wearer:
+        sheet.dressed(k)
     if links:
         motion.film(ob, k, links, views, full)
     sheet.render(ob, k, views, 24 if full else 8, flats, how.get("CLOSE"))

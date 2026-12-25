@@ -17,6 +17,7 @@ import blend
 import flesh
 import gaps
 import marks
+import person
 import rig
 from sketch import Sketch
 
@@ -430,9 +431,9 @@ def slab(sketch, near, far, name):
 
 class Kit:
     math = math                  # for recipes: f.math.sin
-    def __init__(self, seed=0, folder="."):
+    def __init__(self, seed=0, folder=".", game=None):
         self.parts, self.hulls, self.marks, self.random, self.folder = [], [], [], random.Random(seed), folder
-        self.rig, self.hull_bones = rig.Rig(), []
+        self.rig, self.hull_bones, self.game, self.wearer = rig.Rig(), [], game, None
 
     # ---- flat shapes, for `outline` and `sweep`; their gestures are in sketch.py
     def poly2d(self, *points):
@@ -953,6 +954,32 @@ class Kit:
         """The bones of a four-legged animal, from its joints: beast.py. Its movements: idle, walk, run, gait, attack, death; then `play`.
         Its skin: part(..., bone=animal.bones)."""
         return beast.Beast(self.rig, hips, chest, neck, head, nose, tail, hind, front)
+
+    def person(self):
+        """The human of s&box, to dress and to give gestures: person.py. The model is then a garment it wears, not an object."""
+        if self.rig or self.parts:
+            raise RecipeError("person() comes first, and goes with no other bone")
+        self.wearer = person.Person(self.rig, person.game(self.game) / person.BODY)
+        return self.wearer
+
+    def cloth(self, *zones, cuts=(), gap=.008, thick=.003, smooth=3, tris=5000, loose=None, name="cloth"):
+        """A garment cut on the body of `person`: the skin of some of its zones (torso, neck, head, arms, hands, legs, feet), held `gap` metres off.
+        cuts: [(place, way)], what is past each of them goes: ((0, 0, .95), (0, 0, -1)) for a hem, or person.across(...) for a sleeve.
+        loose: (x, y, z) -> metres more off the body. smooth: how much of the muscles is ironed out."""
+        if not self.wearer:
+            raise RecipeError(f"{name}: cloth needs person() first")
+        unknown = set(zones) - set(person.ZONES)
+        if unknown or not zones:
+            raise RecipeError(f"{name}: zones are {', '.join(person.ZONES)}")
+        points, faces = person.cloth(self.wearer, zones, cuts, gap, thick, smooth, tris, loose)
+        bm = bmesh.new()
+        made = [bm.verts.new(p) for p in points.tolist()]
+        for q in faces:
+            bm.faces.new([made[i] for i in q])
+        s = Solid(bm, name)
+        if s.leaks():
+            raise RecipeError(f"{name}: {s.leaks()} edges stay open: a cut goes along the edge of a zone, move it a little")
+        return s
 
     def _plays(self, *clips):
         for c in clips:
