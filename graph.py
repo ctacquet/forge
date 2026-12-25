@@ -135,7 +135,7 @@ def paces(ways, step=1.45):
     out = [(n, s, 1.0) for n, s in ways if not s]
     moving = sorted(((s, n) for n, s in ways if s))
     for i, (s, n) in enumerate(moving):
-        low = .3 if i == 0 else (moving[i - 1][0] / s) ** .4
+        low = .3 if i == 0 else (moving[i - 1][0] / s) ** .47
         high = 1.5 if i == len(moving) - 1 else (moving[i + 1][0] / s) ** .52
         down, up = (max(1, math.ceil(math.log(v) / math.log(step) - .01)) for v in (1 / low, high))
         out += [(n, s, low ** (1 - k / down)) for k in range(down)] + [(n, s, 1.0)] + [(n, s, high ** (k / up)) for k in range(1, up + 1)]

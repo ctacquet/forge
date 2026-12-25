@@ -6,7 +6,7 @@
 	"TextureColor"		"${folder}/${key}_hair_color.png"
 	"TextureTranslucency"		"${folder}/${key}_hair_mask.png"
 	"TextureNormal"		"[0.501961 0.501961 1.000000 0.000000]"
-	"TextureRoughness"		"[0.750000 0.750000 0.750000 0.000000]"
+	"TextureRoughness"		"[0.950000 0.950000 0.950000 0.000000]"
 	"g_flAlphaTestReference"		"0.400"
 	"g_flAntiAliasedEdgeStrength"		"1.000"
 	"g_vTexCoordScale"		"[1.000 1.000]"

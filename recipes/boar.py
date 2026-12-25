@@ -1,5 +1,7 @@
 """Wild boar, sculpted and painted on its two sheets (ref/boar.*.jpg, see ANIMAUX.md): stands, walks, runs, charges, dies."""
-SIZE = (1.52, .46, .96)
+import math
+
+SIZE = (1.54, .46, .96)
 TRIS = 20000
 SURFACE = "flesh"
 DENSITY = 1100
@@ -39,25 +41,31 @@ def make(f):
              v("boar.top.jpg", "top", (1020, 337), (0, 0, 0), 1150, lambda x, y, z: ramp(z, .60, .72) * ramp(-x, -.36, -.26), power=2)]
     f.part(skin, "picture", views=skins, wear=0, dirt=0, smooth=80, bone=b.bones, soft=b.soft)
 
-    eye = [v("boar.head-left.jpg", "left", (665, 615), (.4696, 0, .7043), 2311)]
-
     # the disc of the snout, eyes, ears, tusks
-    disc = f.flesh(L((.665, 0, .5023, .042, .034, .034, 2.3), (.694, 0, .4826, .056, .044, .044, 2.4), (.706, 0, .4746, .063, .050, .050, 2.4), toward=(.56, 0, .83), end=.010),
-                   L((.706, .0285, .470, .008, .008, .008), (.736, .0285, .4497, .012, .0105, .0105), toward=(.56, 0, .83), round=.008, cut=True), round=.01, voxel=.0047, tris=900, name="disc")
+    disc = f.flesh(L((.640, 0, .5190, .050, .058, .052, 2.5), (.672, 0, .4975, .0535, .054, .051, 2.5), (.692, 0, .4840, .057, .048, .046, 2.4), (.706, 0, .4746, .063, .050, .050, 2.4), toward=(.56, 0, .83), end=.010),
+                   L((.706, .0285, .470, .008, .008, .008), (.736, .0285, .4497, .012, .0105, .0105), toward=(.56, 0, .83), round=.008, cut=True), round=.01, voxel=.0047, tris=1100, name="disc")
     f.part(disc, "picture", views=[skins[1], skins[2]], wear=0, dirt=0, smooth=80, bone="head")
     for s, side in ((1, "l"), (-1, "r")):
-        f.part(f.ball(.0165, at=(.4696, s * .087, .7043), segs=18, name="eye") if hasattr(f, "ball") else f.lathe([(0, -.0165), (.0117, -.0117), (.0165, 0), (.0117, .0117), (0, .0165)], 18, at=(.4696, s * .087, .7043), name="eye"),
-               "picture", views=eye, wear=0, dirt=0, smooth=80, bone="head")
+        # the ball, its iris and its pupil are shapes: painted, they would be a dozen pixels
+        def seen(part):                                 # looks sideways, a little ahead
+            part.rot(-90, 0, 0).rot(0, 0, -18).move(.4680, .0865, .7045)
+            return part if s > 0 else part.mirrored("y")
+        f.part(seen(f.lathe([(0, -.0165), (.0117, -.0117), (.0165, 0), (.0117, .0117), (0, .0165)], 20, name="eye").copy()), "plastic", colour="120b08", wear=0, dirt=0, smooth=80, bone="head")
+        f.part(seen(f.lathe([(0, .008), (.0112, .0122), (.0108, .0129), (0, .0171)], 20, name="iris")), "plastic", colour="4e2a14", wear=0, dirt=0, smooth=80, bone="head")
+        f.part(seen(f.lathe([(0, .010), (.0056, .0152), (.0054, .0159), (0, .0177)], 16, name="pupil")), "plastic", colour="050404", wear=0, dirt=0, smooth=80, bone="head")
+        for high, r in ((1, .0068), (-1, .0050)):       # lids, close enough to cover the iris above and below
+            arc = [(.0162 * math.cos(a), high * .0098 * math.sin(a)) for a in (math.pi * k / 10 for k in range(11))]
+            f.part(seen(f.tube([(x, -y, (.0180 ** 2 - x * x - y * y) ** .5 - .001) for x, y in arc], r, 8, cap="round", name="lid")), "hide", colour="2c2422", wear=0, dirt=0, smooth=80, bone="head")
         out = (.66, .75, .1)
-        ear = f.flesh(L((.345, .115, .775, .045, .030, .030), (.345, .138, .815, .070, .018, .020), (.350, .163, .858, .073, .013, .015), (.356, .182, .898, .050, .008, .010), (.360, .196, .932, .014, .005, .006), toward=out),
+        ear = f.flesh(L((.340, .090, .735, .040, .030, .034), (.345, .115, .775, .048, .030, .030), (.345, .138, .815, .070, .018, .020), (.350, .163, .858, .073, .013, .015), (.356, .182, .898, .050, .008, .010), (.360, .196, .932, .014, .005, .006), toward=out),
                       L((.361, .156, .810, .030, .014, .014), (.366, .181, .858, .052, .017, .017), (.370, .198, .898, .034, .013, .013), toward=out, round=.01, cut=True), round=.02, voxel=.005, tris=1400, name=f"ear_{side}")
         f.part(ear.cut(f.box(2, 1, 2, at=(0, -s * .5, 0))), "picture", views=skins[1:3], wear=0, dirt=0, smooth=80, bone="head")
-        f.part(f.tube([(.592, s * .060, .492), (.602, s * .074, .499), (.608, s * .086, .514), (.605, s * .093, .532), (.596, s * .097, .549)], [.009, .010, .009, .006, .0015], 10, name="tusk"), "horn", colour="e0d5b6", wear=0, dirt=.2, smooth=80, bone="head")
+        f.part(f.tube([(.592, s * .060, .492), (.602, s * .074, .499), (.608, s * .086, .514), (.605, s * .093, .532), (.596, s * .097, .549)], [.009, .010, .009, .006, .0015], 16, name="tusk"), "horn", colour="e0d5b6", wear=0, dirt=.2, smooth=80, bone="head")
         for x, last in ((-.655, "foot"), (.085, "hand")):
             for y in (-.018, .018):
-                toe = f.outline([(-.030, 0), (.058, 0), (.052, .010), (.016, .050), (-.026, .044)], .031, at=(x, s * .108 + y, 0), name="hoof").bevel(.008, 2)
-                f.part(toe, "horn", colour="51473f", wear=.1, dirt=.5, smooth=60, bone=f"{last}_{side}")
-                f.part(f.tube([(x - .030, s * .108 + y * 1.2, .075), (x - .052, s * .108 + y * 1.4, .040)], [.012, .005], 7, name="dew"), "horn", colour="51473f", wear=0, dirt=.5, smooth=60, bone=f"{last}_{side}")
+                toe = f.outline([(-.030, 0), (.058, 0), (.052, .010), (.016, .050), (-.026, .044)], .031, at=(x, s * .108 + y, 0), name="hoof").bevel(.011, 3)
+                f.part(toe, "horn", colour="332b25", wear=.1, dirt=.5, smooth=60, bone=f"{last}_{side}")
+                f.part(f.tube([(x - .030, s * .108 + y * 1.2, .075), (x - .052, s * .108 + y * 1.4, .040)], [.011, .004], 8, cap="round", name="dew"), "horn", colour="332b25", wear=0, dirt=.5, smooth=60, bone=f"{last}_{side}")
     f.part(f.tube([(-.725, 0, .675), (-.765, 0, .640), (-.795, 0, .55), (-.80, 0, .45)], [.022, .016, .011, .008], 8, name="tail"), "fur", colour="3a2e25", wear=0, dirt=0, smooth=80, bone=("hips", "tail"))
 
     # bristles: the back, the crest of the spine, the head, fringes under the jaw, the belly and behind the legs, the tail
@@ -69,11 +77,11 @@ def make(f):
            where=lambda x, y, z: ramp(-abs(y), -.06, -.02) * ramp(z, .75, .80) * ramp(-x, -.40, -.34), tone=.95, steps=2)
     f.hair("skin", 150, lambda x, y, z: .03 + .025 * ramp(-x, -.50, -.36), (-1, 0, .25), wide=.032, lift=.22,
            where=lambda x, y, z: ramp(x, .30, .36) * ramp(-x, -.60, -.52) * near_eye(x, y, z) * max(ramp(z, .74, .78), ramp(-x, -.40, -.36), ramp(-z, -.56, -.53) * ramp(z, .47, .50)), steps=2)
-    f.hair("skin", 200, .06, (-.6, 0, -1), wide=.045, lift=.45, where=lambda x, y, z: ramp(-z, -.47, -.42) * ramp(z, .30, .33) * ramp(-x, -.56, -.50) * ramp(x, -.5, -.45), steps=2)
+    f.hair("skin", 300, .065, (-.6, 0, -1), wide=.045, lift=.45, where=lambda x, y, z: ramp(-z, -.49, -.44) * ramp(z, .30, .33) * ramp(-x, -.58, -.52) * ramp(x, -.5, -.45), steps=2)
     f.hair("skin", 110, .045, (-.5, 0, -1), wide=.035, lift=.25, where=lambda x, y, z: ramp(-z, -.42, -.34) * ramp(z, .10, .16), steps=2)
     f.hair("tail", 70, .11, (-.25, 0, -1), wide=.035, lift=.22, where=lambda x, y, z: ramp(-z, -.66, -.52), steps=2)
     for side in "lr":
-        f.hair(f"ear_{side}", 45, .035, (-.1, .5 if side == "l" else -.5, 1), wide=.03, lift=.3, steps=2)
+        f.hair(f"ear_{side}", 22, .030, (-.1, .5 if side == "l" else -.5, 1), wide=.025, lift=.12, where=lambda x, y, z: ramp(z, .82, .90), steps=2)
 
     # what shots hit: trunk, head, legs
     f.hull(f.box(.44, .38, .42, at=(-.48, 0, .42)).bevel(.08, 1), bone="hips")

@@ -214,12 +214,20 @@ class Hair(unittest.TestCase):
 
     def test_picture(self):
         a = hair.picture(np.full((hair.TONES, 3), .2))
+        self.assertTrue(all(n & (n - 1) == 0 for n in a.shape[:2]), a.shape)         # s&box refuses any other
         self.assertEqual(a.shape, (hair.LONG, hair.STRIP * hair.SHAPES * hair.TONES, 4))
         self.assertLess(a[:6, :, 3].mean(), 90)                      # no straight edge at the roots
         self.assertLess(a[-3:, :, 3].mean(), 20)
 
+    def test_from_afar(self):
+        """Whole locks go, none is cut."""
+        c = self.cards()
+        p, t = hair.fewer(c, 2)
+        self.assertEqual((len(t), set(c["root"][t.ravel()])), (8, {0}))
+        self.assertGreater(np.linalg.norm(p[1] - p[0]), np.linalg.norm(c["points"][1] - c["points"][0]) * 1.3)
+
     def test_palette(self):
-        inks = np.concatenate([np.full((9, 3), v) for v in (.1, .2, .3, .4, .5)])
+        inks = np.concatenate([np.full((9, 3), v) for v in (.1, .2, .3, .4)])
         tones, which = hair.palette(inks)
         self.assertTrue(np.allclose(tones[which], inks))
 

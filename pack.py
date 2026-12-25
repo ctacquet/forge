@@ -9,6 +9,7 @@ import numpy as np
 from bpy_extras.mesh_utils import mesh_linked_uv_islands
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
 import dmx
 import graph
@@ -346,10 +347,43 @@ def blocks(name, **said):
     return Template(text).substitute(said)
 
 
+LODS = '''					{
+						_class = "LODGroup"
+						switch_threshold = 0.0
+						auto_simplify_mode = 1
+						auto_reduction = 0.5
+						auto_max_error = 0.02
+						auto_lock_border_vertices = false
+						auto_permissive_simplification = true
+						auto_protect_uv_seams = true
+						auto_prune_isolated_components = false
+						meshes = [  ]
+					},
+					{
+						_class = "LODGroup"
+						switch_threshold = 0.0
+						auto_simplify_mode = 1
+						auto_reduction = 0.5
+						auto_max_error = 0.08
+						auto_lock_border_vertices = false
+						auto_permissive_simplification = true
+						auto_protect_uv_seams = true
+						auto_prune_isolated_components = true
+						meshes = [  ]
+					},
+'''
+LOD = '''					{
+						_class = "LODGroup"
+						switch_threshold = $far
+						meshes = [ "body$n", "hair$n" ]
+					},
+'''
+# with hair, s&box must not simplify by itself: it would cut the locks to crumbs. (from which size on screen, share of the triangles, one lock in how many)
+FAR = ((12.0, .45, 3), (30.0, .16, 9))
 HAIR_MESH = '''					{
 						_class = "RenderMeshFile"
-						name = "hair"
-						filename = "$at_hair.dmx"
+						name = "$name"
+						filename = "$at_$name.dmx"
 						import_translation = [ 0.0, 0.0, 0.0 ]
 						import_rotation = [ 0.0, 0.0, 0.0 ]
 						import_scale = 1.0
@@ -419,10 +453,10 @@ def hairy(ob, kit, links):
         c = hair.cards(roots, out, lie, long, wide, lift, which[first:first + len(roots)], nearest, r, steps)
         # every card moves as the point of the skin it grows on
         close = np.array([mine[((at[mine] - q) ** 2).sum(1).argmin()] for q in roots])[c["root"]]
-        parts.append((c["points"], c["uv"], c["normals"], c["triangles"] + base, close))
+        parts.append((c["points"], c["uv"], c["normals"], c["triangles"] + base, close, c["root"] + first))
         base, first = base + len(c["points"]), first + len(roots)
-    co, uv, no, tri, close = (np.concatenate(x) for x in zip(*parts))
-    return dict(points=co, uv=uv, normals=no, triangles=tri, links=(links[0][close], links[1][close]) if links else None, picture=hair.picture(tones))
+    co, uv, no, tri, close, root = (np.concatenate(x) for x in zip(*parts))
+    return dict(points=co, uv=uv, normals=no, triangles=tri, root=root, links=(links[0][close], links[1][close]) if links else None, picture=hair.picture(tones))
 
 
 def corner_weights(q, a, b, c):
@@ -452,7 +486,7 @@ def shown_hair(made, folder, key):
     m.use_nodes = True
     N, L = m.node_tree.nodes, m.node_tree.links
     b, back = N["Principled BSDF"], N.new("ShaderNodeNewGeometry")
-    b.inputs["Roughness"].default_value = .7
+    b.inputs["Roughness"].default_value = .95
     ink, mask = N.new("ShaderNodeTexImage"), N.new("ShaderNodeTexImage")
     ink.image, mask.image = (bpy.data.images.load(str(folder / f"{key}_hair_{w}.png"), check_existing=False) for w in ("color", "mask"))
     mask.image.colorspace_settings.name = "Non-Color"
@@ -472,6 +506,22 @@ def shown_hair(made, folder, key):
     return ob
 
 
+def lesser(ob, share, links):
+    """(corner, triangles, bones) of the model with fewer triangles, on the same texture."""
+    m = ob.modifiers.new("far", "DECIMATE")
+    m.ratio, m.use_collapse_triangulate = share, True
+    less = bpy.data.objects.new("far", bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get())))
+    ob.modifiers.remove(m)
+    corner, index, which = corners(less)
+    tree = KDTree(len(ob.data.vertices))
+    for i, p in enumerate(points(ob)):
+        tree.insert(p, i)
+    tree.balance()
+    near = np.array([tree.find(p)[1] for p in points(less)])[which]
+    bpy.data.objects.remove(less)
+    return corner, index, (links[0][near], links[1][near])
+
+
 def moving(ob, kit, key, assets, folder, links, wears=None, cards=None):
     """What a model with bones has more: its mesh with them, its clips, its graph, and a prefab that plays them."""
     rig, out, at = kit.rig, assets / folder, f"{folder}/{key}"
@@ -479,6 +529,11 @@ def moving(ob, kit, key, assets, folder, links, wears=None, cards=None):
     dmx.mesh(out / f"{key}.dmx", key, rig.bones(), corner[:, :3] * INCH, corner[:, 5:], corner[:, 3:5], index, (links[0][which], links[1][which]), key)
     if cards:
         dmx.mesh(out / f"{key}_hair.dmx", f"{key}_hair", rig.bones(), cards["points"] * INCH, cards["normals"], cards["uv"], cards["triangles"], cards["links"], f"{key}_hair")
+        for n, (_, share, one) in enumerate(FAR, 1):
+            c, f, bones = lesser(ob, share, links)
+            dmx.mesh(out / f"{key}_body{n}.dmx", key, rig.bones(), c[:, :3] * INCH, c[:, 5:], c[:, 3:5], f, bones, key)
+            p, f = hair.fewer(cards, one)
+            dmx.mesh(out / f"{key}_hair{n}.dmx", f"{key}_hair", rig.bones(), p * INCH, cards["normals"], cards["uv"], f, cards["links"], f"{key}_hair")
     skel = person.SKEL if kit.wearer else f"{at}.skel"
     files = {} if kit.wearer else {f"{key}.skel": graph.skeleton(f"{at}.dmx")}
     clips = {}
@@ -504,7 +559,9 @@ def write(ob, kit, key, assets, folder, surface, material, links=None, wears=Non
     if links:
         held = list(dict.fromkeys(kit.hull_bones))
         at = f"{folder}/{key}"
-        said_more = dict(hair_mesh=HAIR_MESH.replace("$at", at) if cards else "", hair_material=HAIR_PAINT.replace("$key", key).replace("$at", at) if cards else "",
+        names = ["hair", *(f"{w}{n}" for n in range(1, len(FAR) + 1) for w in ("body", "hair"))]
+        said_more = dict(hair_mesh="".join(HAIR_MESH.replace("$at", at).replace("$name", n) for n in names) if cards else "",
+                         lods="".join(LOD.replace("$far", str(far)).replace("$n", str(n)) for n, (far, _, _) in enumerate(FAR, 1)) if cards else LODS, hair_material=HAIR_PAINT.replace("$key", key).replace("$at", at) if cards else "",
                          hair_shown=', "hair"' if cards else "")
         files = {f"{key}.vmdl": blocks("rigged.vmdl", **said, **said_more, each=[dict(bone=b) for b in held]), **moving(ob, kit, key, assets, folder, links, wears, cards),
                  **{f"{key}_col_{b}.obj": solid_text(kit, key, b) for b in held}}

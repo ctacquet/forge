@@ -11,12 +11,14 @@ WAYS = {"left": ((-1, 0, 0), (0, 0, 1), (0, 1, 0)), "right": ((1, 0, 0), (0, 0, 
 
 class View:
     """at: the pixel that shows `place`, a point of the model; scale: pixels per metre; where(x, y, z): how much it is trusted there, 0 to 1;
-    both: seen from the other side too, as its mirror (a left view alone paints both flanks); clear: (x0, y0, x1, y1) boxes of the picture that are not skin."""
+    both: seen from the other side too, as its mirror (a left view alone paints both flanks); clear: (x0, y0, x1, y1) boxes of the picture that are not skin;
+    shade, rich: a photo holds its own light, and looks pale and grey once lit again: darker, and more colour."""
 
-    def __init__(self, file, way, at, place, scale, where=None, both=True, clear=(), power=3.0):
+    def __init__(self, file, way, at, place, scale, where=None, both=True, clear=(), power=3.0, shade=.8, rich=1.2):
         if way not in WAYS:
             raise ValueError(f"view {way}: {', '.join(WAYS)}")
         self.file, self.way, self.at, self.place, self.scale, self.where, self.power = str(file), way, at, np.array(place, float), scale, where, power
+        self.shade, self.rich = shade, rich
         self.both, self.clear, self.picture = both and way in ("left", "right"), clear, None
 
     def load(self):
@@ -35,7 +37,9 @@ class View:
                 skin[y0:y1, x0:x1] = False
             for _ in range(4):                                       # past the fringe of loose hairs
                 skin[1:-1, 1:-1] = skin[1:-1, 1:-1] & skin[:-2, 1:-1] & skin[2:, 1:-1] & skin[1:-1, :-2] & skin[1:-1, 2:]
-            self.picture = filled(np.where(a <= .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4), skin)
+            a = filled(np.where(a <= .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4), skin)
+            grey = (a @ np.array([.2126, .7152, .0722], np.float32))[..., None]
+            self.picture = np.clip((grey + (a - grey) * self.rich) * self.shade, 0, 1).astype(np.float32)
         return self.picture
 
     def pixels(self, points):

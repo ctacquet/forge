@@ -8,8 +8,8 @@ import zlib
 
 import numpy as np
 
-SHAPES, TONES = 4, 5            # locks across the picture, and colours of each
-STRIP, LONG = 64, 256           # pixels of one
+SHAPES, TONES = 4, 4            # locks across the picture, and colours of each
+STRIP, LONG = 64, 256           # pixels of one; s&box wants a whole picture that is a power of two both ways
 
 
 def png(picture):
@@ -35,7 +35,7 @@ def locks(seed=2):
             root = r.uniform(.08, .92)
             tip = tips[np.abs(tips - root + r.normal(0, .15, 4)).argmin()] + r.normal(0, .05)
             x = np.clip(root + (tip - root) * t ** 1.6 * .8 + r.uniform(-.05, .05) * np.sin(t * r.uniform(2, 6)) * t, .03, .97) * w + k * w
-            end, start, thick = r.uniform(least, 1), r.uniform(0, .38) ** 1.2, r.uniform(1.5, 2.5) * fine      # no two roots level: a straight edge would show
+            end, start, thick = r.uniform(least, 1), r.uniform(0, .5), r.uniform(1.5, 2.5) * fine      # no two roots level: a straight edge would show
             half = thick / 2 * np.clip((end - t) / .5, 0, 1) ** .6 * np.clip((t - start) / .12, 0, 1)
             tone = r.choice((.6, .85, 1.0, 1.2, 1.7), p=(.2, .25, .25, .2, .1))
             for d in range(-6, 7):
@@ -49,7 +49,7 @@ def locks(seed=2):
     return np.where(a > .02, b / np.maximum(a, .02), row[:, None]), np.clip(a * 1.5, 0, 1)
 
 
-def picture(tones, root=.95, tip=1.55):
+def picture(tones, root=.7, tip=1.15):
     """The picture of all the cards, with its cover as a fourth channel. tones: TONES colours, 0 to 1, in light. root, tip: brighter towards the tip."""
     light, cover = locks()
     t = ((np.arange(LONG) + .5) / LONG)[:, None]
@@ -128,3 +128,11 @@ def palette(inks, turns=12):
         near = ((inks[:, None] - tones[None]) ** 2).sum(2).argmin(1)
         tones = np.array([inks[near == k].mean(0) if (near == k).any() else tones[k] for k in range(TONES)])
     return tones, ((inks[:, None] - tones[None]) ** 2).sum(2).argmin(1)
+
+
+def fewer(cards, one):
+    """(points, triangles) with one lock in so many, wider, for a model seen from afar."""
+    p, root = cards["points"].copy(), cards["root"]
+    mid = (p[0::2] + p[1::2]).repeat(2, 0) / 2
+    p = mid + (p - mid) * one ** .6
+    return p, cards["triangles"][root[cards["triangles"][:, 0]] % one == 0]

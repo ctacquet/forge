@@ -166,9 +166,10 @@ class Beast:
             limp = keyed(t, (0, 0), (.12, .15), (.62, .7), (.80, 1), (1, 1))
             drop = keyed(t, (0, 0), (.60, .4), (.72, 1.15), (.86, 1), (1, 1))
             said = {"body": ((math.degrees(a), 0, 0), (0, y, z)), "neck": (0, 10 * limp, 0), "head": (0, 12 * drop, 0), "hips": (0, -4 * limp, 0), "tail": (0, 18 * limp, 0)}
-            for s, more in (("l", 1), ("r", .55)):
-                said |= {f"arm_{s}": (0, -14 * limp * more, 0), f"fore_{s}": (0, -10 * limp * more, 0), f"hand_{s}": (0, 42 * limp * more, 0),
-                         f"thigh_{s}": (0, -12 * limp * more, 0), f"shin_{s}": (0, 16 * limp * more, 0), f"foot_{s}": (0, 14 * limp * more, 0)}
+            for s, more in (("l", 1), ("r", .7)):
+                sink = -17 * limp if s == "l" else 0                       # the legs on top hang down to the ground
+                said |= {f"arm_{s}": (sink, -14 * limp * more, 0), f"fore_{s}": (0, -10 * limp * more, 0), f"hand_{s}": (0, 42 * limp * more, 0),
+                         f"thigh_{s}": (sink, -12 * limp * more, 0), f"shin_{s}": (0, 16 * limp * more, 0), f"foot_{s}": (0, 14 * limp * more, 0)}
             return said
         self.add(name, seconds, pose)
 

@@ -223,7 +223,7 @@ def run():
             v = [[float(x) for x in line.split()[1:]] for line in said.splitlines() if line.startswith("v ")]
             self.near([max(p[2] for p in v), min(p[1] for p in v)], (1.25 * 39.37, .5 * 39.37), 1e-3)       # written y, z, x
             self.assertEqual(pack.solid_text(self.f, "k", "root").count("\nv "), 16)
-            made = pack.blocks("rigged.vmdl", key="k", folder="f", surface="wood", hair_mesh="", hair_material="", hair_shown="", each=[dict(bone="lid")])
+            made = pack.blocks("rigged.vmdl", key="k", folder="f", surface="wood", hair_mesh="", hair_material="", hair_shown="", lods="", each=[dict(bone="lid")])
             for words in ('"PhysicsHullFile"', '"HullPerElement"', 'import_scale = 1.0'):       # ModelPhysics leaves out a PhysicsMeshFile
                 self.assertIn(words, made[made.index("PhysicsShapeList"):])
 
