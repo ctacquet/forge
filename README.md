@@ -29,6 +29,20 @@ python ../forge rule "..."               note une correction, relue avant chaque
 D'ailleurs : `--project <dossier du .sbproj>`.
 Images dans `.forge/<nom>.png` du projet (ignoré par git) : deux vues, l'objet à côté d'un joueur de 1,8 m avec sa collision en orange, deux gros plans là où il y a le plus de détails, et la forme nue avec ses arêtes. Toujours les ouvrir : les contrôles ne jugent pas la beauté. Plusieurs variantes à la fois donnent aussi une planche `<nom>_variants.png`.
 
+## Demander un objet à une IA
+
+L'IA lit `AGENTS.md`, puis pose cinq questions au plus, avec une réponse proposée à chaque fois. Une demande qui dit déjà tout va plus vite. À copier, en changeant l'objet :
+
+> Avec Forge sbox, fais une caisse de munitions de l'armée, années 60, 30 × 15 × 19 cm. Métal vert, peinture usée aux coins, un peu de rouille en bas. Couvercle à charnière, poignée dessus, « CAL .50 » au pochoir sur le côté.
+
+Elle dit l'objet et son époque, sa taille, sa matière et son état (et où il est abîmé), puis les deux ou trois détails qui le font reconnaître. « Réaliste » ou « très détaillé » n'aident pas : dire ce qu'on doit voir.
+
+L'univers du jeu se donne une seule fois par projet ; ensuite, une ligne par objet suffit :
+
+```
+python ../forge rule --here "World: station de montagne abandonnée, années 70. Tout est usé et humide. Aucune vraie marque."
+```
+
 ## Comparer à une image de référence
 
 Une photo du vrai objet dans `ref/`, à côté de la recette, nommée `<recette>.<vue>.png` : `front`, `back`, `left`, `right` ou `top` (l'avant d'un objet est +x, sa gauche +y).
