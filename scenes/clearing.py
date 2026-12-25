@@ -5,7 +5,7 @@ def scene(s):
     camp = (0, 0)
     s.ground(size=70, hills=1.1, rim=7, flat=[(*camp, 4.6)], bare=.4)
     s.sky("sunrise")
-    s.put("chest", 1.2, .6, turn=200, clear=(.60, .95))
+    s.put("chest", 1.9, -.4, turn=200, clear=(.60, .95))
     s.put("jerrycan", .2, 1.5, turn=35)
     s.put("weapon_crate", -1.2, 1.4, turn=-15)
     s.put("barrel", -1.9, .2)
