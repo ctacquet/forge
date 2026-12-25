@@ -6,6 +6,7 @@ import math
 
 import numpy as np
 
+import fall
 import rig
 
 SIDES = (("l", 1), ("r", -1))
@@ -44,8 +45,9 @@ class Beast:
     """joints, each (x, y, z): hips, chest (where the spine ends), neck, head (where it turns), nose; tail: two points; hind and front: the
     left leg, (top, middle, ankle, sole), the right one being its mirror; or both, (left, right), for a finished model that stands with one ahead."""
 
-    def __init__(self, bones, hips, chest, neck, head, nose, tail, hind, front):
-        self.rig = bones
+    def __init__(self, bones, hips, chest, neck, head, nose, tail, hind, front, skin=None):
+        """skin: gives [(points, their bone or bones, soft)] when asked, for what lands on the ground; without it, the bones alone."""
+        self.rig, self.skin, self.tall = bones, skin, hips[2]
         hips, chest = np.array(hips, float), np.array(chest, float)
         middle = (hips + chest) / 2
         back, fore = middle + (hips - middle) * .3, middle + (chest - middle) * .3
@@ -155,28 +157,45 @@ class Beast:
                                "head": (8 * head, toss * .6 * head, 0), "tail": (0, -20 * abs(head), 0)}, {})
         self.add(name, seconds, pose)
 
-    def death(self, seconds=1.4, half=.2, name="death"):
-        """Its legs give way, it topples on its right side and lies there. half: half its width, so that it lies on the ground and not in it."""
-        foot = self.legs["hind_r"][2][3]
-        high, wide = self.middle[2], abs(foot[1])
+    def death(self, seconds=None):
+        """How it dies, worked out from its weight, its joints and the ground (fall.py), and not drawn: "death" where it stands, and "death_run", at the
+        speed of its run, when it has one. Both end on its right side. The bones go forward by themselves: the game stops moving the animal."""
+        points, links = self.surface()
+        self.tumble("death", fall.STANDING, {}, 0.0, seconds, points, links)
+        if "run" in self.speeds:
+            self.tumble("death_run", fall.RUNNING, self.rig.clips["run"].pose(.45), self.speeds["run"], seconds, points, links)
 
-        def pose(t):
-            fall = min(1, max(0, (t - .10) / .50)) ** 2                          # faster and faster, as things fall
-            back = 5 * math.sin(math.pi * min(1, max(0, (t - .60) / .16)))
-            a = math.radians(90 * fall - back)
-            # turns over its right feet, which stay where they are
-            z, y = wide * math.sin(a) + high * math.cos(a) - high + (half - wide) * fall, -(high * math.sin(a) - wide * math.cos(a) + wide)
-            limp = keyed(t, (0, 0), (.12, .15), (.62, .7), (.80, 1), (1, 1))
-            drop = keyed(t, (0, 0), (.60, .4), (.72, 1.15), (.86, 1), (1, 1))
-            said = {"body": ((math.degrees(a), 0, 0), (0, y, z)), "neck": (0, 10 * limp, 0), "head": (0, 12 * drop, 0), "hips": (0, -4 * limp, 0), "tail": (0, 18 * limp, 0)}
-            for s, more in (("l", 1), ("r", .7)):
-                sink = -17 * limp if s == "l" else 0                       # the legs on top hang down to the ground
-                said |= {f"arm_{s}": (sink, -14 * limp * more, 0), f"fore_{s}": (0, -10 * limp * more, 0), f"hand_{s}": (0, 42 * limp * more, 0),
-                         f"thigh_{s}": (sink, -12 * limp * more, 0), f"shin_{s}": (0, 16 * limp * more, 0), f"foot_{s}": (0, 14 * limp * more, 0)}
-            return said
-        self.add(name, seconds, pose)
+    def surface(self):
+        """(points of the skin, their weights), some thousands of them."""
+        points, links = [], []
+        for p, bone, soft in self.skin() if self.skin else ():
+            p = p[::max(1, math.ceil(len(p) / 6000))]
+            points.append(p)
+            links.append(self.rig.weights(p, np.zeros(len(p), int), [bone], soft=[soft]))
+        if not points:
+            return None, None
+        return np.concatenate(points), tuple(np.concatenate([a[k] for a in links]) for k in (0, 1))
+
+    def tumble(self, name, how, start, speed, seconds, points, links):
+        seconds = seconds or how["seconds"] * math.sqrt(self.tall / fall.TALL)
+        shots = round(seconds * rig.RATE) + 1
+        skin = {}
+        if points is not None:
+            most = links[0][np.arange(len(points)), links[1].argmax(1)]
+            skin = {self.rig.names[i]: points[most == i] for i in np.unique(most)}
+        one, made = fall.fallen(lambda: fall.Fall(self.rig, skin, Said(start), speed=speed, tall=self.tall), how, shots)
+        poses = one.poses(made)
+        if points is not None:                           # a skin that bends goes a little lower than the solid pieces that were dropped
+            deep = np.array([max(0.0, -self.rig.posed(points, links, Said(p), 0)[:, 2].min()) for p in poses])
+            near = np.arange(-4, 5)
+            most = np.array([deep[np.clip(i + near, 0, shots - 1)].max() for i in range(shots)])
+            pull = np.exp(-(near / 2.0) ** 2) / np.exp(-(near / 2.0) ** 2).sum()
+            for i, p in enumerate(poses):
+                turn, (x, y, z) = p["body"]
+                p["body"] = (turn, (x, y, z + float(pull @ most[np.clip(i + near, 0, shots - 1)])))
+        self.add(name, seconds, lambda t: poses[round(t * (shots - 1))])
 
     def play(self):
-        """The graph of an animal: the gaits by `move_groundspeed`, `b_attack` once, `b_dead` for good."""
+        """The graph of an animal: the gaits by `move_groundspeed`, `b_attack` once, `b_dead` for good, or `b_dead_run` when it was running."""
         ways = sorted(((s, n) for n, s in self.speeds.items()))
-        self.rig.graph = ("beast", [(n, s) for s, n in ways], "attack" if "attack" in self.said else None, "death" if "death" in self.said else None)
+        self.rig.graph = ("beast", [(n, s) for s, n in ways], *(n if n in self.said else None for n in ("attack", "death", "death_run")))

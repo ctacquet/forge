@@ -86,8 +86,10 @@ Des bandes étroites et découpées, posées sur la peau, qui prennent la couleu
 ```csharp
 Renderer.Animation.Parameters.Set( "move_groundspeed", vitesse );      // unités par seconde : la marche et la course se règlent seules
 Renderer.Animation.Parameters.Trigger( "b_attack" );                   // une fois ; Set( ..., true ) recommencerait sans fin
-Renderer.Animation.Parameters.Set( "b_dead", true );
+Renderer.Animation.Parameters.Set( "b_dead", true );               // touché debout ; en pleine course : "b_dead_run" à la place
 ```
+
+La mort n'est pas dessinée, elle est calculée (`fall.py`) : le poids de chaque os, les butées des articulations, les muscles qui lâchent l'un après l'autre et le sol. `b.death()` s'écrit après la peau (`f.part`), car l'animal tombe sur elle, et après `b.run(...)`, dont `death_run` part. Le corps avance dans l'animation même : au moment de la mort, le jeu arrête de déplacer l'animal. Le sol est supposé plat.
 
 ## 7. Regarder avant de montrer
 

@@ -135,7 +135,7 @@ def moving(project, key, clips, views):
     from PIL import Image
     said, lines = [], []
     for name, seconds in clips:
-        shots = [Image.open(p).convert("RGB") for p in sorted(views.glob(f"clip_{name}_*.png"))]
+        shots = [Image.open(p).convert("RGB") for p in sorted(views.glob(f"clip_{name}_[0-9]*.png"))]
         film = project.work / f"{key}_{name}.gif"
         shots[0].save(film, save_all=True, append_images=shots[1:], duration=round(seconds * 1000 / len(shots)), loop=0)
         lines.append([shots[round(i * (len(shots) - 1) / 5)] for i in range(6)])

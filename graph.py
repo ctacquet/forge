@@ -145,24 +145,24 @@ def paces(ways, step=1.45):
 def written(said, model, skel, clips):
     """The .ag of what a recipe asks. said: ("play", clip) or ("toggle", parameter, clip when it turns true, clip when it turns false),
     or ("gestures", [(parameter, clip)]) over the graph of the human,
-    or ("beast", [(clip, speed in metres per second)], clip of `b_attack` or None, clip of `b_dead` or None);
+    or ("beast", [(clip, speed in metres per second)], clip of `b_attack` or None, of `b_dead` or None, of `b_dead_run` or None);
     clips: name -> (its .anim, does it loop)."""
     g = Graph(model, skel)
     if said[0] == "play":
         return g.text(g.plays(*clips[said[1]]))
     if said[0] == "beast":
-        _, ways, attack, death = said
+        _, ways, attack, *deaths = said
         speed = g.boolean("move_groundspeed", "Float")
         gaits = [(name, clips[name][0], round(pace * fast * INCH, 1), round(fast, 3)) for name, pace, fast in paces(ways)]
         states, leads = [g.state("Move", g.blends(speed, gaits), 0, 0)], []
-        if death:
-            dead = g.boolean("b_dead")
-            states.append(g.state("Death", g.plays(clips[death][0]), 340, 240))
-            leads += [g.when("Move", "Death", dead), g.when("Death", "Move", dead, False, .4)]
+        ends = [(clip, title, g.boolean(asked)) for clip, title, asked in zip(deaths, ("Death", "DeathRun"), ("b_dead", "b_dead_run")) if clip]
+        for i, (clip, title, dead) in enumerate(ends):
+            states.append(g.state(title, g.plays(clips[clip][0]), 340, 240 + 140 * i))
+            leads += [g.when("Move", title, dead, seconds=.1), g.when(title, "Move", dead, False, .4)]
         if attack:
             asked = g.boolean("b_attack")
             states.append(g.state("Attack", g.plays(clips[attack][0]), 340, 0))
-            leads += [g.when("Move", "Attack", asked, seconds=.1), g.ends("Attack", "Move")] + ([g.when("Attack", "Death", dead)] if death else [])
+            leads += [g.when("Move", "Attack", asked, seconds=.1), g.ends("Attack", "Move")] + [g.when("Attack", title, dead) for _, title, dead in ends]
         return g.text(g.machine(states, leads))
     if said[0] == "gestures":
         asked = [g.boolean(p) for p, _ in said[1]]
