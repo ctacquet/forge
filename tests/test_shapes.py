@@ -203,6 +203,59 @@ def run():
                 with self.assertRaisesRegex(K.RecipeError, said):
                     f.load(**bad)
 
+        def test_scan(self):
+            """A fine ball, half red and half green, in two objects with a crumb beside it: light, at its size, its colours at the right place."""
+            import bmesh
+
+            import pack
+            f, folder = self.f, Path(self.folder.name)
+            for name, rgb, way in (("red", (1, 0, 0, 1), 1), ("green", (0, 1, 0, 1), -1)):
+                m = bpy.data.materials.new(name)
+                m.use_nodes = True
+                m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = rgb
+                m.node_tree.nodes["Principled BSDF"].inputs["Metallic"].default_value = float(way == 1)
+                bm = bmesh.new()
+                bmesh.ops.create_uvsphere(bm, u_segments=128, v_segments=64, radius=1)
+                bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 0), plane_no=(way, 0, 0), clear_inner=True)
+                if way == 1:
+                    bmesh.ops.create_cube(bm, size=.01)
+                me = bpy.data.meshes.new(name)
+                bm.to_mesh(me)
+                bm.free()
+                me.materials.append(m)
+                K.link(me, name)
+            bpy.ops.export_scene.gltf(filepath=str(folder / "ball.glb"))
+            for o in list(bpy.data.objects):
+                bpy.data.objects.remove(o)
+            s = f.scan("ball.glb", 3, tris=600, at=(5, 0, 1))
+            self.near(s.box()[0], (3.5, -1.5, 1), .03)
+            self.near(s.box()[1], (6.5, 1.5, 4), .03)
+            self.assertEqual((s.leaks(), len(bpy.data.objects)), (0, 0))
+            self.assertLessEqual(len(K.triangles(s)), 600)
+            self.near(f.scan("ball.glb", (1, 2, 4), tris=600).size(), (1, 2, 4), .05)
+            with self.assertRaisesRegex(K.RecipeError, "goes with"):
+                f.part(s, "paint")
+            f.part(s, "scan")
+            f.part(f.box(1, 1, 1, at=(5, 0, 0)), "wood")
+            ob, materials = pack.assemble(f, "ball", .01, True)
+            pack.unwrap(ob, 256)
+            pack.bake(ob, materials, folder, "ball", 256, ["color", "normal", "metal"])
+            import numpy as np
+            pixels = {w: np.array(bpy.data.images.load(str(folder / f"ball_{w}.png")).pixels).reshape(256, 256, 4) for w in ("color", "normal", "metal")}
+            seen = 0
+            for p in ob.data.polygons:
+                if p.center.z > 1.2 and abs(p.center.x - 5) > .3:
+                    u, v = sum((ob.data.uv_layers["UVMap"].data[i].uv for i in p.loop_indices), ob.data.uv_layers["UVMap"].data[0].uv * 0) / 3
+                    at, front = (int(v * 256), int(u * 256)), p.center.x > 5
+                    seen += 1
+                    self.near(pixels["color"][at][:3], (front, not front, 0), .1)
+                    self.near(pixels["metal"][at][:1], (front,), .1)
+                    self.assertGreater(pixels["normal"][at][2], .8)              # close to its own surface everywhere, none turned over
+            self.assertGreater(seen, 200)
+            f.parts[0]["solid"].move(x=2)
+            with self.assertRaisesRegex(K.RecipeError, "moved or bent"):
+                pack.assemble(f, "ball", .01, False)
+
         def test_repair(self):
             import bmesh
             s = self.f.box(1, 1, 1)

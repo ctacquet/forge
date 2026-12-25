@@ -18,6 +18,22 @@ One line per correction the person made, written as what to do next time. Read b
 """
 
 
+def tripo(answer=None, file=None):
+    """Whether the person at this computer uses Tripo with Forge sbox: "yes", "no", or None when nobody asked yet. answer: "yes", "no", or "forget".
+    Kept in their own folder: it is about their subscription, not about a project, and other people who work on it have their own answer."""
+    file = Path(file or Path.home() / ".forge-sbox.json")
+    try:
+        said = json.loads(file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        said = {}
+    if answer:
+        said.pop("tripo", None)
+        if answer != "forget":
+            said["tripo"] = answer
+        file.write_text(json.dumps(said, indent=2) + "\n", encoding="utf-8")
+    return said.get("tripo") if said.get("tripo") in ("yes", "no") else None
+
+
 def load(path):
     spec = importlib.util.spec_from_file_location("recipe_" + Path(path).stem, path)
     module = importlib.util.module_from_spec(spec)

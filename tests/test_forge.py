@@ -224,6 +224,18 @@ class Forge(unittest.TestCase):
         with self.assertRaises(SystemExit):
             common.Project(root)
 
+    def test_tripo(self):
+        """Nobody asked, yes, no, forgotten; a broken file counts as nobody asked, and what else it holds stays."""
+        file = Path(self.folder.name) / "me.json"
+        self.assertIsNone(common.tripo(file=file))
+        self.assertFalse(file.exists())
+        file.write_text('{"other": 1}')
+        for answer, after in (("yes", "yes"), ("no", "no"), ("forget", None)):
+            self.assertEqual((common.tripo(answer, file), common.tripo(file=file)), (after, after))
+        self.assertEqual(file.read_text().split(), ["{", '"other":', "1", "}"])
+        file.write_text("{broken")
+        self.assertIsNone(common.tripo(file=file))
+
     def test_templates(self):
         """Every blank of a template is one that pack.write fills."""
         more = {"rigged.vmdl": dict(bone="b", hair_mesh="", hair_material="", hair_shown="", lods="")}

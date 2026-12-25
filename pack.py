@@ -16,6 +16,7 @@ import graph
 import hair
 import looks
 import person
+import scan
 import views
 from kit import RecipeError, link
 from rig import INCH
@@ -105,13 +106,18 @@ def assemble(kit, key, width, baked, metal=True, seed=0):
         kind = (look, tuple(id(m) for m in mine), id(p["views"]))
         if p["look"] not in looks.LOOKS:
             raise RecipeError(f"unknown look {p['look']}: {', '.join(looks.LOOKS)}")
-        if kind not in made:
+        if p["look"] == "scan":
+            if scan.astray(p["solid"]):
+                raise RecipeError(f"{p['name']}: moved or bent after f.scan(...), its textures would miss it: place it there, with turn= and at=")
+        elif kind not in made:
             made[kind] = looks.material(key, *look, width, len(made) * 3.7 + seed * 11.3, metal, min(.3, max(.03, size * .15)), mine, p["views"]) if baked else plain(key, *look, marks=mine, seen=p["views"])
-        me.materials.clear()
-        me.materials.append(made[kind])
         while me.uv_layers:
             me.uv_layers.remove(me.uv_layers[0])
         me.uv_layers.new(name="UVMap")
+        if p["look"] == "scan":                              # each one has its own pictures
+            made[i] = scan.wear(ob, p["solid"], key, baked, metal, min(.3, max(.03, size * .15)), mine)
+        me.materials.clear()
+        me.materials.append(made[i if p["look"] == "scan" else kind])
         # wood: the grain runs along the piece's own long side, and no two boards are the same
         v = np.empty(len(me.vertices) * 3)
         me.vertices.foreach_get("co", v)
@@ -134,6 +140,7 @@ def assemble(kit, key, width, baked, metal=True, seed=0):
         bpy.ops.object.join()
     ob = bpy.context.view_layer.objects.active
     ob.name = key
+    ob.data.uv_layers.active = ob.data.uv_layers["UVMap"]
     m = ob.modifiers.new("flat", "WEIGHTED_NORMAL")     # broad faces stay flat beside their bevels
     m.keep_sharp = True
     bpy.ops.object.modifier_apply(modifier="flat")

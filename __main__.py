@@ -6,6 +6,7 @@
   python <forge> scene clearing         a place to walk in, from scenes/*.py: ground, grass, light, weather, and the models made before
   python <forge> list                   the recipes and their variants
   python <forge> rule "..."             records a correction for every project (--here: for this one only); without text, prints them all
+  python <forge> tripo [yes|no|forget]  whether you use Tripo (optional, paid) for the shapes Forge sbox cannot build; without a word, says what is saved
 
 A variant is <recipe>:<variant>, and <recipe>:all makes the recipe and each of them. With pictures of the real thing in ref/ beside the recipe,
 `look` and `make` also measure the difference and write a brief for a reviewer; --fresh counts the tries from one again.
@@ -33,6 +34,14 @@ from common import Project  # noqa: E402
 
 
 PASSED = ("SIZE", "DENSITY", "SURFACE", "WEAR_WIDTH", "CLOSE", "WEARS")      # settings Blender needs
+
+
+TRIPO = {
+    None: "Tripo: not asked yet. It is optional: everything else works without it. Ask the person once whether they have a Tripo subscription and want to use it, "
+          "then save the answer: `tripo yes` or `tripo no`.",
+    "no": "Tripo: no. Do not propose it again. `tripo yes` changes that.",
+    "yes": "Tripo: yes. For a shape Forge sbox cannot build, or when the person asks for it: AGENTS.md, \"A finished model, and Tripo\". Each model costs them credits: say how many first.",
+}
 
 
 def report(name, info, errors, warnings):
@@ -193,7 +202,7 @@ def check(project, names):
 
 def main(args):
     ap = argparse.ArgumentParser(prog="forge", usage=__doc__)
-    ap.add_argument("order", choices=("look", "make", "scene", "check", "list", "rule"))
+    ap.add_argument("order", choices=("look", "make", "scene", "check", "list", "rule", "tripo"))
     ap.add_argument("names", nargs="*")
     for option in ("--project", "--config", "--out"):
         ap.add_argument(option)
@@ -211,6 +220,11 @@ def main(args):
         if a.names:
             print(f"written in {project.add_rule(' '.join(a.names), a.here)}")
         print("\n".join(project.rules()) or "no rule yet")
+        return False
+    if a.order == "tripo":
+        if a.names not in ([], ["yes"], ["no"], ["forget"]):
+            sys.exit("tripo yes, tripo no or tripo forget")
+        print(TRIPO[common.tripo(*a.names)])
         return False
     if a.order == "check":
         return check(project, a.names)
