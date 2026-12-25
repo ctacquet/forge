@@ -132,6 +132,7 @@ figure{margin:0}figcaption{font-size:15px;margin-top:8px;line-height:1.35}
 #chest{aspect-ratio:1}#chest .tag{top:1%}#moves p.gap{margin-top:22px}.mid{justify-content:center;margin-top:8px}
 .jobs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(28px,3vw,44px) clamp(20px,3vw,40px);margin-top:clamp(28px,3vw,44px)}
 .jobs a{text-decoration:none;display:flex;flex-direction:column;align-items:flex-start}.jobs img{width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;border-radius:10px;margin-bottom:14px;transition:transform .4s var(--ease)}.jobs a:hover img{transform:translateY(-5px)}.jobs a:hover h3{text-decoration:underline}
+.jobs [src*=contour]{object-fit:contain;background:var(--kaki);padding:12px}
 .jobs p{margin-bottom:10px;font-size:16px}.jobs code{margin-top:auto;background:var(--kaki);border-radius:5px;padding:4px 9px}
 
 /* markings */
