@@ -203,7 +203,7 @@ class Forge(unittest.TestCase):
                 common.variant(module, name, which)
             tree = ast.parse(path.read_text(encoding="utf-8"))
             names = {t.id for n in tree.body if isinstance(n, ast.Assign) for t in n.targets} | {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
-            self.assertTrue(ast.get_docstring(tree) and {"SIZE", "TRIS", "make"} <= names, path.name)
+            self.assertTrue(ast.get_docstring(tree) and {"TRIS", "make"} <= names and names & {"SIZE", "WEARS"}, path.name)
 
     def test_project(self):
         """Found from a folder inside it; its settings, its own recipes and its own surfaces count."""

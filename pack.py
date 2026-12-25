@@ -323,7 +323,7 @@ def solid_text(kit, key, bone=None):
     if not kit.hulls:
         box = [p["solid"].box() for p in kit.parts]
         lo, hi = [min(b[0][i] for b in box) for i in range(3)], [max(b[1][i] for b in box) for i in range(3)]
-        kit.hull(kit.box(*(b - a for a, b in zip(lo, hi)), at=((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2])))
+        kit.hull(kit.box(*(b - a for a, b in zip(lo, hi)), at=((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2])), bone="pelvis" if kit.wearer else "root")
     v, f = [], []
     for s, mine in zip(kit.hulls, kit.hull_bones):
         if bone and mine != bone:

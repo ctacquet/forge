@@ -103,9 +103,9 @@ class Rig:
     def group(self, name):
         """The bone, itself or above it, that comes apart from the rest: what is hidden by another group shows when it moves."""
         i = self.index(name)
-        while i and not self.apart[i]:
+        while i > 0 and not self.apart[i]:
             i = self.up[i]
-        return i
+        return max(i, 0)                                 # a body may have several roots: they are one piece
 
     def local(self, clip=None, t=0.0):
         """(places, turns) of each bone in its parent."""

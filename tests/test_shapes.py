@@ -227,6 +227,28 @@ def run():
             for words in ('"PhysicsHullFile"', '"HullPerElement"', 'import_scale = 1.0'):       # ModelPhysics leaves out a PhysicsMeshFile
                 self.assertIn(words, made[made.index("PhysicsShapeList"):])
 
+        def test_dressed(self):
+            """On a stand-in for the human of s&box: its bones are read back, a garment is closed and off the skin, a hand goes where it is told."""
+            sys.path.insert(0, str(ROOT / "tests"))
+            import dummy
+            import numpy as np
+            import person
+            body = Path(self.folder.name) / person.BODY
+            body.parent.mkdir(parents=True)
+            said = dummy.write(body)
+            f = K.Kit(1, Path(self.folder.name), self.folder.name)
+            him = f.person()
+            for name, _, at in said:
+                self.near(him.at(name), at, 1e-4)
+            shirt = f.cloth("torso", "arms", "legs", cuts=[((0, 0, .9), (0, 0, -1)), ((0, 0, 1.45), (0, 0, 1)), *(him.across(f"arm_lower_{s}", f"hand_{s}", .5) for s in "LR")], gap=.01)
+            self.assertEqual(shirt.leaks(), 0)
+            self.near([shirt.box()[0][2], shirt.box()[1][2]], (.9, 1.45), .03)
+            him.gesture("point", 1, [(0, {}), (.5, dict(right=(.40, -.2, 1.4))), (1, {})])
+            self.near(f.rig.world(f.rig.clips["point"], .5)[0][f.rig.index("hand_R")], (.40, -.2, 1.4), .004)
+            with self.assertRaises(Exception):
+                him.gesture("far", 1, [(0, dict(right=(2, 0, 1)))])
+            self.assertTrue(np.isfinite(him.points).all())
+
         def test_drawing(self):
             """A box in front of a smaller one: from the front the small one is all dashed; the sizes are said."""
             import drawing
