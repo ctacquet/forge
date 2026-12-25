@@ -48,24 +48,27 @@ def make(f):
     for s, side in ((1, "l"), (-1, "r")):
         # the ball, its iris and its pupil are shapes: painted, they would be a dozen pixels
         def seen(part):                                 # looks sideways, a little ahead
-            part.rot(-90, 0, 0).rot(0, 0, -18).move(.4680, .0865, .7045)
+            part.rot(-90, 0, 0).rot(0, 0, -18).move(.4680, .0835, .7045)
             return part if s > 0 else part.mirrored("y")
         f.part(seen(f.lathe([(0, -.0165), (.0117, -.0117), (.0165, 0), (.0117, .0117), (0, .0165)], 20, name="eye").copy()), "plastic", colour="120b08", wear=0, dirt=0, smooth=80, bone="head")
-        f.part(seen(f.lathe([(0, .008), (.0112, .0122), (.0108, .0129), (0, .0171)], 20, name="iris")), "plastic", colour="4e2a14", wear=0, dirt=0, smooth=80, bone="head")
-        f.part(seen(f.lathe([(0, .010), (.0056, .0152), (.0054, .0159), (0, .0177)], 16, name="pupil")), "plastic", colour="050404", wear=0, dirt=0, smooth=80, bone="head")
-        for high, r in ((1, .0068), (-1, .0050)):       # lids, close enough to cover the iris above and below
-            arc = [(.0162 * math.cos(a), high * .0098 * math.sin(a)) for a in (math.pi * k / 10 for k in range(11))]
-            f.part(seen(f.tube([(x, -y, (.0180 ** 2 - x * x - y * y) ** .5 - .001) for x, y in arc], r, 8, cap="round", name="lid")), "hide", colour="2c2422", wear=0, dirt=0, smooth=80, bone="head")
+        f.part(seen(f.lathe([(0, .008), (.0112, .0122), (.0108, .0129), (0, .0171)], 20, name="iris")), "plastic", colour="2a130a", wear=0, dirt=0, smooth=80, bone="head")
+        f.part(seen(f.lathe([(0, .010), (.0066, .0148), (.0064, .0156), (0, .0176)], 16, name="pupil")), "plastic", colour="050404", wear=0, dirt=0, smooth=80, bone="head")
+        # the skin round it, with the slit between the lids, finer than the rest and painted with it
+        lids = f.flesh(L((.434, .078, .704, .009, .004, .020), (.452, .083, .7045, .018, .0105, .020), (.469, .0845, .7045, .0215, .0135, .020), (.486, .082, .704, .018, .0100, .020), (.504, .076, .703, .009, .004, .020), toward=(0, 1, 0)),
+                       L((.4530, .100, .7035, .0012, .02, .024), (.4600, .100, .7050, .0056, .02, .024), (.4690, .100, .7055, .0070, .02, .024), (.4790, .100, .7040, .0053, .02, .024), (.4860, .100, .7010, .0012, .02, .024), toward=(0, 1, 0), round=.003, cut=True),
+                       round=.004, voxel=.0028, tris=1600, name="lids")
+        f.part(lids.cut(f.box(2, 1, 2, at=(0, -s * .5, 0))), "picture", views=skins[1:3], wear=0, dirt=0, smooth=80, follow="skin")
         out = (.66, .75, .1)
-        ear = f.flesh(L((.340, .090, .735, .040, .030, .034), (.345, .115, .775, .048, .030, .030), (.345, .138, .815, .070, .018, .020), (.350, .163, .858, .073, .013, .015), (.356, .182, .898, .050, .008, .010), (.360, .196, .932, .014, .005, .006), toward=out),
+        ear = f.flesh(L((.336, .066, .690, .036, .030, .034), (.340, .090, .735, .042, .030, .034), (.345, .115, .775, .048, .030, .030), (.345, .138, .815, .070, .018, .020), (.350, .163, .858, .073, .013, .015), (.356, .182, .898, .050, .008, .010), (.360, .196, .932, .014, .005, .006), toward=out),
                       L((.361, .156, .810, .030, .014, .014), (.366, .181, .858, .052, .017, .017), (.370, .198, .898, .034, .013, .013), toward=out, round=.01, cut=True), round=.02, voxel=.005, tris=1400, name=f"ear_{side}")
-        f.part(ear.cut(f.box(2, 1, 2, at=(0, -s * .5, 0))), "picture", views=skins[1:3], wear=0, dirt=0, smooth=80, bone="head")
+        f.part(ear.cut(f.box(2, 1, 2, at=(0, -s * .5, 0))), "picture", views=skins[1:3], wear=0, dirt=0, smooth=80, follow="skin")
         f.part(f.tube([(.592, s * .060, .492), (.602, s * .074, .499), (.608, s * .086, .514), (.605, s * .093, .532), (.596, s * .097, .549)], [.009, .010, .009, .006, .0015], 16, name="tusk"), "horn", colour="e0d5b6", wear=0, dirt=.2, smooth=80, bone="head")
         for x, last in ((-.655, "foot"), (.085, "hand")):
-            for y in (-.018, .018):
-                toe = f.outline([(-.030, 0), (.058, 0), (.052, .010), (.016, .050), (-.026, .044)], .031, at=(x, s * .108 + y, 0), name="hoof").bevel(.011, 3)
-                f.part(toe, "horn", colour="332b25", wear=.1, dirt=.5, smooth=60, bone=f"{last}_{side}")
-                f.part(f.tube([(x - .030, s * .108 + y * 1.2, .075), (x - .052, s * .108 + y * 1.4, .040)], [.011, .004], 8, cap="round", name="dew"), "horn", colour="332b25", wear=0, dirt=.5, smooth=60, bone=f"{last}_{side}")
+            toes = f.flesh(*(L((x - .026, .108 + y, .020, .013, .020, .022), (x + .004, .108 + y, .020, .0155, .026, .022), (x + .034, .108 + y * .95, .012, .0125, .017, .014), (x + .056, .108 + y * .8, .005, .006, .006, .007), round=.002, end=.006)
+                             for y in (-.0175, .0175)),
+                           *(L((x - .024, .108 + y, .078, .010, .010, .010), (x - .040, .108 + y * 1.15, .058, .008, .008, .008), (x - .050, .108 + y * 1.25, .040, .003, .003, .003), round=.004) for y in (-.020, .020)),
+                           round=.004, voxel=.0045, tris=1500, name="hooves")
+            f.part(toes.cut(f.box(2, 1, 2, at=(0, -s * .5, 0)), f.box(4, 4, 1, at=(0, 0, -1))), "horn", colour="332b25", wear=0, dirt=.5, smooth=60, bone=f"{last}_{side}")
     f.part(f.tube([(-.725, 0, .675), (-.765, 0, .640), (-.795, 0, .55), (-.80, 0, .45)], [.022, .016, .011, .008], 8, name="tail"), "fur", colour="3a2e25", wear=0, dirt=0, smooth=80, bone=("hips", "tail"))
 
     # bristles: the back, the crest of the spine, the head, fringes under the jaw, the belly and behind the legs, the tail
