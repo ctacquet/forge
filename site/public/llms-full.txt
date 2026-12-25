@@ -1,0 +1,358 @@
+# Forge sbox: guide for AI assistants
+
+Forge sbox turns a short Python recipe into a static prop for s&box: shape, five baked textures with wear, collision, distance versions, `.vmdl` and `.vmat`. It drives Blender without a window. MIT licence: the tool, its example recipes and the props it makes may be used in commercial games.
+
+It makes fixed objects built from parts (crates, cans, barrels, furniture, pumps, sandbags). It does not make animated things, held weapons, or sculpted shapes such as faces and animals. Say so rather than trying.
+
+`README.md` (in French) holds every detail. This file is enough for most props.
+
+## Install
+
+1. Blender (tried with 5.2) and Python 3.10 or newer. On Windows the newest Blender in `Program Files` is found by itself; elsewhere set the `BLENDER` variable to the program. Ask the person before installing Blender.
+2. Put the `forge-sbox` folder beside the s&box project, not inside it.
+3. `pip install -r ../forge-sbox/requirements.txt` (numpy, scipy, Pillow).
+4. Try it from the project's folder: `python ../forge-sbox look weapon_crate`.
+
+## Commands
+
+Run them from the s&box project (the folder that holds the `.sbproj`), or add `--project <folder>`.
+
+| Command | Does |
+|---|---|
+| `python ../forge-sbox list` | the recipes and their variants |
+| `python ../forge-sbox look NAME` | shape, checks and picture, no textures, nothing written in `Assets`; under a minute |
+| `python ../forge-sbox look NAME --draw` | also a dimensioned drawing, `.forge/NAME.svg` |
+| `python ../forge-sbox make NAME` | everything, written in `Assets/models/props/NAME/`; a few minutes |
+| `python ../forge-sbox make NAME:VARIANT` | one variant; `NAME:all` for the recipe and all of them |
+| `python ../forge-sbox make NAME --out FOLDER` | the same, elsewhere |
+| `python ../forge-sbox check` | checks the models of the project, without Blender |
+| `python ../forge-sbox rule "..."` | records a correction from the person; without text, prints them all |
+
+The exit code is 1 when a model has an error. The picture is `.forge/NAME.png` in the project.
+
+## How to work
+
+1. Ask for, or look up, the real dimensions of the object. If the person has a flat photo without perspective, save it as `forge/ref/NAME.front.png` (or `back`, `left`, `right`, `top`): `look` then measures the difference and says where it is.
+2. Write `SIZE` and the `PARTS` list first, then the shapes, in `forge/NAME.py` of the s&box project.
+3. Run `look`. Correct every error, starting with the first. Then **open the picture and look at it**: the checks do not judge beauty. Compare the proportions, look for parts that float, sharp edges without a bevel, and shapes that are too plain.
+4. After three tries, show the person the picture instead of going on.
+5. `make` replaces the model of the same name in `Assets`, which may reach players at the next publication. Run it when the person agrees with the shape. Then open the picture again: it now shows the textures.
+6. When the person corrects something, record it at once with `rule`, written as what to do next time: `rule "Handles are round, never square"`.
+
+## Write a recipe
+
+Metres. x forward, y left, z up, standing on z = 0. The first line says what the object is.
+
+```python
+"""Small ammo box."""
+SIZE = (.30, .15, .19)      # checked: the model must measure this
+TRIS = 1500                 # budget; over it is a warning
+SURFACE = "metal"           # sound of steps and bullets: a surface s&box knows
+DENSITY = 900               # texture pixels per metre (700 by default)
+PARTS = [                   # name, how many, size of one, middle of them all, colour, look
+    ("body", 1, (.30, .15, .17), (0, 0, .085), "4a5238", "paint"),
+    ("lid", 1, (.30, .15, .03), (0, 0, .175), "4a5238", "paint"),
+]
+VARIANTS = {"sand": dict(colour="a8916c")}      # small letters go to make(), capitals replace a setting
+
+
+def make(f, colour="4a5238"):
+    body = f.box(.30, .15, .17).bevel(.006, 2)
+    body.cut(f.box(.2, .02, .05, at=(0, .075, .06)))
+    f.part(body, "paint", colour, wear=.6, rust=.3, name="body", on="ground")
+    f.part(f.box(.30, .15, .03, at=(0, 0, .16)).bevel(.004), "paint", colour, wear=.8, name="lid", on="body")
+    f.mark("CAL .50", (0, .075, .134), "left", height=.024)
+    f.hull(f.box(.30, .15, .19))
+```
+
+### Shapes (they return a solid)
+
+- `f.box(sx, sy, sz, at=)`: `at` is the middle of its foot. `f.cyl(r, h, at=, axis="z", r2=, segs=24)`: it stands on `at`, along the axis.
+- `f.lathe([(radius, height), ...], segs)`: a profile turned round z.
+- `f.outline(points or sketch, depth, at=, plane="xz")`: a flat outline given a thickness. `xz` seen from the side, `xy` from above, `yz` from the front.
+- `f.tube(path, r, segs, bend=, cap="flat")`, `f.sweep(sketch, path, bend=, closed=)`: a round bar, or a profile, along points.
+- Ready-made: `f.barrel`, `f.rope`, `f.basket` (each returns several lists of solids), `f.sack`, `f.tarp`, `f.cover`.
+- `f.scatter(small, on, count, gap=, sink=)`: copies strewn over a surface.
+- `f.load("part.glb", scale=)`: a shape from `forge/ref/`. Check its licence.
+- Flat sketches: `f.rect2d(w, h, r=)`, `circle2d(r)`, `ellipse2d`, `slot2d`, `regpoly2d(n, r)`, `poly2d(*points)`, with `.cut .add .intersect .fillet .chamfer .offset .move .rot`.
+
+### Moves on a solid (they change it and return it)
+
+`move(x, y, z)`, `rot(x, y, z)` in degrees, `scale`, `mirrored("y")`, `at((x, y, z, yaw), ...)` for copies, `bevel(width, segs, edges)`, `grid(step)` then `warp(fn)`, `dent(...)` or `noise(amount, scale)`, `shear(angle)`, `decimate(tris)`, `cut(others)`, `add(others)`, and `smooth_add / smooth_cut / smooth_intersect(other, r=.03)` for a rounded join. `copy()` first to keep the original. Give all the cuts together, `cut(list)`: much faster.
+
+### Parts, markings, collision
+
+- `f.part(solids, look, colour, wear=.5, dirt=.5, rust=0, name=, on=)`: looks are `paint steel gunmetal rust wood plastic rubber cloth concrete`. `on` names what holds it (a part, several, or `"ground"`); a gap over 1 mm is an error.
+- `f.mark("TEXT", at, facing, height=)`: stencilled in the texture. `at` is its middle, on the surface; `facing` is `front back left right top`. A logo: `f.mark(image="logo.png", ...)`, the file in `forge/ref/`.
+- `f.hull(...)`: the collision, one convex shape per solid. Keep to a few boxes.
+- `assert f.clearance(a, b) > .002, "message"`; `f.swing_clear(a, b, origin, axis, deg)` and `f.slide_clear(a, b, way, dist)` give the smallest gap during a movement.
+
+### What makes a prop look right
+
+- Bevel nearly every edge (2 to 6 mm on metal, 4 mm on boards): light catches it and wear settles there.
+- Real objects are made of parts: seams, rims, bolts, hinges, battens. Model those, and leave the grain and scratches to the textures.
+- Boards and bags are never identical: use `f.random` for differences of a millimetre or two.
+- Two surfaces in the same plane flicker: move one by a millimetre.
+- Good examples to read before starting: `recipes/weapon_crate.py` (boards and `PARTS`), `recipes/jerrycan.py` (sheet metal), `recipes/water_pump.py` (joined shapes, sketches), `recipes/barrel.py` (ready-made shapes), `recipes/sandbag_wall.py`.
+
+## Errors
+
+| Message | Meaning |
+|---|---|
+| `touches nothing` | a piece in mid-air |
+| `stands ... mm off` | a part does not reach the one that holds it |
+| `flickers` | two surfaces in the same place |
+| `inside out` | a piece turned the wrong way |
+| `meant` | wrong size compared with `SIZE` |
+| `PARTS: no ...` | a planned part is missing |
+| `marking ... falls on the model` | a marking beside the object |
+| `the cut by ... removes nothing` | the cutting shape misses |
+| `the result leaks` | two shapes share a face: move one by a millimetre |
+
+Warnings (too many triangles, stretched texture, collision far from the drawing) are worth reading, but do not stop anything.
+
+## Project settings
+
+Optional `forge.json` beside the `.sbproj`: `folder` (where models go, `models/props` by default), `prefix` (start of the names), `material` (your own `.vmat` template), `metal` (`false` if your shader ignores metal), `recipes` (`forge` by default). See `examples/own_shader/`.
+
+In s&box, look at the prop in a scene with a sky: without reflections, metal is black.
+
+# Complete recipes
+
+## recipes/barrel.py
+
+```python
+"""Wooden barrel: oak staves, iron hoops, a rope round its belly."""
+SIZE = (.64, .64, .88)
+TRIS = 9000
+SURFACE = "wood"
+DENSITY = 620
+VARIANTS = {"plain": dict(rope=False, SIZE=(.612, .612, .88)), "old": dict(colour="6b6153", wear=.9, rust=.9, SEED=1)}
+
+
+def make(f, colour="80593a", wear=.6, rust=.5, rope=True):
+    r, h, belly = .26, .88, 1.16
+    staves, hoops, heads = f.barrel(r, h, belly)
+    f.part(staves, "wood", colour, wear=wear, name="staves", on="ground")
+    f.part(heads, "wood", colour, wear=wear * .6, dirt=.8, name="heads", on="staves")
+    f.part(hoops, "steel", "4d4e4c", wear=.5, rust=rust, name="hoops", on="staves")
+    if rope:
+        for z in (.425, .447):
+            n = 36
+            turn = [((r * belly + .0065) * f.math.cos(2 * f.math.pi * i / n), (r * belly + .0065) * f.math.sin(2 * f.math.pi * i / n), z) for i in range(n + 1)]
+            f.part(f.rope(turn, .010, segs=5, step=.024), "cloth", "a08c62", wear=.2, name="rope", on="staves")
+    f.hull(f.lathe([(r, 0), (r * 1.11, h * .22), (r * belly, h * .5), (r * 1.11, h * .78), (r, h)], 16))
+```
+
+## recipes/jerrycan.py
+
+```python
+"""20 litre jerrycan, green paint chipped to the metal."""
+SIZE = (.345, .165, .470)
+TRIS = 7000
+SURFACE = "metal"
+DENSITY = 1100
+CLOSE = [(.02, .0825, .34, .2), (.13, 0, .42, .16)]
+VARIANTS = {"sand": dict(colour="a8916c", wear=.6, rust=.45), "rusty": dict(colour="59604a", wear=.8, rust=1.0, SEED=2), "red": dict(colour="8c2a20", wear=.5, rust=.25, SEED=1)}
+
+# written before the shapes: name, how many, size of one, middle of them all, colour, look
+PARTS = [
+    ("body", 1, (.340, .165, .464), (.000, .000, .235), "4a5238", "paint"),
+    ("seam", 1, (.345, .005, .470), (.000, .000, .235), "4a5238", "paint"),
+    ("handle", 3, (.207, .017, .071), (-.007, .000, .431), "4a5238", "paint"),
+    ("neck", 2, (.052, .050, .041), (.133, .000, .399), "4a5238", "paint"),
+    ("cap", 1, (.051, .049, .041), (.146, .000, .423), "55554f", "steel"),
+    ("cheek", 2, (.084, .003, .047), (.130, .000, .426), "55554f", "steel"),
+    ("lid", 1, (.071, .054, .036), (.135, .000, .432), "55554f", "steel"),
+    ("pin", 1, (.008, .064, .008), (.156, .000, .414), "55554f", "steel"),
+    ("hinge", 1, (.025, .024, .052), (.095, .000, .423), "55554f", "steel"),
+    ("lever", 1, (.058, .022, .038), (.147, .000, .431), "55554f", "steel"),
+]
+
+
+def make(f, colour="4a5238", wear=.55, rust=.35, words="FUEL 20 L"):
+    paint = dict(look="paint", colour=colour)
+    side = [(-.170, .003), (.170, .003), (.170, .362), (.092, .406), (-.048, .407), (-.0785, .449), (-.100, .467), (-.150, .467), (-.170, .440)]
+
+    def corners(solid):                                                     # wide at the foot in front, tighter elsewhere
+        def across(e):
+            return abs(e.verts[0].co.x - e.verts[1].co.x) + abs(e.verts[0].co.z - e.verts[1].co.z) < 1e-5
+        solid.bevel(.045, 6, lambda e: across(e) and e.verts[0].co.z < .01 and e.verts[0].co.x > .1)
+        return solid.bevel(.028, 5, lambda e: across(e) and e.calc_face_angle(0) > .3)
+    round_ = corners(f.outline(side, .165, name="body"))
+    body = round_.bevel(.012, 3, lambda e: all(abs(abs(v.co.y) - .0825) < 1e-4 for v in e.verts))
+    for s in (-1, 1):                                                       # the pressed cross and its middle panel
+        press = f.box(.123, .012, .153, name="cross").move(.013, 0, .1225).bevel(.018, 3, "y")
+        for (x0, z0), (x1, z1) in (((.156, .332), (.060, .268)), ((-.147, .404), (-.050, .262)), ((.142, .040), (.062, .142)), ((-.144, .050), (-.040, .138))):
+            dx, dz = x1 - x0, z1 - z0
+            n = f.math.hypot(dx, dz)
+            ux, uz = -dz / n * .012, dx / n * .012
+            xm, zm = x0 + dx * .4, z0 + dz * .4
+            arm = f.outline([(x0 + ux * .4, z0 + uz * .4), (xm + ux * .75, zm + uz * .75), (x1 + ux, z1 + uz),
+                             (x1 - ux, z1 - uz), (xm - ux * .75, zm - uz * .75), (x0 - ux * .4, z0 - uz * .4)], .012, name="arm")
+            arm.warp(lambda x, y, z, a=x0, b=z0: (x, y * (.12 if f.math.hypot(x - a, z - b) < .008 else 1), z))      # it fades into the sheet
+            press.add(arm)
+        press.cut(f.box(.083, .03, .107, name="panel").move(.013, 0, .1455).bevel(.012, 3, "y"))
+        press.bevel(.005, 1, lambda e: all(abs(v.co.y) > .0059 for v in e.verts) and e.calc_face_angle(0) > .8)      # sloping sides
+        body.cut(press.move(0, s * .0825, 0))
+    f.part(body, **paint, wear=wear, rust=rust, name="body", smooth=30)
+    seam = [(x + (.0025 if x > 0 else -.0025), z + (.003 if z > .37 else 0 if z > .1 else -.003)) for x, z in side]
+    ring = corners(f.outline(seam, .005, name="seam"))
+    ring.cut(f.outline([(x * .95, .010 + z * .955) for x, z in side], .02).bevel(.04, 5, "y"))      # only its rim shows
+    f.part(ring, **paint, wear=wear * 1.4, rust=rust * 1.2, name="seam", on=("body", "ground"))
+    for y in (-.056, 0, .056):                                              # three handles, from the slope to the air chamber behind
+        f.part(f.tube([(.089, y, .398), (.070, y, .4575), (-.110, y, .4585)], .0085, 12, bend=.022), **paint, wear=wear * 1.4, rust=rust, name="handle", on="body")
+    neck = [f.cyl(.024, .028, at=(0, 0, -.006), name="neck"), f.cyl(.0265, .010, at=(0, 0, .0215)).bevel(.003, 2)]
+    cap = f.cyl(.0245, .020, at=(0, 0, .0305), name="cap").bevel(.003, 2, "top")
+    for s in [*neck, cap]:
+        s.rot(y=31).move(.126, 0, .3885)
+    f.part(neck, **paint, wear=wear * 1.4, rust=rust, name="neck", on="body")
+    clamp = dict(look="steel", colour="55554f", wear=.7, rust=rust)
+    f.part(cap, **clamp, name="cap", on="neck")
+    cheek = [(.150, .403), (.166, .405), (.1725, .418), (.163, .4305), (.135, .4415), (.096, .450), (.088, .444), (.112, .425)]
+    for y in (-.0265, .0265):
+        f.part(f.outline(cheek, .003, at=(0, y, 0)).bevel(.0007, 1), **clamp, name="cheek", on="lid")
+    lid = [(.1715, .4195), (.1625, .4315), (.135, .4425), (.100, .4502), (.100, .446), (.135, .4335), (.158, .420), (.166, .413)]
+    f.part(f.outline(lid, .0535).bevel(.001, 1), **clamp, name="lid", on="cap")
+    f.part(f.cyl(.004, .064, at=(.156, -.032, .4145), axis="y", segs=12), **clamp, name="pin", on="cheek")
+    f.part(f.outline([(.108, .396), (.090, .402), (.082, .440), (.086, .449), (.103, .4488)], .024).bevel(.002, 1), **clamp, name="hinge", on=("body", "lid"))
+    lever = [(.176, .412), (.1735, .4165), (.1665, .433), (.136, .4465), (.118, .4500), (.118, .4465), (.135, .443), (.164, .430), (.171, .414)]
+    f.part(f.outline(lever, .022).bevel(.0008, 1), **clamp, name="lever", on="lid")
+    for side_, y in (("left", .0825), ("right", -.0825)):
+        f.mark(words, (.012, y, .345), side_, height=.023, colour="b9b498", wear=wear, on="body")
+    f.hull(f.outline([(-.170, 0), (.170, 0), (.170, .362), (.092, .41), (-.170, .411)], .165), f.box(.27, .135, .06, at=(-.035, 0, .41)))
+```
+
+## recipes/sandbag_wall.py
+
+```python
+"""Low wall of filled sandbags, three courses."""
+import math
+
+SIZE = (2.64, .49, .50)
+TRIS = 16000
+SURFACE = "dirt"
+DENSITY = 800
+WEAR_WIDTH = .02
+
+
+def make(f):
+    r = f.random
+    tones = ("8d7b58", "857554", "94825f", "7f7156")
+    for row in range(3):
+        bags = [(-.945, .70), (-.315, .70), (.315, .70), (.945, .70)] if row % 2 == 0 else [(-1.09, .40), (-.60, .66), (0, .66), (.60, .66), (1.09, .40)]
+        for i, (x, long) in enumerate(bags):
+            s = f.sack(long, .43, .19, seed=row * 10 + i)
+            s.warp(lambda a, b, c: (a, b, c - .018 * math.cos(a * 9) * (row > 0)))      # sags over the two below
+            s.rot(r.uniform(-2, 2), r.uniform(-2, 2), r.uniform(-6, 6)).move(x, r.uniform(-.03, .03), row * .150 + (.012 if row else 0))
+            f.part(s, "cloth", tones[(row * 3 + i) % 4], wear=.35, dirt=.9, smooth=60)
+    f.hull(f.box(2.55, .42, .30), f.box(2.45, .40, .17, at=(0, 0, .30)))
+```
+
+## recipes/water_pump.py
+
+```python
+"""Cast iron hand pump on a concrete slab: one casting, a lever that has room to swing."""
+SIZE = (.755, .50, 1.24)
+TRIS = 9000
+SURFACE = "metal"
+DENSITY = 700
+VARIANTS = {"green": dict(colour="3f5a45", rust=.7, SEED=1)}
+
+
+def make(f, colour="7a2f26", wear=.6, rust=.45):
+    iron = dict(look="paint", colour=colour, wear=wear, rust=rust)
+    slab = f.box(.50, .50, .12, name="slab").bevel(.012, 2).grid(.06).noise(.003, .12, seed=2)
+    f.part(slab, "concrete", dirt=.8, name="slab", on="ground")
+    pebble = f.lathe([(0, 0), (.011, .002), (.013, .006), (.008, .011), (0, .012)], 7, name="pebble")
+    f.part(f.scatter(pebble, slab, 26, gap=.035, size=(.6, 1.3), sink=.002, seed=4, faces=lambda n: n[2] > .98), "concrete", "6f6a60", name="pebbles", on="slab")
+
+    foot = f.outline(f.rect2d(.28, .28, r=.05), .03, at=(0, 0, .13), plane="xy", name="foot")
+    column = f.lathe([(.052, .13), (.052, .80), (.075, .83), (.075, 1.045)], 32, name="column")
+    spout = f.tube([(0, 0, .90), (.20, 0, .90), (.262, 0, .80)], .034, 20, bend=.06, name="spout")
+    body = column.smooth_add(foot, r=.035, tris=1500).smooth_add(spout, r=.03, tris=2800)
+    body.cut(f.tube([(.12, 0, .90), (.20, 0, .90), (.275, 0, .779)], .026, 16, bend=.06, name="bore"))
+    f.part(body, **iron, name="body", on="slab")
+    nuts = f.outline(f.regpoly2d(6, .017), .016, at=(0, 0, .152), plane="xy", name="nut").bevel(.002, 1, "top")
+    f.part(nuts.at(*((x, y, 0, 17 * x / abs(x) + y * 90) for x in (-.105, .105) for y in (-.105, .105))), "steel", "55554f", rust=.8, name="nuts", on="body")
+
+    f.part(f.lathe([(.084, 1.020), (.084, 1.060), (.030, 1.085), (.022, 1.10), (0, 1.10)], 28, name="cap"), **iron, name="cap", on="body")
+    f.part(f.cyl(.010, .104, at=(0, 0, 1.09), segs=12, name="rod"), "steel", "8a8a84", wear=.9, rust=.2, name="rod", on="cap")
+    fork = f.rect2d(.052, .16, r=.018).cut(f.circle2d(.0085, at=(0, .055), segs=14))
+    for y in (-.022, .022):
+        f.part(f.outline(fork, .010, at=(-.062, y, 1.12), name="fork").bevel(.002, 1), **iron, name="fork", on="cap")
+    pin = (-.062, 0, 1.175)
+    f.part(f.cyl(.0088, .066, at=(pin[0], -.033, pin[2]), axis="y", segs=14, name="pin"), "steel", "55554f", rust=.5, name="pin", on="fork")
+    lever = f.sweep(f.rect2d(.020, .032, r=.006), [(.016, 0, 1.205), (-.062, 0, 1.175), (-.20, 0, 1.235), (-.36, 0, 1.13), (-.43, 0, .84)], bend=.07, name="lever")
+    f.part(lever, **iron, name="lever", on=("pin", "rod"))
+    knob = f.tube([(-.425, 0, .86), (-.446, 0, .775)], .019, 14, cap="round", name="grip")
+    f.part(knob, "wood", "6b4a2e", wear=.8, name="grip", on="lever")
+    assert f.swing_clear([lever, knob], [body, slab], pin, "y", deg=-35) > .02, "the lever hits the pump"
+    f.hull(f.box(.5, .5, .12), f.box(.17, .17, .98, at=(0, 0, .12)), f.box(.2, .08, .16, at=(.18, 0, .77)), f.box(.40, .05, .49, at=(-.26, 0, .76)))
+```
+
+## recipes/weapon_crate.py
+
+```python
+"""Long wooden army crate: boards on battens, steel corners, rope handles."""
+SIZE = (1.30, .52, .35)
+TRIS = 6000
+SURFACE = "wood"
+DENSITY = 620
+CLOSE = [(-.21, -.243, .165, .36), (.62, 0, .2, .5)]
+
+# written before the shapes: name, how many, size of one, middle of them all, colour, look
+PARTS = [
+    ("side", 4, (1.199, .022, .125), (.000, -.001, .176), "7d7a52", "wood"),
+    ("end", 4, (.022, .440, .125), (.000, .000, .176), "7d7a52", "wood"),
+    ("floor", 4, (1.150, .113, .020), (.000, .000, .042), "7d7a52", "wood"),
+    ("lid", 4, (1.220, .121, .022), (-.001, -.001, .312), "7d7a52", "wood"),
+    ("batten", 3, (.075, .470, .024), (.000, .000, .336), "6d6946", "wood"),
+    ("skid", 3, (.075, .500, .034), (-.001, -.001, .017), "6d6946", "wood"),
+    ("post", 6, (.075, .022, .262), (.001, .000, .171), "6d6946", "wood"),
+    ("corner", 4, (.034, .030, .255), (.000, .000, .178), "4d4f48", "steel"),
+    ("eye", 4, (.022, .032, .032), (.005, .000, .215), None, "steel"),
+    ("rope", 2, (.049, .221, .076), (.000, .000, .184), "a08c62", "cloth"),
+    ("hasp", 4, (.045, .010, .085), (.000, .000, .307), "4d4f48", "steel"),
+    ("knuckle", 4, (.050, .016, .015), (.000, .000, .306), "4d4f48", "steel"),
+]
+
+
+def make(f, stencil=("RIFLES", "CAL .30", "LOT 0417", "GROSS 62 KG")):
+    wood = dict(look="wood", colour="7d7a52", wear=.7, dirt=.6)
+    r = f.random
+
+    def board(name, x, y, z, at, **kw):
+        f.part(f.box(x, y, z, at=at, name=name).bevel(.004, 2).move(r.uniform(-.002, .002), r.uniform(-.0015, .0015), 0), **{**wood, **kw})
+    for z in (.050, .177):                                                  # sides and ends, two boards high
+        for y in (-.232, .232):
+            board("side", 1.20, .022, .125, (0, y, z))
+        for x in (-.589, .589):
+            board("end", .022, .440, .125, (x, 0, z))
+    for y in (-.176, -.059, .059, .176):
+        board("floor", 1.15, .113, .020, (0, y, .032))
+    for y in (-.187, -.062, .062, .187):                                    # lid
+        board("lid", 1.22, .121, .022, (0, y, .3015))
+    for x in (-.42, 0, .42):
+        board("batten", .075, .470, .024, (x, 0, .3235), colour="6d6946")
+        board("skid", .075, .500, .034, (x, 0, 0), colour="6d6946")
+        for y in (-.248, .248):
+            board("post", .075, .022, .262, (x, y, .040), colour="6d6946")
+    for x in (-.603, .603):                                                 # steel round the corners
+        for y in (-.236, .236):
+            s = f.box(.034, .030, .255, at=(x * .995, y, .050), name="corner").bevel(.003, 1)
+            f.part(s, "steel", "4d4f48", wear=.6, rust=.6)
+    for x in (-1, 1):                                                       # handles
+        for y in (-.10, .10):
+            f.part(f.cyl(.016, .022, at=(.598 * x, y, .215), axis="x", segs=12, name="eye").move(-.011 if x < 0 else 0), "steel", rust=.5)
+        path = [(.612 * x, -.10, .215), (.640 * x, -.085, .18), (.642 * x, 0, .150), (.640 * x, .085, .18), (.612 * x, .10, .215)]
+        f.part(f.tube(path, .011, 8, bend=.04, name="rope"), "cloth", "a08c62", wear=.2)
+    for y in (-.262, .262):                                                 # two hasps on the front, hinges behind
+        for x in (-.21, .21):
+            f.part(f.box(.045, .010, .085, at=(x, y - .014 * (1 if y > 0 else -1), .265), name="hasp").bevel(.002, 1), "steel", "4d4f48", rust=.5)
+            f.part(f.cyl(.008, .050, at=(x - .025, y - .008 * (1 if y > 0 else -1), .306), axis="x", segs=10, name="knuckle"), "steel", "4d4f48", rust=.5)
+    for facing, y in (("right", -.243), ("left", .243)):                     # stencilled between the posts, a line to each board
+        for x, z, line, high in ((-.21, .222, stencil[0], .050), (-.21, .113, stencil[1], .050), (.21, .217, stencil[2], .034), (.21, .113, stencil[3], .031)):
+            f.mark(line, (x + r.uniform(-.004, .004), y, z), facing, height=high, wear=.6, on="side", rot=r.uniform(-.8, .8))
+    f.hull(f.box(1.25, .52, .348))
+```
