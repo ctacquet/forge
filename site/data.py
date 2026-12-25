@@ -157,7 +157,7 @@ def rigged(project, key):
     for b in names:
         if (path := folder / f"{key}_col_{b}.obj").exists():
             hull = read(path)
-            solids[b] = hull[0][hull[3]].round(4).ravel().tolist()
+            solids[b] = (hull[0][hull[3]] / INCH).round(4).ravel().tolist()
     said = dict(bones=bones, **pulls, hair=hair, clips=clips, solids=solids)
     (MODELS / f"{key}_rig.json").write_text(json.dumps(said, separators=(",", ":")), encoding="utf-8")
     print(key, names, {n: c["times"][-1] for n, c in clips.items()})

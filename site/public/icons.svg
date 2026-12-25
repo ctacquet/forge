@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg">
 <defs><style>symbol{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}</style></defs>
 <symbol id="anvil" viewBox="0 0 24 24"><path d="M2.5 6.5h5v-1.5h14c-.5 3.5-3 5-6.5 5.5v2.5l3 3.5v2.5H7v-2.5l3-3.5v-2.5C6 10.5 3.5 9.5 2.5 6.5z"/></symbol>
+<symbol id="plug" viewBox="0 0 24 24"><path d="M8.5 2.5V8M15.5 2.5V8M5.5 8h13v3.5a6.5 6.5 0 0 1-13 0zM12 18v4"/></symbol>
 <symbol id="play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></symbol>
 <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.4"/></symbol>
 <symbol id="again" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.5-5.6M7 2.5v4.2h4.2"/></symbol>

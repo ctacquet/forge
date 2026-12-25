@@ -387,7 +387,7 @@ glyphs.forEach(([call, a, b, art]) => {
     line.rotation.z = Math.PI / 2;                              // the lid turns about the recipe's y: x here
     line.position.copy(hinge);
     line.visible = bones;
-    rig.solids.forEach(s => s.visible = hulls);
+    rig.solids.forEach(s => { s.visible = hulls; s.children.forEach(x => x.material.color.set(0xd8ff4a)); });          // lime: orange is lost on the wood
     rig.o.add(line);
     stage.show(rig.o, new THREE.Box3(new THREE.Vector3(-.48, 0, -.52), new THREE.Vector3(.48, .86, .3)), false);
     if (wide) { wide = false; turn(); }
@@ -408,7 +408,7 @@ glyphs.forEach(([call, a, b, art]) => {
   const s = $('sheetslide'), draw = () => $('sheetcmp').style.setProperty('--x', s.value + '%');
   s.oninput = draw;
   draw();
-  const moves = [['idle', ['Stand', 'Debout']], ['walk', ['Walk', 'Marche']], ['run', ['Run', 'Course']], ['attack', ['Attack', 'Attaque']]], once = ['attack'];
+  const moves = [['idle', ['Stand', 'Debout']], ['walk', ['Walk', 'Marche']], ['run', ['Run', 'Course']], ['attack', ['Attack', 'Attaque']], ['death', ['Fall', 'Chute']], ['death_run', ['Fall at a run', 'Chute en course']]], once = ['attack', 'death', 'death_run'];
   let which = 1, rig, playing;
   const play = i => {
     which = i;
@@ -420,7 +420,7 @@ glyphs.forEach(([call, a, b, art]) => {
     to.play();
     if (playing && playing !== to) playing.crossFadeTo(to, .2);
     playing = to;
-    if (still) rig.mixer.update(once.includes(name) ? 9 : .3);
+    if (still) { rig.mixer.update(once.includes(name) ? 9 : .3); rig.follow?.(); }
     rig.stage.dirty = true;
   };
   moves.forEach(([, words], i) => { const b = el('button', { type: 'button', onclick: () => play(i) }); $('gaits').append(b); speak(() => b.textContent = T(words)); });
@@ -434,7 +434,14 @@ glyphs.forEach(([call, a, b, art]) => {
     rig = got;
     play(which);
     rig.mixer.addEventListener('finished', e => { if (e.action.getClip().name === 'attack') play(0); });
-    rig.stage.tick = (now, dt) => { if (still || playing.paused) return false; rig.mixer.update(dt); return true; };
+    const hips = got.bones.find(b => b.name === 'hips'), at = new THREE.Vector3(), rest = hips.getWorldPosition(at).z;
+    const follow = () => {                                      // it falls forward: the view goes with it, or it would leave the frame
+      rig.o.position.z = 0;
+      rig.o.updateMatrixWorld(true);
+      if (playing.getClip().name === 'death_run') rig.o.position.z = rest - hips.getWorldPosition(at).z;
+    };
+    rig.stage.tick = (now, dt) => { if (still || playing.paused) return false; rig.mixer.update(dt); follow(); return true; };
+    rig.follow = follow;
   }));
 
   const beast = $('beast'), sheets = [['The body', 'Le corps'], ['The head', 'La tête']];
@@ -453,25 +460,63 @@ glyphs.forEach(([call, a, b, art]) => {
   });
 }
 
-/* ---- pictures taken in the game ---- */
+/* ---- Tripo: the films, and the two boars side by side ---- */
 {
-  const shots = [['clearing', ['The clearing', 'La clairière']], ['jacket', ['Jacket', 'Veste']], ['chest', ['Chest', 'Coffre']], ['boar', ['Boar', 'Sanglier']], ['sandbags', ['Sandbags', 'Sacs']]], first = $('scene').querySelector('img');
-  let on = first;
-  shots.forEach(([key, words], i) => {
-    let pic = i ? null : first;
-    const b = el('button', { type: 'button', onclick: async () => {
-      press($('shots'), b);
-      if (!pic) { pic = el('img', { src: file(`img/game-${key}.webp`), width: 1600, height: 900 }); pic.style.opacity = 0; first.after(pic); await pic.decode().catch(() => { }); void pic.offsetWidth; }
-      if (b.getAttribute('aria-pressed') !== 'true') return;      // another one was chosen meanwhile
-      pic.alt = T(words);
-      if (on !== first) on.style.opacity = 0;
-      pic.style.opacity = 1;
-      on = pic;
-    } });
+  const film = $('film'), acts = [['walk', ['Walk', 'Marche']], ['run', ['Run', 'Course']], ['charge', ['Charge', 'Charge']], ['fall', ['Fall', 'Chute']]];
+  let seen = false;
+  const play = i => {
+    press($('acts'), $('acts').children[i]);
+    film.src = file(`img/tripo-${acts[i][0]}.mp4`);
+    if (seen && !still) film.play().catch(() => { });
+  };
+  film.controls = still;
+  acts.forEach(([, words], i) => { const b = el('button', { type: 'button', onclick: () => { seen = true; play(i); } }); $('acts').append(b); speak(() => b.textContent = T(words)); });
+  press($('acts'), $('acts').children[0]);
+  new IntersectionObserver(([e]) => {
+    if (e.isIntersecting && !film.src) play(0);
+    seen = e.isIntersecting;
+    if (!seen) film.pause(); else if (!still) film.play().catch(() => { });
+  }, { threshold: .2 }).observe(film);
+
+  const s = $('duelslide'), draw = () => $('duel').style.setProperty('--x', s.value + '%'), [tripo, ours] = $('duel').querySelectorAll('img');
+  const angles = [['side', ['Side', 'De côté']], ['head', ['Head', 'La tête']], ['fur', ['Coat', 'Le poil']], ['back', ['Back', 'De dos']], ['mesh', ['Triangles', 'Triangles']]];
+  s.oninput = draw;
+  draw();
+  angles.forEach(([key, words], i) => {
+    const b = el('button', { type: 'button', onclick: () => { press($('angles'), b); tripo.src = file(`img/versus-${key}-tripo.webp`); ours.src = file(`img/versus-${key}-forge.webp`); } });
     b.setAttribute('aria-pressed', !i);
-    $('shots').append(b);
+    $('angles').append(b);
     speak(() => b.textContent = T(words));
   });
+}
+
+/* ---- pictures taken in the game, some of them twice: Forge alone, and with models from Tripo ---- */
+{
+  const shots = [['clearing', ['The clearing', 'La clairière']], ['jacket', ['Jacket', 'Veste']], ['chest', ['Chest', 'Coffre']], ['boar', ['Boar', 'Sanglier']], ['sandbags', ['Sandbags', 'Sacs']]];
+  const twins = [];                                             // the pictures that also exist as img/game-NAME-tripo.webp
+  const scene = $('scene'), first = scene.querySelector('img'), made = { 'game-clearing': first };
+  let on = 0, tripo = false, under = first, over = null;
+  const picture = async (name, words) => {
+    const pic = made[name] ??= el('img', { src: file(`img/${name}.webp`), width: 1920, height: 1080, className: name.endsWith('-tripo') ? 'twin' : 'plain' });
+    if (!pic.isConnected) { first.after(pic); await pic.decode().catch(() => { }); void pic.offsetWidth; }
+    pic.alt = T(words);
+    return pic;
+  };
+  const draw = async () => {
+    const [key, words] = shots[on], has = twins.includes(key), wanted = [on, tripo].join();
+    press($('shots'), $('shots').children[on]);
+    press($('way'), $('way').children[+(tripo && has)]);
+    $('way').children[1].disabled = !has;
+    $('way-note').textContent = !has && twins.length ? T(['Clothes are always cut by Forge sbox: they have to follow the body.', 'Les vêtements sont toujours taillés par Forge sbox : ils doivent suivre le corps.']) : '';
+    const plain = await picture(`game-${key}`, words), twin = has && tripo ? await picture(`game-${key}-tripo`, words) : null;
+    if (wanted !== [on, tripo].join()) return;                   // another one was chosen meanwhile
+    if (under !== plain) { if (under !== first) under.classList.remove('on'); plain.classList.add('on'); under = plain; }
+    if (over !== twin) { over?.classList.remove('on'); twin?.classList.add('on'); over = twin; }
+  };
+  shots.forEach(([, words], i) => { const b = el('button', { type: 'button', onclick: () => { on = i; draw(); } }); $('shots').append(b); speak(() => b.textContent = T(words)); });
+  [['Forge alone', 'Forge seul'], ['Forge + Tripo', 'Forge + Tripo']].forEach((words, i) => { const b = el('button', { type: 'button', onclick: () => { tripo = !!i; draw(); } }); $('way').append(b); speak(() => b.textContent = T(words)); });
+  $('way').hidden = !twins.length;
+  speak(draw);
 }
 
 /* ---- jobs ---- */
@@ -484,7 +529,8 @@ glyphs.forEach(([call, a, b, art]) => {
     ['contour-new', '#photo', ['Copy a real object', 'Copier un vrai objet'], ['Save a flat photo beside the recipe: the outline is compared until it fits.', "Range une photo à plat près de la recette : le contour est comparé jusqu'à ce qu'il colle."], 'look jerrycan'],
     ['marque-caisse', '#marks', ['Brand it for your faction', 'Aux couleurs de ta faction'], ['Your text, your lot numbers, your logo, worn with the paint.', 'Ton texte, tes numéros de lot, ton logo, usés avec la peinture.'], 'f.mark("RIFLES", ...)']
   ];
-  speak(() => $('jobs').innerHTML = jobs.map(([pic, to, a, b, cmd], i) => `<a href="${to}" style="--c:${['#ff5a26', '#bcaaff', '#ffb8d2', '#d8ff4a', '#f4f1f8', '#ff9466'][i]}"><h3 class="big">${T(a)}</h3><p>${T(b)}</p><code>${safe(cmd)}</code><img src="${file(`img/${pic}.webp`)}" alt="" loading="lazy" width="320" height="320"></a>`).join(''));
+  jobs.push(['versus-head-tripo', '#tripo', ['A creature or a statue from a few pictures', 'Une créature ou une statue à partir de quelques images'], ['Tripo sculpts it, Forge sbox makes it light and brings it to s&amp;box. Optional: this is the only job here that needs a paid service.', "Tripo la sculpte, Forge sbox l'allège et l'amène dans s&amp;box. En option : c'est le seul de ces travaux qui demande un service payant."], 'f.scan("boar.glb", 1.54)']);
+  speak(() => $('jobs').innerHTML = jobs.map(([pic, to, a, b, cmd], i) => `<a href="${to}" style="--c:${['#ff5a26', '#bcaaff', '#ffb8d2', '#d8ff4a', '#f4f1f8', '#ff9466', '#bcaaff'][i]}"><h3 class="big">${T(a)}</h3><p>${T(b)}</p><code>${safe(cmd)}</code><img src="${file(`img/${pic}.webp`)}" alt="" loading="lazy" width="320" height="320"></a>`).join(''));
 }
 
 /* ---- the ammo box: shared by the markings and the checks ---- */
@@ -600,7 +646,7 @@ near($('sheet'), async () => {
 
 /* ---- with an AI ---- */
 {
-  const wishes = [['an army ammunition box from the 1960s, 30 × 15 × 19 cm. Green metal, paint worn at the corners, a little rust at the foot. Hinged lid, handle on top, CAL .50 stencilled on the side', "une caisse de munitions de l'armée, années 1960, 30 × 15 × 19 cm. Métal vert, peinture usée aux angles, un peu de rouille au pied. Couvercle à charnière, poignée dessus, CAL .50 au pochoir sur le côté", ['army ammunition box, in detail', "caisse de munitions, en détail"]], ['a rusty fuel tank on two steel cradles', 'une cuve à fuel rouillée sur deux berceaux en acier'], ['a wooden workbench with a vise', 'un établi en bois avec un étau'], ['a dented road sign on a leaning post', 'un panneau routier cabossé sur un poteau penché'], ['a stack of three car tyres', 'une pile de trois pneus']];
+  const wishes = [['an army ammunition box from the 1960s, 30 × 15 × 19 cm. Green metal, paint worn at the corners, a little rust at the foot. Hinged lid, handle on top, CAL .50 stencilled on the side', "une caisse de munitions de l'armée, années 1960, 30 × 15 × 19 cm. Métal vert, peinture usée aux angles, un peu de rouille au pied. Couvercle à charnière, poignée dessus, CAL .50 au pochoir sur le côté", ['army ammunition box, in detail', "caisse de munitions, en détail"]], ['a rusty fuel tank on two steel cradles', 'une cuve à fuel rouillée sur deux berceaux en acier'], ['a wooden workbench with a vise', 'un établi en bois avec un étau'], ['a dented road sign on a leaning post', 'un panneau routier cabossé sur un poteau penché'], ['a stack of three car tyres', 'une pile de trois pneus'], ['a weathered stone lion, 1.30 m tall. Use Tripo, I have an account, and tell me the cost first', "un lion en pierre abîmé, 1,30 m de haut. Utilise Tripo, j'ai un compte, et dis-moi le coût d'abord", ['stone lion, with Tripo', 'lion en pierre, avec Tripo']]];
   const wish = $('wish');
   let which = 0;
   const draw = () => {
