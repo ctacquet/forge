@@ -10,14 +10,18 @@ from bpy_extras.mesh_utils import mesh_linked_uv_islands
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
+import dmx
+import graph
 import looks
 from kit import RecipeError, link
+from rig import INCH
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 
 
-def hidden(parts):
-    """Drops the faces buried in another part: nobody sees them, and they would take triangles and texture."""
+def hidden(parts, rig):
+    """Drops the faces buried in another part: nobody sees them, and they would take triangles and texture. Not those that a movement uncovers."""
+    groups = [rig.group(p["bone"] if isinstance(p["bone"], str) else p["bone"][0]) for p in parts]
     trees = []      # one per closed piece, not per part: a face across the gap between two planks of a part is seen
     for owner, p in enumerate(parts):
         for points, faces in pieces(p["solid"].me):
@@ -40,7 +44,7 @@ def hidden(parts):
     for k, p in enumerate(parts):
         me = p["solid"].me
         lo, hi = map(Vector, p["solid"].box())
-        near = [j for j in range(len(trees)) if trees[j][3] != k and all(trees[j][1][i] < hi[i] and trees[j][2][i] > lo[i] for i in range(3))]
+        near = [j for j in range(len(trees)) if trees[j][3] != k and groups[trees[j][3]] == groups[k] and all(trees[j][1][i] < hi[i] and trees[j][2][i] > lo[i] for i in range(3))]
         drop = []
         for f in me.polygons:
             c = f.center
@@ -112,6 +116,8 @@ def assemble(kit, key, width, baked, metal=True, seed=0):
         axes = np.linalg.svd(c - 0, full_matrices=False)[2]
         g = c @ axes.T / (.45, .022, .022) + [rnd.uniform(0, 90) for _ in range(3)]
         me.attributes.new("grain", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", g.ravel())
+        me.attributes.new("rest", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", v.ravel())
+        me.attributes.new("owner", "INT", "POINT").data.foreach_set("value", np.full(len(v), i))
         me.attributes.new("part", "INT", "FACE").data.foreach_set("value", np.full(len(me.polygons), i))
         me.attributes.new("piece", "FLOAT", "POINT").data.foreach_set("value", np.full(len(v), rnd.random()))
         select(ob)
@@ -251,8 +257,34 @@ def finished(ob, key, folder, maps):
     ob.data.polygons.foreach_set("material_index", [0] * len(ob.data.polygons))
 
 
-def obj_text(ob, key):
-    """The game's axes: ModelDoc turns (a, b, c) into (c, a, b), so (y, z, x) is written."""
+def points(ob, name=None):
+    """The points of the model, or one of their attributes."""
+    me = ob.data
+    if name == "owner":
+        out = np.empty(len(me.vertices), int)
+        me.attributes[name].data.foreach_get("value", out)
+        return out
+    out = np.empty(len(me.vertices) * 3)
+    me.vertices.foreach_get("co", out)
+    return out.reshape(-1, 3)
+
+
+def place(ob, at):
+    ob.data.vertices.foreach_set("co", at.ravel())
+    ob.data.update()
+
+
+def spread_out(ob, kit):
+    """Moves the pieces that come apart away from the rest, unturned, so that the inside of a box is not painted dark. Returns the points at rest."""
+    at = points(ob)
+    groups = np.array([kit.rig.group(p["bone"] if isinstance(p["bone"], str) else p["bone"][0]) for p in kit.parts])[points(ob, "owner")]
+    far = np.ptp(at, axis=0).max() * 3 + 1
+    place(ob, at + np.c_[groups * far, groups * 0, groups * 0])
+    return at
+
+
+def corners(ob):
+    """(place, texture place and normal of each different corner; which of them each triangle uses; which point each one is)."""
     me = ob.data
     n = len(me.loops)
     co, at, no, uv = np.empty(len(me.vertices) * 3), np.empty(n, int), np.empty(n * 3), np.empty(n * 2)
@@ -261,23 +293,34 @@ def obj_text(ob, key):
     me.corner_normals.foreach_get("vector", no)
     me.uv_layers["UVMap"].data.foreach_get("uv", uv)
     corner = np.c_[co.reshape(-1, 3)[at].round(5), uv.reshape(-1, 2).round(5), no.reshape(-1, 3).round(3)]
-    corner, index = np.unique(corner, axis=0, return_inverse=True)
+    corner, first, index = np.unique(corner, axis=0, return_index=True, return_inverse=True)
+    index = index.reshape(-1, 3)
+    kept = (index[:, 0] != index[:, 1]) & (index[:, 1] != index[:, 2]) & (index[:, 0] != index[:, 2])
+    return corner, index[kept], at[first]
+
+
+def obj_text(ob, key):
+    """The game's axes: ModelDoc turns (a, b, c) into (c, a, b), so (y, z, x) is written."""
+    corner, index, _ = corners(ob)
     out = [f"# {key}, made by Forge sbox\n"]
     out += [f"v {y:.5f} {z:.5f} {x:.5f}\n" for x, y, z in corner[:, :3]]
     out += [f"vt {u:.5f} {v:.5f}\n" for u, v in corner[:, 3:5]]
     out += [f"vn {y:.3f} {z:.3f} {x:.3f}\n" for x, y, z in corner[:, 5:]]
     out.append(f"usemtl {key}\n")
-    out += ["f " + " ".join(f"{i}/{i}/{i}" for i in t) + "\n" for t in index.reshape(-1, 3) + 1 if len(set(t)) == 3]
+    out += ["f " + " ".join(f"{i}/{i}/{i}" for i in t) + "\n" for t in index + 1]
     return "".join(out)
 
 
-def solid_text(kit, key):
+def solid_text(kit, key, bone=None):
+    """The collision, or the part of it that one bone carries."""
     if not kit.hulls:
         box = [p["solid"].box() for p in kit.parts]
         lo, hi = [min(b[0][i] for b in box) for i in range(3)], [max(b[1][i] for b in box) for i in range(3)]
         kit.hull(kit.box(*(b - a for a, b in zip(lo, hi)), at=((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2])))
     v, f = [], []
-    for s in kit.hulls:
+    for s, mine in zip(kit.hulls, kit.hull_bones):
+        if bone and mine != bone:
+            continue
         base = len(v) + 1
         v += [tuple(p.co) for p in s.me.vertices]
         f += [[base + i for i in q.vertices] for q in s.me.polygons]
@@ -285,10 +328,43 @@ def solid_text(kit, key):
             + "".join("f " + " ".join(map(str, t)) + "\n" for t in f))
 
 
-def write(ob, kit, key, assets, folder, surface, material):
-    """Writes the text files; the maps are already there. folder: from Assets; material: the .vmat template."""
+def blocks(name, **said):
+    """A template with as many copies of its repeated block as `each` has lines, between two %% lines."""
+    text = (TEMPLATES / name).read_text(encoding="utf-8")
+    each = said.pop("each", None)
+    if each is not None:
+        head, block, tail = text.split("%%\n")
+        text = head + "".join(Template(block).safe_substitute(e) for e in each) + tail
+    return Template(text).substitute(said)
+
+
+def moving(ob, kit, key, assets, folder, links):
+    """What a model with bones has more: its mesh with them, its clips, its graph, and a prefab that plays them."""
+    rig, out, at = kit.rig, assets / folder, f"{folder}/{key}"
+    corner, index, which = corners(ob)
+    dmx.mesh(out / f"{key}.dmx", key, rig.bones(), corner[:, :3] * INCH, corner[:, 5:], corner[:, 3:5], index, (links[0][which], links[1][which]), key)
+    files = {f"{key}.skel": graph.skeleton(f"{at}.dmx")}
+    clips = {}
+    for c in rig.clips.values():
+        rig.write_clip(out / f"{key}_{c.name}.dmx", c)
+        files[f"{key}_{c.name}.anim"] = graph.animation(f"{at}_{c.name}.dmx", f"{at}.skel")
+        clips[c.name] = f"{at}_{c.name}.anim", c.loop
+    if rig.graph:
+        files[f"{key}.ag"] = graph.written(rig.graph, f"{at}.vmdl", f"{at}.skel", clips)
+        files[f"{key}.prefab"] = graph.prefab(key, f"{at}.vmdl", f"{at}.ag")
+    return files
+
+
+def write(ob, kit, key, assets, folder, surface, material, links=None):
+    """Writes the text files; the maps are already there. folder: from Assets; material: the .vmat template; links: the bones of each point."""
     said = dict(key=key, folder=folder, surface=surface)
-    for name, text in ((f"{key}.obj", obj_text(ob, key)), (f"{key}_col.obj", solid_text(kit, key)),
-                       (f"{key}.vmdl", Template((TEMPLATES / "model.vmdl").read_text(encoding="utf-8")).substitute(said)),
-                       (f"{key}.vmat", Template(Path(material).read_text(encoding="utf-8")).substitute(said))):
+    solid = solid_text(kit, key)                         # first: it makes the box of a recipe without hull
+    if links:
+        held = list(dict.fromkeys(kit.hull_bones))
+        files = {f"{key}.vmdl": blocks("rigged.vmdl", **said, each=[dict(bone=b) for b in held]), **moving(ob, kit, key, assets, folder, links),
+                 **{f"{key}_col_{b}.obj": solid_text(kit, key, b) for b in held}}
+    else:
+        files = {f"{key}.vmdl": blocks("model.vmdl", **said)}
+    files.update({f"{key}.obj": obj_text(ob, key), f"{key}_col.obj": solid, f"{key}.vmat": Template(Path(material).read_text(encoding="utf-8")).substitute(said)})
+    for name, text in files.items():
         (assets / folder / name).write_text(text, encoding="utf-8", newline="\n")

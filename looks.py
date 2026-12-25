@@ -29,6 +29,13 @@ def bright(colour):
     return tuple(c ** .55 for c in colour[:3]) + (1.0,)
 
 
+def rest(nodes):
+    """The place of a point on the model at rest: pack.py may move the pieces apart to paint them."""
+    n = nodes.new("ShaderNodeAttribute")
+    n.attribute_name = "rest"
+    return n.outputs["Vector"]
+
+
 def stamp(t, tone, marks, spots=None):
     """Paints markings over a colour: (the new colour, how much paint covers it, or None). spots( mark ): where its paint is gone, from 0 to 1."""
     N, L = t.nodes, t.links
@@ -44,7 +51,7 @@ def stamp(t, tone, marks, spots=None):
             else:
                 s.default_value = v
         return n
-    place, normal = N.new("ShaderNodeTexCoord").outputs["Object"], N.new("ShaderNodeNewGeometry").outputs["True Normal"]
+    place, normal = rest(N), N.new("ShaderNodeNewGeometry").outputs["True Normal"]
     cover = None
     for m in marks:
         near = node("ShaderNodeVectorMath", "SUBTRACT", _0=place, _1=m["at"]).outputs[0]
@@ -112,7 +119,7 @@ def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reac
             put(n.inputs[i], v)
         return n.outputs[2]
 
-    place = node("ShaderNodeTexCoord").outputs["Object"]
+    place = rest(N)
 
     def noise(size, stretch=(1, 1, 1), detail=5.0, shift=0.0):
         """Spots about `size` metres wide."""

@@ -1,0 +1,152 @@
+"""Bones, clips and the files of AnimGraph 2, without Blender."""
+import json
+import struct
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import numpy as np  # noqa: E402
+
+import dmx  # noqa: E402
+import graph  # noqa: E402
+import rig  # noqa: E402
+
+
+def read(path):
+    """The elements of a binary DMX: [(type, name, {attribute: value})]; a reader apart from the writer, to catch a slip in either."""
+    b = Path(path).read_bytes()
+    at = b.index(b"\0") + 1
+
+    def take(form):
+        nonlocal at
+        v = struct.unpack_from("<" + form, b, at)
+        at += struct.calcsize("<" + form)
+        return v if len(v) > 1 else v[0]
+
+    def text():
+        nonlocal at
+        end = b.index(b"\0", at)
+        s, at = b[at:end].decode(), end + 1
+        return s
+    assert take("i") == 0
+    words = [text() for _ in range(take("i"))]
+    heads = []
+    for _ in range(take("i")):
+        heads.append(take("ii"))
+        at += 16
+    forms = {1: "i", 2: "i", 3: "f", 4: "?", 7: "i", 8: "4B", 9: "2f", 10: "3f", 11: "4f", 13: "4f"}
+
+    def value(kind, listed):
+        nonlocal at
+        if kind == 5:
+            return text() if listed else words[take("i")]
+        if kind == 6:
+            n = take("i")
+            at += n
+            return b[at - n:at]
+        return take(forms[kind])
+    out = []
+    for kind, name in heads:
+        said = {}
+        for _ in range(take("i")):
+            n, t = take("iB")
+            said[words[n]] = value(t, False) if t < 32 else [value(t - 32, True) for _ in range(take("i"))]
+        out.append((words[kind], words[name], said))
+    assert at == len(b)
+    return out
+
+
+class Moves(unittest.TestCase):
+    def setUp(self):
+        self.rig = rig.Rig()
+        self.rig.bone("arm", (1, 0, 0), tip=(2, 0, 0))
+        self.rig.bone("hand", (2, 0, 0), parent="arm", tip=(3, 0, 0))
+
+    def test_a_child_follows_and_turns_with_its_parent(self):
+        r = self.rig
+        r.clip("up", 1, {"arm": [(0, (0, 0, 0)), (1, (0, -90, 0))], "hand": [(0, (0, 0, 0)), (1, (0, 0, 90))]})
+        p = np.array([[3.0, 0, 0]])
+        links = r.weights(p, np.array([0]), ["hand"])
+        np.testing.assert_allclose(r.posed(p, links, None, 0), p, atol=1e-9)
+        # the arm points up: the hand is 1 m above; its own turn about z comes first, so it points left
+        np.testing.assert_allclose(r.posed(p, links, r.clips["up"], 1), [[1, 1, 1]], atol=1e-9)
+
+    def test_a_point_is_shared_between_the_nearest_bones(self):
+        index, w = self.rig.weights(np.array([[1.5, .1, 0], [2, .1, 0], [2.9, .1, 0]]), np.zeros(3, int), [("arm", "hand")])
+        np.testing.assert_allclose(w.sum(1), 1)
+        self.assertEqual([index[0, w[0].argmax()], index[2, w[2].argmax()]], [1, 2])
+        np.testing.assert_allclose(sorted(w[1])[-2:], [.5, .5])
+
+    def test_quaternions(self):
+        for rot in ((0, 0, 0), (180, 0, 0), (0, -107, 0), (20, 30, 200)):
+            m = rig.turned(rot)
+            x, y, z, w = dmx.quat(m)
+            np.testing.assert_allclose([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                                        [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]], m, atol=1e-9)
+
+    def test_what_is_wrong_is_said(self):
+        r = self.rig
+        for bad in (lambda: r.bone("arm", (0, 0, 0)), lambda: r.bone("x", (0, 0, 0), parent="leg"), lambda: r.clip("c", 1, {"leg": [(0, (0, 0, 0))]})):
+            with self.assertRaises(rig.RigError):
+                bad()
+        r.clip("jumps", 1, {"arm": [(0, (0, 0, 0)), (1, (0, 40, 0))]}, loop=True)
+        p = np.array([[2.0, 0, 0]])
+        errors, warnings = r.problems(p, r.weights(p, np.array([0]), ["arm"]))
+        self.assertIn("jumps loops, but its end is 684 mm", errors[0])
+        self.assertIn("under the ground", warnings[0])
+        self.assertIn("no graph", warnings[1])
+
+    def test_clip_file(self):
+        r = self.rig
+        r.clip("up", .5, {"arm": dict(rot=[(0, (0, 0, 0)), (.5, (0, 0, 90))], move=[(0, (0, 0, 0)), (.5, (0, 0, 1))])})
+        with tempfile.TemporaryDirectory() as folder:
+            r.write_clip(Path(folder) / "a.dmx", r.clips["up"])
+            made = read(Path(folder) / "a.dmx")
+        logs = {name: made[said["log"]][2] for kind, name, said in made if kind == "DmeChannel"}
+        layer = {k: made[v["layers"][0]][2] for k, v in logs.items()}
+        self.assertEqual(len(layer["arm_p"]["values"]), 16)
+        self.assertEqual(layer["arm_p"]["times"][-1], 5000)
+        np.testing.assert_allclose(layer["arm_p"]["values"][-1], (39.37, 0, 39.37), rtol=1e-5)
+        np.testing.assert_allclose(layer["arm_o"]["values"][-1], (0, 0, .5 ** .5, .5 ** .5), atol=1e-6)
+
+    def test_mesh_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            links = np.array([[1, 0, 0, 0]] * 3), np.array([[1.0, 0, 0, 0]] * 3)
+            dmx.mesh(Path(folder) / "a.dmx", "a", self.rig.bones(), np.eye(3), np.eye(3), np.zeros((3, 2)), np.array([[0, 1, 2]]), links, "a")
+            made = read(Path(folder) / "a.dmx")
+        data = next(said for kind, _, said in made if kind == "DmeVertexData")
+        self.assertEqual(data["blendindices$0"][:4], [2, 1, 1, 1])                   # 0 is the model, 1 the root
+        self.assertEqual(next(said for kind, _, said in made if kind == "DmeFaceSet")["faces"], [0, 1, 2, -1])
+        joints = {name: [made[i][1] for i in said["children"]] for kind, name, said in made if kind == "DmeJoint"}
+        self.assertEqual(joints, {"root": ["arm"], "arm": ["hand"], "hand": []})
+
+
+class Graphs(unittest.TestCase):
+    def test_links_lead_somewhere(self):
+        text = graph.written(("toggle", "b_open", "open", "close"), "a.vmdl", "a.skel", {"open": ("o.anim", False), "close": ("c.anim", False)})
+        said, known, asked = json.loads(text), [], []
+
+        def walk(v):
+            if isinstance(v, list):
+                for x in v:
+                    walk(x)
+            elif isinstance(v, dict):
+                if set(v) == {"Identifier", "Output"}:
+                    asked.append(v["Identifier"])
+                elif "Identifier" in v:
+                    known.append(v["Identifier"])
+                asked.extend([v["ParameterIdentifier"]] if "ParameterIdentifier" in v else [])
+                for x in v.values():
+                    walk(x)
+        walk(said)
+        self.assertEqual(len(known), len(set(known)))
+        self.assertLessEqual({a for a in asked if a}, set(known))
+        self.assertEqual(said["nodes"][0]["DefaultState"], "Rest")
+        self.assertEqual(text, graph.written(("toggle", "b_open", "open", "close"), "a.vmdl", "a.skel", {"open": ("o.anim", False), "close": ("c.anim", False)}))
+
+
+if __name__ == "__main__":
+    unittest.main()

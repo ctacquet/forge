@@ -15,6 +15,7 @@ from mathutils import Matrix, Vector, noise
 import blend
 import gaps
 import marks
+import rig
 from sketch import Sketch
 
 
@@ -429,6 +430,7 @@ class Kit:
     math = math                  # for recipes: f.math.sin
     def __init__(self, seed=0, folder="."):
         self.parts, self.hulls, self.marks, self.random, self.folder = [], [], [], random.Random(seed), folder
+        self.rig, self.hull_bones = rig.Rig(), []
 
     # ---- flat shapes, for `outline` and `sweep`; their gestures are in sketch.py
     def poly2d(self, *points):
@@ -858,12 +860,16 @@ class Kit:
         return float(least)
 
     # ---- the model
-    def part(self, solids, look, colour=None, wear=.5, dirt=.5, rust=0.0, smooth=35, name=None, on=None):
+    def part(self, solids, look, colour=None, wear=.5, dirt=.5, rust=0.0, smooth=35, name=None, on=None, bone="root"):
         """Adds solids to the model. look: a material of looks.py; colour: "4a5238"; wear, dirt, rust: 0 to 1.
-        on: the name of the part it is attached to (or several, or "ground"): checked to the millimetre."""
+        on: the name of the part it is attached to (or several, or "ground"): checked to the millimetre.
+        bone: the one that carries it, or a list, and then it bends between them."""
+        bone = bone if isinstance(bone, str) else tuple(bone)
+        for b in (bone,) if isinstance(bone, str) else bone:
+            self.rig.index(b)
         on = (on,) if isinstance(on, str) else tuple(on or ())
         for s in flat([solids]):
-            self.parts.append(dict(solid=s, look=look, colour=colour or s.colour, wear=wear, dirt=dirt, rust=rust, smooth=smooth, name=name or s.name, on=on))
+            self.parts.append(dict(solid=s, look=look, colour=colour or s.colour, wear=wear, dirt=dirt, rust=rust, smooth=smooth, name=name or s.name, on=on, bone=bone))
 
     def mark(self, text=None, at=(0, 0, 0), facing="right", height=None, width=None, image=None, colour=None, wear=.5, on=None, rot=0, stencil=True, font=None, depth=.02):
         """Paints words or a picture on the model, before the wear. at: its middle, on the surface; facing: front, back, left, right or top.
@@ -874,8 +880,10 @@ class Kit:
         except (ValueError, RuntimeError) as e:
             raise RecipeError(f"mark {text or image!r}: {e}") from None
 
-    def hull(self, *solids):
-        """What stops players and bullets: the convex hull of each solid, whatever is drawn. Without any, one box round the model."""
+    def hull(self, *solids, bone="root"):
+        """What stops players and bullets: the convex hull of each solid, whatever is drawn. Without any, one box round the model.
+        bone: the one it moves with."""
+        self.rig.index(bone)
         for s in flat(solids):
             bm = bmesh.new()
             for v in s.me.vertices:
@@ -885,3 +893,30 @@ class Kit:
             bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(8), verts=bm.verts, edges=bm.edges)
             bmesh.ops.triangulate(bm, faces=bm.faces)
             self.hulls.append(Solid(bm, "hull"))
+            self.hull_bones.append(bone)
+
+    # ---- what moves: rig.py
+    def bone(self, name, at, parent="root", tip=None, apart=False):
+        """A bone turning about `at`, straight at rest. tip: its other end, for a part that bends. apart: moving it shows what it hid (a lid,
+        a door, a drawer): the faces under it are kept, and textured as if it were open."""
+        self.rig.bone(name, at, parent, tip, apart)
+
+    def clip(self, name, seconds, moves, loop=False, ease="smooth"):
+        """A movement. moves: {bone: [(second, (degrees about x, y, z)), ...]}, or {bone: dict(rot=[...], move=[...])} with metres, or a function
+        of the time from 0 to 1 giving {bone: degrees} or {bone: (degrees, metres)}. ease: smooth or linear between two keys."""
+        self.rig.clip(name, seconds, moves, loop, ease)
+
+    def play(self, clip):
+        """The graph: this clip, all the time."""
+        self._plays(clip)
+        self.rig.graph = ("play", clip)
+
+    def toggle(self, parameter, on, off):
+        """The graph: rests at the end of `off`; plays `on` when the parameter turns true, `off` when it turns false again."""
+        self._plays(on, off)
+        self.rig.graph = ("toggle", parameter, on, off)
+
+    def _plays(self, *clips):
+        for c in clips:
+            if c not in self.rig.clips:
+                raise rig.RigError(f"no clip {c}: {', '.join(self.rig.clips) or 'none yet'}")

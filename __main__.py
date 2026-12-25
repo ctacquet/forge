@@ -106,15 +106,39 @@ def build(project, name, full, assets, fresh=False, draw=False):
         lost, faint = audit.markings(did["marks"])
         if did["used"] < .25:
             faint.append(f"the model covers only {did['used']:.0%} of its texture, the rest is lost and details are blurred")
-        bad = report(key, info, errors + loose + forgotten + lost, warnings + near + unlike + faint)
+        bad = report(key, info, errors + loose + forgotten + lost + did["moves"][0], warnings + near + unlike + faint + did["moves"][1])
+        films = moving(project, key, did["clips"], Path(views))
         renders = {v: Path(views) / f"flat_{v}.png" for v in flats}
         for line in compare.review(project, key, stem, out / f"{key}.obj", renders, picture, full, fresh):
             print(f"     {line}")
     maps = f", maps {did['pixels']} px" if full else ""
     print(f"     shape {did['shape']} s, all {did['seconds']} s, {did['buried']} buried faces dropped{maps}\n     picture: {picture}")
+    for line in films:
+        print(f"     {line}")
     if draw:
         print(f"     drawing: {project.work / key}.svg")
     return bad
+
+
+def moving(project, key, clips, views):
+    """One picture with a line per clip, and a film of each: what to say about them."""
+    from PIL import Image
+    said, lines = [], []
+    for name, seconds in clips:
+        shots = [Image.open(p).convert("RGB") for p in sorted(views.glob(f"clip_{name}_*.png"))]
+        film = project.work / f"{key}_{name}.gif"
+        shots[0].save(film, save_all=True, append_images=shots[1:], duration=round(seconds * 1000 / len(shots)), loop=0)
+        lines.append([shots[round(i * (len(shots) - 1) / 5)] for i in range(6)])
+        said.append(f"clip {name}, {seconds:g} s: {film}")
+    if lines:
+        w, h = lines[0][0].size
+        whole = Image.new("RGB", (w * 6, h * len(lines)))
+        for y, row in enumerate(lines):
+            for x, s in enumerate(row):
+                whole.paste(s, (x * w, y * h))
+        whole.save(project.work / f"{key}_clips.png")
+        said.append(f"all clips: {project.work / f'{key}_clips.png'}")
+    return said
 
 
 def together(project, recipe, keys):
