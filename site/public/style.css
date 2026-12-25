@@ -128,6 +128,12 @@ figure{margin:0}figcaption{font-size:15px;margin-top:8px;line-height:1.35}
 .picks button{display:block;text-align:left;padding:0;border:3px solid transparent;overflow:hidden;font-size:15px;background:#fff}.picks button:hover{background:#fff;transform:translateY(-3px)}.picks button[aria-pressed=true]{border-color:var(--hot);background:#fff;color:var(--ink)}
 .picks img{width:100%;height:auto;aspect-ratio:1;object-fit:cover;display:block}.picks span{display:block;padding:7px 9px 9px}
 
+/* what moves, and jobs */
+#chest{aspect-ratio:1}#chest .tag{top:1%}#moves p.gap{margin-top:22px}.mid{justify-content:center;margin-top:8px}
+.jobs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(28px,3vw,44px) clamp(20px,3vw,40px);margin-top:clamp(28px,3vw,44px)}
+.jobs a{text-decoration:none;display:flex;flex-direction:column;align-items:flex-start}.jobs img{width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;border-radius:10px;margin-bottom:14px;transition:transform .4s var(--ease)}.jobs a:hover img{transform:translateY(-5px)}.jobs a:hover h3{text-decoration:underline}
+.jobs p{margin-bottom:10px;font-size:16px}.jobs code{margin-top:auto;background:var(--kaki);border-radius:5px;padding:4px 9px}
+
 /* markings */
 .field{display:grid;gap:6px;font-weight:700;margin:0 0 14px}
 input[type=text]{font:600 18px Saira,sans-serif;min-height:50px;padding:8px 14px;border:2px solid var(--yellow);border-radius:6px;background:#12150c;color:#fff;width:100%}
@@ -184,11 +190,12 @@ footer{background:var(--ink);color:#e9ebdc;padding-block:40px;font-size:15px}
  .belt{grid-template-columns:minmax(0,1fr);gap:20px}.belt::before{left:33px;right:auto;width:5px;top:36px;bottom:60px;height:auto;background:repeating-linear-gradient(var(--ink) 0 14px,transparent 14px 26px);animation-name:beltv}
  @keyframes beltv{to{background-position:0 26px}}
  .belt li{display:grid;grid-template-columns:72px minmax(0,1fr);gap:0 18px}.belt .disc{grid-row:1/3;margin:0}.belt h3{align-self:end}
- .loop{grid-template-columns:repeat(3,minmax(0,1fr))}.loop::before{display:none}
+ .loop{grid-template-columns:repeat(3,minmax(0,1fr))}.loop::before{display:none}.jobs{grid-template-columns:repeat(2,minmax(0,1fr))}
  .faults{grid-template-columns:repeat(2,minmax(0,1fr))}.three{grid-template-columns:minmax(0,1fr)}
  #years .view{height:56vh}#plan .sheet{order:2}
 }
 @media(max-width:560px){
+ .jobs{grid-template-columns:minmax(0,1fr)}
  body{font-size:16px}.tools{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tool{padding:10px 12px 12px}
  .maps{grid-template-columns:repeat(3,minmax(0,1fr))}.six figcaption{position:static;grid-template:none/repeat(3,1fr);gap:4px;margin-top:8px}.six span{margin:0;font-size:13px;align-self:start;background:none;color:inherit;padding:0}
  .faults{grid-template-columns:minmax(0,1fr);gap:16px}#licence{grid-template-columns:minmax(0,1fr)}.knobs{gap:10px}.knobs dd{font-size:15px}

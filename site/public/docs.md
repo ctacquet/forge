@@ -1,8 +1,8 @@
 # Forge sbox: guide for AI assistants
 
-Forge sbox turns a short Python recipe into a static prop for s&box: shape, five baked textures with wear, collision, distance versions, `.vmdl` and `.vmat`. It drives Blender without a window. MIT licence: the tool, its example recipes and the props it makes may be used in commercial games.
+Forge sbox turns a short Python recipe into a prop for s&box: shape, five baked textures with wear, collision, distance versions, `.vmdl` and `.vmat`. Parts can move: lids, doors, levers, played by AnimGraph 2. It drives Blender without a window. MIT licence: the tool, its example recipes and the props it makes may be used in commercial games.
 
-It makes fixed objects built from parts (crates, cans, barrels, furniture, pumps, sandbags). It does not make animated things, held weapons, or sculpted shapes such as faces and animals. Say so rather than trying.
+It makes objects built from parts (crates, cans, barrels, furniture, pumps, sandbags, chests that open). It does not make characters, animals, held weapons, or sculpted shapes such as faces. Say so rather than trying.
 
 `README.md` (in French) holds every detail. This file is enough for most props.
 
@@ -86,6 +86,23 @@ def make(f, colour="4a5238"):
 - `f.mark("TEXT", at, facing, height=)`: stencilled in the texture. `at` is its middle, on the surface; `facing` is `front back left right top`. A logo: `f.mark(image="logo.png", ...)`, the file in `forge/ref/`.
 - `f.hull(...)`: the collision, one convex shape per solid. Keep to a few boxes.
 - `assert f.clearance(a, b) > .002, "message"`; `f.swing_clear(a, b, origin, axis, deg)` and `f.slide_clear(a, b, way, dist)` give the smallest gap during a movement.
+
+### Parts that move
+
+```python
+f.bone("lid", at=(-.286, 0, .36), apart=True)       # turns about this point; everything else follows "root", which stays still
+f.part(stave, "wood", bone="lid")                    # the part follows the bone, and so does its collision: f.hull(shape, bone="lid")
+f.clip("open", .9, {"lid": [(0, (0, 0, 0)), (.9, (0, -107, 0))]})      # seconds, then degrees about x, y, z
+f.clip("close", .7, {"lid": [(0, (0, -107, 0)), (.7, (0, 0, 0))]})
+f.toggle("b_open", on="open", off="close")           # or f.play("spin") for a clip that never stops
+```
+
+- `apart=True` for what uncovers an inside (lid, door, drawer): the faces hidden under it are kept, and painted as if it were open.
+- To slide instead of turning: `{"drawer": dict(move=[(0, (0, 0, 0)), (1, (.3, 0, 0))])}`, in metres. `f.bone(name, at, parent="lid")` hangs a bone on another.
+- `f.clip(..., loop=True)` must end where it starts: a jump is an error. A part that dips under the ground is a warning.
+- Look at `.forge/NAME_clips.png` (six moments of each clip) and `.forge/NAME_CLIP.gif`.
+- Put `NAME.prefab` in the scene. In the game: `Renderer.Animation.Parameters.Set( "b_open", true );`. The older `Renderer.Set( ... )` does nothing here.
+- Full example: `recipes/chest.py`.
 
 ### What makes a prop look right
 

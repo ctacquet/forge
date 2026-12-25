@@ -116,6 +116,34 @@ export async function dressed(name, mode = 'full') {
   return o;
 }
 
+/** A model with bones: its object, its clips by name, and what plays them (three.js' own mixer). */
+export async function rigged(name) {
+  const [{ g }, t, rig] = await Promise.all([model(name), maps(name), json(name + '_rig')]);
+  const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), shape = g.clone();
+  shape.setAttribute('skinIndex', new THREE.BufferAttribute(bytes(rig.who), 4));
+  shape.setAttribute('skinWeight', new THREE.BufferAttribute(bytes(rig.much), 4, true));
+  const bones = rig.bones.map(b => { const o = new THREE.Bone(); o.name = b.name; o.position.set(...b.at); return o; });
+  const o = new THREE.Group(), skin = new THREE.SkinnedMesh(shape, full(t));
+  rig.bones.forEach((b, i) => (b.up < 0 ? skin : bones[b.up]).add(bones[i]));
+  o.add(skin);
+  skin.updateMatrixWorld(true);
+  skin.bind(new THREE.Skeleton(bones));
+  skin.frustumCulled = false;
+  const solids = Object.entries(rig.solids).map(([bone, points]) => {      // written where the model rests: brought into the bone, which then carries it
+    const col = new THREE.BufferGeometry(), b = bones.find(x => x.name === bone);
+    col.setAttribute('position', new THREE.BufferAttribute(new Float32Array(points), 3));
+    const at = b.getWorldPosition(new THREE.Vector3());
+    col.translate(-at.x, -at.y, -at.z);
+    const s = solid(col);
+    s.visible = false;
+    b.add(s);
+    return s;
+  });
+  const clips = Object.fromEntries(Object.entries(rig.clips).map(([n, c]) => [n, new THREE.AnimationClip(n, -1, Object.entries(c.bones).flatMap(([b, k]) => [
+    k.position && new THREE.VectorKeyframeTrack(b + '.position', c.times, k.position), k.orientation && new THREE.QuaternionKeyframeTrack(b + '.quaternion', c.times, k.orientation)].filter(Boolean)))]));
+  return { o, skin, bones, solids, clips, mixer: new THREE.AnimationMixer(skin) };
+}
+
 /* ---- the shared renderer ---- */
 let R, env, slow = 16, sharp = 1, last = 0, judge = 0, raised = 0;
 const stages = new Set();

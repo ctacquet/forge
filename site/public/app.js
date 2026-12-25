@@ -1,4 +1,4 @@
-import { at as file, Stage, THREE, model, maps, json, dressed, grey, edges, solid, patch, full, still, clamp, ease } from './viewer.js';
+import { at as file, Stage, THREE, model, maps, json, dressed, rigged, grey, edges, solid, patch, full, still, clamp, ease } from './viewer.js';
 import { pump, STARTS, TOTAL } from './story.js';
 import fr from './fr.js';
 import glyphs from './glyphs.js';
@@ -277,6 +277,75 @@ glyphs.forEach(([call, a, b, art]) => {
       draw();
     }, 200);
   });
+}
+
+/* ---- the chest that opens ---- */
+{
+  const box = $('chest'), hinge = new THREE.Vector3();
+  let rig, stage, wide = false, now_, auto = !still, bones = false, hulls = false, line;
+  const words = () => {
+    $('open').innerHTML = icon('lever') + `<span>${T(wide ? ['Close it', 'Le fermer'] : ['Open it', "L'ouvrir"])}</span>`;
+    $('axis').innerHTML = `<span>${T(['Show the hinge', "Montrer l'axe"])}</span>`;
+    $('hulls').innerHTML = `<span>${T(['Show the collision', 'Montrer la collision'])}</span>`;
+    $('cs').innerHTML = `Renderer.Animation.Parameters\n    .Set( <span class="j">"b_open"</span>, <span class="n">${wide}</span> );`;
+  };
+  const turn = () => {
+    wide = !wide;
+    words();
+    if (!rig) return;
+    const to = rig.mixer.clipAction(rig.clips[wide ? 'open' : 'close']);
+    to.reset().setLoop(THREE.LoopOnce);
+    to.clampWhenFinished = true;
+    to.play();
+    if (now_ && now_ !== to) now_.crossFadeTo(to, .12);
+    now_ = to;
+    if (still) { rig.mixer.update(9); after(); }
+  };
+  const after = () => {
+    const lid = rig.bones[1], deg = Math.round(2 * Math.acos(Math.min(1, Math.abs(lid.quaternion.w))) * 180 / Math.PI);
+    $('lid').textContent = deg + '°';
+    $('lid').classList.toggle('on', deg > 0);
+    stage.dirty = true;
+  };
+  $('open').onclick = () => { auto = false; turn(); };
+  $('axis').onclick = () => { bones = !bones; $('axis').setAttribute('aria-pressed', bones); if (line) { line.visible = bones; stage.dirty = true; } };
+  $('hulls').onclick = () => { hulls = !hulls; $('hulls').setAttribute('aria-pressed', hulls); if (rig) { rig.solids.forEach(s => s.visible = hulls); stage.dirty = true; } };
+  speak(words);
+  near(box, () => load(box, async () => {
+    rig = await rigged('chest');
+    stage = new Stage(box, { from: [.9, .55, 1], tight: .92 });
+    rig.bones[1].getWorldPosition(hinge);
+    line = new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, 1.15, 12).rotateX(0), new THREE.MeshBasicMaterial({ color: 0xff5a1f, depthTest: false, transparent: true }));
+    line.rotation.z = Math.PI / 2;                              // the lid turns about the recipe's y: x here
+    line.position.copy(hinge);
+    line.visible = bones;
+    rig.solids.forEach(s => s.visible = hulls);
+    rig.o.add(line);
+    stage.show(rig.o, new THREE.Box3(new THREE.Vector3(-.48, 0, -.52), new THREE.Vector3(.48, .86, .3)), false);
+    if (wide) { wide = false; turn(); }
+    let rest = 0;
+    visible(box, on => { if (on && auto) { auto = false; if (!wide) setTimeout(() => wide || turn(), 500); } }, .6);
+    stage.tick = (now, dt) => {
+      if (!now_ || (now_.paused && (rest += dt) > .3)) return false;
+      if (!now_.paused) rest = 0;
+      rig.mixer.update(dt);
+      after();
+      return true;
+    };
+  }));
+}
+
+/* ---- jobs ---- */
+{
+  const jobs = [
+    ['weapon_crate', '#objects', ['Fill a camp with scenery', 'Meubler un camp'], ['Crates, barrels, sandbags, covered loads. Each recipe is one file, and they share the same way of ageing.', 'Caisses, tonneaux, sacs de sable, chargements bâchés. Une recette par objet, et tous vieillissent de la même façon.'], 'make sandbag_wall'],
+    ['jerrycan_rusty', '#years', ['One prop, many looks', 'Un objet, plusieurs allures'], ['A variant changes the paint, the rust or the size in one line. Your scene stops looking copied and pasted.', "Une variante change la peinture, la rouille ou la taille en une ligne. Ta scène n'a plus l'air copiée-collée."], 'make jerrycan:all'],
+    ['chest', '#moves', ['Loot that opens', 'Un butin qui s’ouvre'], ['A chest, a locker, a door. The inside is painted too, and players can put things in it.', "Un coffre, un casier, une porte. L'intérieur est peint aussi, et on peut y poser des choses."], 'make chest'],
+    ['contour-new', '#photo', ['Copy a real object', 'Copier un vrai objet'], ['Save a flat photo beside the recipe: the outline is compared until it fits.', "Range une photo à plat près de la recette : le contour est comparé jusqu'à ce qu'il colle."], 'look jerrycan'],
+    ['marque-caisse', '#marks', ['Brand it for your faction', 'Aux couleurs de ta faction'], ['Your text, your lot numbers, your logo, worn with the paint.', 'Ton texte, tes numéros de lot, ton logo, usés avec la peinture.'], 'f.mark("RIFLES", ...)'],
+    ['barrel_old', '#checks', ['Check what you already have', 'Contrôler ce que tu as déjà'], ['Reads the models already in your project and lists what flickers, floats or lacks a texture. Blender is not needed.', "Lit les modèles déjà dans ton projet et liste ce qui scintille, flotte ou manque de texture. Sans Blender."], 'check']
+  ];
+  speak(() => $('jobs').innerHTML = jobs.map(([pic, to, a, b, cmd]) => `<a href="${to}"><img src="${file(`img/${pic}.webp`)}" alt="" loading="lazy" width="320" height="320"><h3>${T(a)}</h3><p>${T(b)}</p><code>${safe(cmd)}</code></a>`).join(''));
 }
 
 /* ---- the ammo box: shared by the markings and the checks ---- */

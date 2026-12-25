@@ -1,6 +1,7 @@
 """Turns what `make` wrote into the light files of the site: public/m (models and maps), public/img (pictures), public/m/faits.json.
 
   python site/data.py <s&box project> jerrycan jerrycan_rusty barrel ...     models already made there with `make`
+  python site/data.py --rig <s&box project> chest ...                        the bones, clips and moving collision of models that have some (after the line above)
   python site/data.py --steps                                                the ammo box after each line of its recipe (needs bpy)
   python site/data.py --pump <s&box project>                                 the water pump cut into its parts, and its shapes before they are joined (needs bpy)
 """
@@ -15,6 +16,7 @@ from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 FORGE = HERE.parent
+INCH = 39.37                    # .dmx files are in inches
 MODELS, PICTURES = HERE / "public" / "m", HERE / "public" / "img"
 
 
@@ -68,6 +70,86 @@ def model(project, key):
     lines = sum(bool(x.strip()) for x in max(recipes, key=lambda p: len(p.stem)).read_text(encoding="utf-8").splitlines())
     y, z, x = (int(d * 100 + .5) for d in np.ptp(v, 0))
     return dict(tris=len(faces), size=f"{x} × {y} × {z}", lines=lines)
+
+
+def dmx(path):
+    """The elements of a binary .dmx as dmx.py writes it: [{"kind", "name", attribute: value}]; an element inside another is its number."""
+    b, at = Path(path).read_bytes(), 0
+    at = b.index(b"\0") + 1
+
+    def take(form):
+        nonlocal at
+        got = struct.unpack_from("<" + form, b, at)
+        at += struct.calcsize("<" + form)
+        return got if len(got) > 1 else got[0]
+
+    def text():
+        nonlocal at
+        end = b.index(b"\0", at)
+        got, at = b[at:end].decode(), end + 1
+        return got
+    forms = {1: "i", 2: "i", 3: "f", 4: "?", 7: "i", 8: "4B", 9: "2f", 10: "3f", 11: "4f", 12: "3f", 13: "4f"}
+
+    def one(kind, listed=False):
+        nonlocal at
+        if kind == 5:
+            return text() if listed else words[take("i")]
+        if kind == 6:
+            size = take("i")
+            at += size
+            return b[at - size:at]
+        return take(forms[kind])
+    take("i")
+    words = [text() for _ in range(take("i"))]
+    made = []
+    for _ in range(take("i")):
+        kind, name = take("ii")
+        at += 16
+        made.append(dict(kind=words[kind], name=words[name]))
+    for e in made:
+        for _ in range(take("i")):
+            word, kind = take("iB")
+            e[words[word]] = [one(kind - 32, True) for _ in range(take("i"))] if kind > 32 else one(kind)
+    return made
+
+
+def rigged(project, key):
+    """Writes <key>.json again, from the mesh s&box reads, and <key>_rig.json: bones, who pulls each point, clips, the collision of each bone."""
+    folder = next((project / "Assets").rglob(f"{key}.skel")).parent
+    turn = [1, 2, 0]                                     # from x forward, z up to the site's z forward, y up
+    all_ = dmx(folder / f"{key}.dmx")
+    data = next(e for e in all_ if e["kind"] == "DmeVertexData")
+    joints = [e for e in all_ if e["kind"] == "DmeJoint"]
+    names = [j["name"] for j in joints]
+    up = {names.index(all_[c]["name"]): i for i, j in enumerate(joints) for c in j["children"]}
+    bones = [dict(name=n, up=up.get(i, -1), at=[round(all_[j["transform"]]["position"][a] / INCH, 5) for a in turn]) for i, (n, j) in enumerate(zip(names, joints))]
+    v, n, uv = (np.array(data[w + "$0"], float) for w in ("position", "normal", "texcoord"))
+    faces = np.array(next(e for e in all_ if e["kind"] == "DmeFaceSet")["faces"]).reshape(-1, 4)[:, :3]
+    pack(key, v[:, turn] / INCH, uv, n[:, turn], faces)
+    who = np.maximum(np.array(data["blendindices$0"]) - 1, 0).astype(np.uint8)
+    much = np.round(np.array(data["blendweights$0"]) * 255).astype(np.uint8)
+    clips = {}
+    for path in sorted(folder.glob(f"{key}_*.anim")):
+        moves = dmx(path.with_suffix(".dmx"))
+        clip = next(e for e in moves if e["kind"] == "DmeChannelsClip")
+        tracks = {}
+        for c in (moves[i] for i in clip["channels"]):
+            layer = moves[moves[c["log"]]["layers"][0]]
+            what, values = c["toAttribute"], np.array(layer["values"], float)
+            if np.ptp(values, 0).max() < 1e-5 and what == "position":
+                continue
+            values = values[:, turn] / INCH if what == "position" else values[:, [*turn, 3]]
+            tracks.setdefault(moves[c["toElement"]]["name"], {})[what] = values.round(5).ravel().tolist()
+        times = layer["times"]
+        clips[path.stem[len(key) + 1:]] = dict(times=[round(t / 10000, 4) for t in times], bones=tracks)
+    solids = {}
+    for b in names:
+        if (path := folder / f"{key}_col_{b}.obj").exists():
+            hull = read(path)
+            solids[b] = hull[0][hull[3]].round(4).ravel().tolist()
+    said = dict(bones=bones, who=base64.b64encode(who.tobytes()).decode(), much=base64.b64encode(much.tobytes()).decode(), clips=clips, solids=solids)
+    (MODELS / f"{key}_rig.json").write_text(json.dumps(said, separators=(",", ":")), encoding="utf-8")
+    print(key, names, {n: c["times"][-1] for n, c in clips.items()})
 
 
 def corners(v, faces, angle=38):
@@ -173,6 +255,9 @@ if __name__ == "__main__":
         steps()
     elif sys.argv[1:2] == ["--pump"] and len(sys.argv) == 3:
         pump(Path(sys.argv[2]))
+    elif sys.argv[1:2] == ["--rig"] and len(sys.argv) > 3:
+        for key in sys.argv[3:]:
+            rigged(Path(sys.argv[2]), key)
     elif len(sys.argv) < 3:
         sys.exit(__doc__)
     else:
