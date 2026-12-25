@@ -1,0 +1,6 @@
+{
+  "folder": "models/things",
+  "prefix": "prop_",
+  "material": "my_shader.vmat",
+  "metal": false
+}
