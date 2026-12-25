@@ -1,157 +1,437 @@
-import { Stage, THREE, model, dressed, grey, edges, solid } from './viewer.js';
+import { Stage, THREE, model, maps, json, dressed, grey, edges, solid, patch, full, still, clamp, ease } from './viewer.js';
+import { pump, STARTS, TOTAL } from './story.js';
+import fr from './fr.js';
+import glyphs from './glyphs.js';
 
 const $ = id => document.getElementById(id);
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-const press = (box, on) => [...box.querySelectorAll('button')].forEach(b => b.setAttribute('aria-pressed', b === on));
+const icon = name => `<svg aria-hidden="true"><use href="icons.svg#${name}"/></svg>`;
+const press = (box, on) => box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === on));
+const safe = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+/** Colours a line of a recipe. */
+const ink = s => safe(s).replace(/("[^"]*"?)|(#.*)|\b(f\.\w+|\.\w+(?=\())|(\B\.\d+|\b\d[\d.]*)/g, (m, a, b, c, d) => a ? `<span class="j">${m}</span>` : b ? `<span class="d">${m}</span>` : c ? `<span class="f">${m}</span>` : d ? `<span class="n">${m}</span>` : m);
 
-// A stage starts when it comes near the screen; without WebGL its picture stays.
-function near(box, start) {
-  const io = new IntersectionObserver(e => {
-    if (!e.some(x => x.isIntersecting)) return;
-    io.disconnect();
-    start();
-  }, { rootMargin: '500px' });
+/* ---- language: English in the page, French from fr.js ---- */
+let lang = 'en';
+const english = {}, redo = [];
+const T = pair => pair[lang === 'fr' ? 1 : 0];
+const speak = f => { redo.push(f); f(); };            // run now, and again when the language changes
+document.querySelectorAll('[data-t]').forEach(e => english[e.dataset.t] = e.innerHTML);
+document.querySelectorAll('[data-tl]').forEach(e => english[e.dataset.tl] ??= e.getAttribute('aria-label'));
+function setLang(to) {
+  lang = to;
+  document.documentElement.lang = to;
+  const words = to === 'fr' ? fr : english;
+  document.querySelectorAll('[data-t]').forEach(e => e.innerHTML = words[e.dataset.t] ?? english[e.dataset.t]);
+  document.querySelectorAll('[data-tl]').forEach(e => e.setAttribute('aria-label', words[e.dataset.tl] ?? english[e.dataset.tl]));
+  document.querySelectorAll('.lang button').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === to));
+  redo.forEach(f => f());
+}
+document.querySelectorAll('.lang button').forEach(b => b.onclick = () => { try { localStorage.lang = b.dataset.lang; } catch { } setLang(b.dataset.lang); });
+
+/* ---- appearing, and starting things when they come near ---- */
+function near(box, start, margin = '600px') {
+  const io = new IntersectionObserver(e => { if (e.some(x => x.isIntersecting)) { io.disconnect(); start(); } }, { rootMargin: margin });
   io.observe(box);
 }
-function open(box, options) {
-  try { return new Stage(box, options); } catch { return null; }
+const visible = (box, f, threshold = .45) => new IntersectionObserver(e => f(e.at(-1).isIntersecting), { threshold }).observe(box);
+const appear = new IntersectionObserver(all => { let i = 0; for (const e of all) if (e.isIntersecting) { e.target.style.setProperty('--late', i++ * 70 + 'ms'); e.target.classList.add('in'); appear.unobserve(e.target); } }, { rootMargin: '0px 0px -8% 0px' });
+
+// A 3D view: without WebGL, or when a file fails, its picture stays.
+const wait = ['Loading…', 'Chargement…'], sorry = ["This view couldn't load. Reload the page to try again.", "Cette vue n'a pas pu être chargée. Recharge la page."];
+function note(box, words) { box.querySelector('.state')?.remove(); if (words) box.append(el('div', { className: 'state', textContent: T(words) })); }
+async function load(box, make) {
+  const late = setTimeout(() => note(box, wait), 400);
+  try { const got = await make(); box.querySelector('.spare')?.remove(); note(box); return got; }
+  catch (e) { console.warn(e); note(box, box.querySelector('.spare') ? null : sorry); return null; }
+  finally { clearTimeout(late); }
 }
-// Shows the last thing asked for, whatever order the files arrive in.
-function shower(box, options) {
+function shower(box, options) {                        // shows the last thing asked for, whatever order the files arrive in
   let stage, turn = 0;
-  return async (make, frame) => {
-    const mine = ++turn;
-    stage ??= open(box, options);
-    if (!stage) return false;
-    const wait = setTimeout(() => mine === turn && box.append(el('div', { className: 'etat', textContent: 'Chargement…' })), 250);
-    try {
-      const o = await make();
-      if (mine !== turn) return true;
-      box.querySelector('.repli')?.remove();
-      stage.show(o, frame);
-      return true;
-    } catch {
-      if (mine === turn) box.querySelector('.repli') || box.append(el('div', { className: 'etat', textContent: "L'objet n'a pas pu être chargé. Recharge la page." }));
-      return false;
-    } finally {
-      clearTimeout(wait);
-      box.querySelectorAll('.etat').forEach(e => e.textContent === 'Chargement…' && e.remove());
-    }
+  const show = async (make, frame) => {
+    const mine = ++turn, o = await load(box, async () => { show.stage = stage ??= new Stage(box, options); return make(); });
+    if (o && mine === turn) stage.show(o, frame);
+    return stage;
   };
+  return show;
 }
 
-/* first screen */
+/* ---- first screen ---- */
 {
-  const show = shower($('hero'), { turn: true, from: [1, .4, 1.25] });
-  const said = [['jerrycan', 'Vert armée', '#4a5238'], ['jerrycan_sand', 'Sable', '#a8916c'], ['jerrycan_red', 'Rouge', '#8c2a20'], ['jerrycan_rusty', 'Rouillé', '#7a452a']];
-  for (const [key, name, colour] of said) {
-    const dot = el('i'); dot.style.background = colour;
-    const b = el('button', { type: 'button', onclick: () => { press($('teintes'), b); $('hero').querySelector('.repli')?.setAttribute('src', `img/${key}.webp`); show(() => dressed(key)); } }, dot, name);
-    b.setAttribute('aria-pressed', key === 'jerrycan');
-    $('teintes').append(b);
-  }
-  show(() => dressed('jerrycan'));
-}
-
-/* recipe, line by line */
-{
-  const show = shower($('pas'), { from: [.75, .55, 1.2] });
-  const frame = new THREE.Box3(new THREE.Vector3(-.085, 0, -.16), new THREE.Vector3(.085, .19, .16));
-  const mesh = async (name, colour) => { const { g } = await model(name), o = new THREE.Group(); o.add(new THREE.Mesh(g, grey(colour)), edges(g)); return o; };
-  const all = async (...jobs) => { const o = new THREE.Group(); o.add(...await Promise.all(jobs)); return o; };
-  const tool = async () => { const { g } = await model('s3tool'), o = new THREE.Group(); o.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xc8371e, transparent: true, opacity: .35, depthWrite: false })), edges(g, 0xc8371e, 1)); return o; };
-  const words = async () => {                       // a stand-in for the painted text, before the textures are made
-    await document.fonts.load('400 100px Stencil');
-    const c = el('canvas', { width: 512, height: 128 }), x = c.getContext('2d');
-    Object.assign(x, { font: '400 110px Stencil', textAlign: 'center', textBaseline: 'middle', fillStyle: '#d8d2b4' });
-    x.fillText('CAL .50', 256, 68);
-    const map = new THREE.CanvasTexture(c), m = new THREE.Mesh(new THREE.PlaneGeometry(.16, .04), new THREE.MeshBasicMaterial({ map, transparent: true }));
-    map.colorSpace = THREE.SRGBColorSpace;
-    m.position.set(.0753, .134, 0);
-    m.rotation.y = Math.PI / 2;
-    return m;
-  };
-  const olive = 0x66724a;
-  const steps = [
-    ['Une boîte de 30 × 15 × 17 cm', 'body = f.box(.30, .15, .17)', () => mesh('s1')],
-    ['Ses arêtes arrondies de 6 mm', '           .bevel(.006, 2)', () => mesh('s2')],
-    ['Un creux taillé dans le côté', 'body.cut(f.box(.2, .02, .05, at=(0, .075, .06)))', () => all(mesh('s3'), tool())],
-    ['De la peinture kaki, usée et un peu rouillée', 'f.part(body, "paint", "4a5238", wear=.6, rust=.3)', () => mesh('s3', olive)],
-    ['Un couvercle, plus usé que le corps', 'f.part(f.box(.30, .15, .03, at=(0, 0, .16)).bevel(.004),\n       "paint", "4a5238", wear=.8)', () => all(mesh('s3', olive), mesh('s4', olive))],
-    ['Un texte peint au pochoir', 'f.mark("CAL .50", (0, .075, .134), "left", height=.024)', () => all(mesh('s3', olive), mesh('s4', olive), words())],
-    ['La collision : une simple boîte', 'f.hull(f.box(.30, .15, .19))', async () => all(mesh('s3', olive), mesh('s4', olive), words(), model('ammo_box').then(m => solid(m.col)))],
-    ["L'objet terminé, textures cuites", '$ python ../forge-sbox make ammo_box', () => dressed('ammo_box')]
-  ];
-  let timer;
-  const pick = i => { press($('etapes'), $('etapes').children[i].firstChild); show(steps[i][2], frame); };
-  const stop = () => { clearInterval(timer); timer = 0; $('lecture').textContent = 'Lancer la construction'; };
-  steps.forEach(([name, code], i) => {
-    const b = el('button', { type: 'button', onclick: () => { stop(); pick(i); } }, el('b', { textContent: name }), el('code', { textContent: code }));
-    $('etapes').append(el('li', {}, b));
+  const show = shower($('hero'), { turn: true, from: [1, .3, 1.1], tight: .92 }), box = $('swatches');
+  const paints = [['jerrycan', 'Army green', 'Vert armée', '#4a5238'], ['jerrycan_sand', 'Sand', 'Sable', '#a8916c'], ['jerrycan_red', 'Red', 'Rouge', '#8c2a20'], ['jerrycan_rusty', 'Rusty', 'Rouillé', '#7a452a']];
+  let at = 0, timer;
+  const pick = i => { at = i; press(box, box.children[i]); show(() => dressed(paints[i][0])); };
+  paints.forEach(([key, a, b, colour], i) => {
+    const text = el('span'), dot = el('i');
+    dot.style.background = colour;
+    box.append(el('button', { type: 'button', onclick: () => { clearInterval(timer); if (!show.stage) $('hero').querySelector('.spare')?.setAttribute('src', `img/${key}.webp`); pick(i); } }, dot, text));
+    speak(() => text.textContent = T([a, b]));
   });
-  press($('etapes'), $('etapes').lastChild.firstChild);
-  $('lecture').onclick = () => {
-    if (timer) return stop();
-    let i = 0;
-    pick(0);
-    $('lecture').textContent = 'Arrêter';
-    timer = setInterval(() => { pick(++i); if (i === steps.length - 1) stop(); }, still ? 2600 : 1700);
-  };
-  near($('pas'), () => { if (!timer) show(steps.at(-1)[2], frame); });
+  pick(0);
+  // the paints follow one another until someone chooses, or turns the object
+  if (!still) timer = setInterval(() => {
+    if (show.stage?.touched) return clearInterval(timer);
+    if (show.stage?.seen && !document.hidden) pick((at + 1) % paints.length);
+  }, 5200);
+  if (!still) addEventListener('scroll', () => { if (scrollY < innerHeight * 1.2) document.querySelector('.giant').style.transform = `translate3d(0,${scrollY * .28}px,0)`; }, { passive: true });
 }
 
-/* workshop */
+/* ---- the guided build ---- */
 {
-  const show = shower($('grand'), { from: [1, .5, 1.2] });
+  const steps = [
+    ['cube', ['Pour the slab', 'Couler la dalle'], ['A box with rounded edges, an uneven skin, and 26 pebbles strewn on top.', 'Une boîte aux arêtes arrondies, une surface irrégulière, et 26 cailloux semés dessus.'],
+      'slab = f.box(.50, .50, .12)\n        .bevel(.012, 2)\n        .grid(.06).noise(.003, .12)\nf.scatter(pebble, slab, 26, gap=.035)'],
+    ['shapes', ['Three plain shapes', 'Trois formes simples'], ['A turned column, a flat plate, a bent tube. Sizes are in metres.', 'Une colonne tournée, une plaque, un tube coudé. Les mesures sont en mètres.'],
+      'column = f.lathe(profile, 32)\nfoot   = f.outline(f.rect2d(.28, .28, r=.05), .03)\nspout  = f.tube(path, .034, bend=.06)'],
+    ['drop', ['Melt them into one casting', "Les fondre d'une seule pièce"], ['One number, the radius, rounds every corner where they meet, as in real cast iron.', 'Un seul nombre, le rayon, arrondit les angles où elles se touchent, comme dans la vraie fonte.'],
+      'body = column.smooth_add(foot, r=.035)\n             .smooth_add(spout, r=.03)'],
+    ['drill', ['Bore the spout', 'Percer le bec'], ['A cut is just another shape taken away. If it missed, the recipe would stop and say so.', "Une découpe est une forme qu'on retire. Si elle ratait, la recette s'arrêterait et le dirait."],
+      'body.cut(f.tube(path, .026, bend=.06))'],
+    ['bolt', ['Bolt the parts on', 'Monter les pièces'], ['Each part says what holds it. More than 1 mm of gap is an error.', "Chaque pièce dit ce qui la tient. Plus de 1 mm d'écart est une erreur."],
+      'f.part(nuts,  "steel", on="body")\nf.part(cap,   "paint", on="body")\nf.part(fork,  "paint", on="cap")\nf.part(lever, "paint", on=("pin", "rod"))\nf.part(knob,  "wood",  on="lever")'],
+    ['lever', ['Check the lever has room', 'Vérifier que le levier a la place'], ['The prop stays still in game. This only proves the lever could swing 35° without a clash.', "L'objet reste fixe en jeu. Ceci prouve seulement que le levier tournerait de 35° sans rien cogner."],
+      'assert f.swing_clear([lever, knob],\n    [body, slab], pin, "y", deg=-35) > .02,\n    "the lever hits the pump"'],
+    ['palette', ['Paint it', 'Le peindre'], ['A material and a colour for each part. Change one word and you have a variant.', 'Une matière et une couleur par pièce. Change un mot et tu as une variante.'],
+      'iron = dict(look="paint", colour="7a2f26")\nVARIANTS = {"green": dict(colour="3f5a45")}'],
+    ['rust', ['Let the years pass', 'Laisser passer les années'], ['Chips on the edges, rust, streaks. Everything is baked into five textures.', 'Éclats sur les arêtes, rouille, coulures. Tout est cuit dans cinq textures.'],
+      'wear=.6, rust=.45'],
+    ['shield', ['Give it a collision', 'Lui donner une collision'], ['Four plain boxes stop players and bullets.', 'Quatre boîtes simples arrêtent les joueurs et les balles.'],
+      'f.hull(f.box(.50, .50, .12),\n       f.box(.17, .17, .98, at=(0, 0, .12)),\n       ...)'],
+    ['flag', ['Done', 'Terminé'], ['A 33-line recipe, a minute and a half on a 4-core machine. Drag the pump to turn it.', 'Une recette de 33 lignes, une minute et demie sur une machine à 4 cœurs. Fais glisser la pompe pour la tourner.'],
+      '$ python ../forge make water_pump\nok   water_pump: 6056 tris,\n     0.76 x 0.50 x 1.24 m, 48 collision tris']
+  ];
+  const sec = $('build'), rail = $('rail'), scrub = $('scrub'), play = $('play');
+  let film, t = still ? TOTAL : 0, going = !still, hand = still, inView = false, step = -1, spin = 0, typed = -1;
+  const buttons = steps.map(([name], i) => {
+    const b = el('button', { type: 'button', innerHTML: icon(name), onclick: () => { hand = true; go(still ? STARTS[i + 1] - .01 : STARTS[i]); going = !still; button(); } });
+    b.style.setProperty('--f', 0);
+    rail.append(el('li', {}, b));
+    return b;
+  });
+  const button = () => {
+    const over = t >= TOTAL, [name, words] = over ? ['again', ['Replay the build', 'Rejouer la construction']] : going ? ['pause', ['Pause', 'Pause']] : ['play', ['Play the build', 'Lancer la construction']];
+    if (play.dataset.is !== name + lang) { play.innerHTML = icon(name); play.setAttribute('aria-label', T(words)); play.dataset.is = name + lang; }
+  };
+  const paint = force => {
+    const i = Math.min(steps.length - 1, Math.max(0, STARTS.findLastIndex(x => t >= x))), k = clamp((t - STARTS[i]) / (STARTS[i + 1] - STARTS[i]));
+    if (i !== step || force) {
+      step = i; typed = -1;
+      $('step-name').textContent = T(steps[i][1]);
+      $('step-text').textContent = T(steps[i][2]);
+      const now = document.querySelector('#build .now');
+      if (!still) { now.classList.remove('flash'); void now.offsetWidth; now.classList.add('flash'); }
+      buttons.forEach((b, j) => { b.classList.toggle('done', j < i); b.setAttribute('aria-current', j === i ? 'step' : 'false'); b.setAttribute('aria-label', `${j + 1}. ${T(steps[j][1])}`); b.title = T(steps[j][1]); });
+    }
+    buttons.forEach((b, j) => b.style.setProperty('--f', j < i ? 1 : j === i ? k : 0));
+    const code = steps[i][3], n = still ? code.length : Math.min(code.length, Math.floor((t - STARTS[i]) * 62));
+    if (n !== typed) { typed = n; $('step-code').innerHTML = ink(code.slice(0, n)) + (n < code.length ? '<b class="caret"></b>' : '') + `<i class="hold">${safe(code.slice(n))}</i>`; }
+    scrub.value = t / TOTAL * 1000;
+    scrub.style.setProperty('--at', t / TOTAL * 100 + '%');
+    scrub.setAttribute('aria-valuetext', `${i + 1}/${steps.length} ${T(steps[i][1])}`);
+    const tag = i === 2 ? 'r = ' + (.008 + .027 * clamp((t - STARTS[2] - .7) / 1.9)).toFixed(3).slice(1) + ' m' : i === 5 ? (35 * clamp((t - STARTS[5] - .4) / 1.25)).toFixed(0) + '°' : i === 9 ? '1.24 m' : '';
+    $('story-tag').textContent = tag;
+    $('story-tag').classList.toggle('on', !!tag);
+    button();
+  };
+  const go = to => { t = clamp(to, 0, TOTAL); paint(); film?.set(t, spin); };
+  const floor = () => { const r = sec.getBoundingClientRect(), way = r.height - innerHeight; return way > 40 ? clamp(-r.top / way) * TOTAL : 0; };
+  play.onclick = () => { hand = true; if (t >= TOTAL) { t = 0; spin = 0; going = true; } else going = !going; go(t); };
+  scrub.oninput = () => { hand = true; going = false; go(scrub.value / 1000 * TOTAL); };
+  visible(document.querySelector('#build .pin'), on => inView = on, .35);
+  speak(() => paint(true));
+  near(sec, () => load($('story'), async () => {
+    film = await pump($('story'));
+    film.set(t);
+    film.stage.tick = (now, dt) => {
+      if (!inView || document.hidden || (!going && t < TOTAL)) return false;
+      if (t >= TOTAL) { if (still) return false; spin += dt * .16; film.set(t, spin); return true; }
+      const push = hand ? 0 : (floor() - t) * dt * 3;                                        // scrolling on makes it hurry, never go back
+      go(t + Math.max(dt, push));
+      return true;
+    };
+  }), '900px');
+}
+
+/* ---- pipeline: the five real textures of the pump ---- */
+speak(() => $('maps').innerHTML = [['color', 'Colour', 'Couleur'], ['normal', 'Relief', 'Relief'], ['rough', 'Roughness', 'Rugosité'], ['metal', 'Metal', 'Métal'], ['ao', 'Shaded recesses', 'Creux ombrés']]
+  .map(([k, a, b], i) => `<figure style="--i:${i}"><img src="img/map-${k}.webp" width="300" height="300" loading="lazy" alt=""><figcaption>${T([a, b])}</figcaption></figure>`).join(''));
+
+/* ---- toolbox ---- */
+glyphs.forEach(([call, a, b, art]) => {
+  const words = el('p'), card = el('button', { type: 'button', className: 'tool up', innerHTML: `<svg viewBox="0 0 170 116" aria-hidden="true">${art}</svg><code>${safe(call)}</code>` }, words);
+  const again = () => { if (still) return; card.classList.remove('go'); void card.offsetWidth; card.classList.add('go'); };
+  card.onclick = card.onpointerenter = again;
+  near(card, () => setTimeout(again, 250), '0px 0px -12% 0px');
+  $('tools').append(card);
+  speak(() => words.textContent = T([a, b]));
+});
+
+/* ---- from new to wreck: the same can baked four times, blended ---- */
+{
+  const slider = $('age'), names = [['new', 'neuf'], ['used', 'servi'], ['worn', 'usé'], ['wreck', 'épave']], sets = [[0, 0], [.35, .25], [.65, .6], [1, 1]];
+  let stage, mat, all, auto = !still, on = false, clock = 0;
+  const draw = () => {
+    const v = slider.value / 100, i = Math.min(2, Math.floor(v)), k = v - i, mix = j => (sets[i][j] + (sets[i + 1][j] - sets[i][j]) * k).toFixed(2).replace(/^0/, '');
+    $('age-out').textContent = `${T(names[Math.round(v)])}   wear=${mix(0)}, rust=${mix(1)}`;
+    slider.style.setProperty('--at', v / 3 * 100 + '%');
+    const cut = $('cut-view').style;
+    cut.setProperty('--a', clamp(v * 1.2)); cut.setProperty('--b', clamp(v * .7 + .25)); cut.setProperty('--c', clamp((v - .7) / 1.2));
+    if (!mat) return;
+    const u = mat.userData.u;
+    Object.assign(mat, { map: all[i].color, normalMap: all[i].normal, roughnessMap: all[i].orm, metalnessMap: all[i].orm });
+    u.colB.value = all[i + 1].color; u.norB.value = all[i + 1].normal; u.ormB.value = all[i + 1].orm; u.kB.value = k;
+    stage.dirty = true;
+  };
+  slider.oninput = () => { auto = false; draw(); };
+  slider.value = still ? 200 : 0;
+  speak(draw);
+  visible($('can'), x => on = x, .5);
+  near($('can'), () => load($('can'), async () => {
+    const [m, ...t] = await Promise.all([model('jerrycan_years_0'), ...[0, 1, 2, 3].map(i => maps(`jerrycan_years_${i}`))]);
+    all = t;
+    const made = full(t[0]);
+    made.aoMap = t[2].orm;
+    patch(made, 'years', { colB: { value: null }, norB: { value: null }, ormB: { value: null }, kB: { value: 0 } }, {
+      head: 'uniform sampler2D colB,norB,ormB;uniform float kB;',
+      color: 'float kk=smoothstep(0.,1.,clamp(kB*1.7-bump(vW*70.)*.7,0.,1.));diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(colB,vMapUv).rgb,kk);',
+      rough: 'vec3 oB=texture2D(ormB,vMapUv).rgb;roughnessFactor=mix(roughnessFactor,oB.g,kk);metalnessFactor=mix(metalnessFactor,oB.b,kk);',
+      normal: 'vec3 nB=texture2D(norB,vMapUv).xyz*2.-1.;normal=normalize(mix(normal,normalize(tbn*nB),kk));'
+    });
+    stage = new Stage($('can'), { from: [1, .25, .55], tight: .94 });
+    mat = made;
+    draw();
+    stage.show(new THREE.Mesh(m.g, mat), null, false);
+    stage.tick = (now, dt) => {
+      if (!auto || !on) return false;
+      clock += dt;
+      slider.value = ease((clock - .6) / 7) * 300;
+      if (clock > 8) auto = false;
+      draw();
+      return true;
+    };
+  }));
+}
+
+/* ---- workshop ---- */
+{
+  const show = shower($('big'), { from: [1, .45, 1.2], turn: true, tight: .96 });
   const modes = [
-    ['rendu', 'Rendu', "L'objet avec ses cinq textures, éclairé par ton navigateur."],
-    ['couleur', 'Couleur', 'La teinte seule, sans lumière. La peinture partie, la rouille et les coulures y sont déjà.'],
-    ['relief', 'Relief', "La forme en gris, avec sa texture de relief : grain du bois, éclats, tissage. Aucun triangle de plus."],
-    ['rugosite', 'Rugosité', 'Clair : mat, comme la rouille ou la boue. Sombre : lisse, les reflets sont nets.'],
-    ['metal', 'Métal', "Blanc : du métal nu. La peinture est noire, sauf là où elle est partie."],
-    ['creux', 'Creux', 'Sombre : la lumière du ciel arrive mal. Les creux restent ombrés sans calcul dans le jeu.'],
-    ['aretes', 'Triangles', 'Ce que la carte graphique dessine vraiment.'],
-    ['collision', 'Collision', 'En orange, ce qui arrête les joueurs et les balles : quelques formes simples, moins chères que le dessin.']
+    ['full', 'sun', ['Finished', 'Rendu'], ['The prop with its five textures, lit by your browser.', "L'objet avec ses cinq textures, éclairé par ton navigateur."]],
+    ['color', 'palette', ['Colour', 'Couleur'], ['The tint alone, with no light. Chipped paint, rust and streaks are already in it.', 'La teinte seule, sans lumière. La peinture partie, la rouille et les coulures y sont déjà.']],
+    ['normal', 'relief', ['Relief', 'Relief'], ['The shape in grey with its relief map: wood grain, chips, weave. No extra triangle.', 'La forme en gris, avec sa texture de relief : grain du bois, éclats, tissage. Aucun triangle de plus.']],
+    ['rough', 'rough', ['Roughness', 'Rugosité'], ['Light is matt, like rust or mud. Dark is smooth, with sharp reflections.', 'Clair : mat, comme la rouille ou la boue. Sombre : lisse, les reflets sont nets.']],
+    ['metal', 'metal', ['Metal', 'Métal'], ['White is bare metal. Paint is black, except where it has come off.', 'Blanc : du métal nu. La peinture est noire, sauf là où elle est partie.']],
+    ['ao', 'hollow', ['Recesses', 'Creux'], ['Dark is where the sky hardly reaches. Recesses stay shaded at no cost in game.', 'Sombre : la lumière du ciel arrive mal. Les creux restent ombrés sans calcul dans le jeu.']],
+    ['wire', 'mesh', ['Triangles', 'Triangles'], ['What the graphics card really draws.', 'Ce que la carte graphique dessine vraiment.']],
+    ['collision', 'shield', ['Collision', 'Collision'], ['In orange, what stops players and bullets: a few plain shapes, cheaper than the drawing.', 'En orange, ce qui arrête les joueurs et les balles : quelques formes simples, moins chères que le dessin.']]
   ];
   const things = [
-    ['weapon_crate', "Caisse d'armes", 'Des planches sur tasseaux, des cornières en acier, des poignées en corde et des marquages au pochoir.'],
-    ['jerrycan', 'Jerrycan', "Les poignées, le bouchon à levier et la croix emboutie du vrai bidon de 20 litres."],
-    ['jerrycan_rusty', 'Jerrycan rouillé', 'La même recette, avec plus de rouille et une autre peinture.'],
-    ['barrel', 'Tonneau', 'Une forme toute prête, <code>f.barrel</code>, entourée de <code>f.rope</code>.'],
-    ['barrel_old', 'Vieux tonneau', 'Une variante du tonneau : bois gris, cerclages rouillés.'],
-    ['sandbag_wall', 'Sacs de sable', "Chaque sac est un peu différent et s'affaisse sur ceux du dessous."],
-    ['basket', 'Panier', "Un vrai tressage : <code>f.basket</code> passe chaque brin d'un côté puis de l'autre."],
-    ['covered_crate', 'Caisse bâchée', 'La bâche est posée par <code>f.cover</code>, qui calcule ses plis.']
+    ['weapon_crate', ['Weapon crate', "Caisse d'armes"], ['Boards on battens, steel corners, rope handles, stencilled markings.', 'Des planches sur tasseaux, des cornières en acier, des poignées en corde, des marquages au pochoir.']],
+    ['water_pump', ['Water pump', 'Pompe à eau'], ['One casting made of three melted shapes, a lever, a concrete slab.', "Une fonte faite de trois formes fondues, un levier, une dalle de béton."]],
+    ['water_pump_green', ['Green pump', 'Pompe verte'], ['The same recipe with another paint and more rust.', 'La même recette, une autre peinture et plus de rouille.']],
+    ['jerrycan', ['Jerrycan', 'Jerrycan'], ['Three handles, a lever cap and the pressed cross of the real 20 litre can.', 'Les trois poignées, le bouchon à levier et la croix emboutie du vrai bidon de 20 litres.']],
+    ['barrel', ['Barrel', 'Tonneau'], ['A ready-made shape, <code>f.barrel</code>, with a <code>f.rope</code> round it.', 'Une forme toute prête, <code>f.barrel</code>, entourée de <code>f.rope</code>.']],
+    ['barrel_old', ['Old barrel', 'Vieux tonneau'], ['A variant of the barrel: grey wood, rusty hoops.', 'Une variante du tonneau : bois gris, cerclages rouillés.']],
+    ['sandbag_wall', ['Sandbags', 'Sacs de sable'], ['Every bag is a little different and sags on those below.', "Chaque sac est un peu différent et s'affaisse sur ceux du dessous."]],
+    ['basket', ['Basket', 'Panier'], ['A real weave: <code>f.basket</code> passes each strand in front, then behind.', "Un vrai tressage : <code>f.basket</code> passe chaque brin d'un côté puis de l'autre."]],
+    ['covered_crate', ['Covered crate', 'Caisse bâchée'], ['<code>f.cover</code> lays the tarp and works out its folds.', 'La bâche est posée par <code>f.cover</code>, qui calcule ses plis.']]
   ];
-  let thing = things[0], mode = modes[0];
-  const facts = fetch('m/faits.json').then(r => r.json()).catch(() => ({}));
-  const draw = async () => {
-    const [key, name, words] = thing, m = mode[0];
-    $('nom').textContent = name;
-    $('mot').innerHTML = words;                       // our own fixed text, above
-    $('dit').textContent = mode[2];
-    $('grand').querySelector('canvas')?.setAttribute('aria-label', `${name}, affichage ${mode[1]}, en 3D`);
-    show(() => dressed(key, m));
+  let thing = 0, mode = 0, tour = !still, clock = 0, seen = false;
+  const facts = json('faits').catch(() => ({})), box = $('big'), LONG = 3.6;
+  const words = async () => {
+    const [key, name, text] = things[thing];
+    $('thing-name').textContent = T(name);
+    $('thing-text').innerHTML = T(text);                       // our own fixed text, above
+    $('mode-text').textContent = T(modes[mode][3]);
+    box.dataset.label = `${T(name)}, ${T(modes[mode][2])}, 3D`;
+    show.stage?.name();
     const f = (await facts)[key];
-    if (f && thing[0] === key) $('chiffres').replaceChildren(...[[f.tris.toLocaleString('fr-FR'), 'triangles'], [f.size, 'cm (L × l × h)'], [f.lines, 'lignes de recette']]
-      .map(([v, k]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v }))));
+    if (f && things[thing][0] === key) $('figures').replaceChildren(...[[f.tris.toLocaleString(lang), ['triangles', 'triangles']], [f.size, ['cm (L × W × H)', 'cm (L × l × h)']], [f.lines, ['lines of recipe', 'lignes de recette']]]
+      .map(([v, k]) => el('div', {}, el('dt', { textContent: T(k) }), el('dd', { textContent: v }))));
   };
-  for (const m of modes) {
-    const b = el('button', { type: 'button', textContent: m[1], onclick: () => { mode = m; press($('modes'), b); draw(); } });
+  const draw = () => { clock = 0; press($('modes'), $('modes').children[mode]); press($('picks'), $('picks').children[thing]); words(); show(() => dressed(things[thing][0], modes[mode][0])); };
+  const touring = on => { tour = on; box.closest('.shop').classList.toggle('touring', on); $('tour').innerHTML = icon(on ? 'pause' : 'play'); $('tour').setAttribute('aria-label', T(on ? ['Pause the tour', 'Arrêter la visite'] : ['Tour every layer', 'Faire défiler les couches'])); };
+  modes.forEach(([, pic, name], i) => {
+    const text = el('span'), b = el('button', { type: 'button', innerHTML: icon(pic), onclick: () => { touring(false); mode = i; draw(); } }, text);
     $('modes').append(b);
-  }
-  for (const t of things) {
-    const b = el('button', { type: 'button', onclick: () => { thing = t; press($('choix'), b); draw(); } }, el('img', { src: `img/${t[0]}.webp`, alt: '', loading: 'lazy', width: 320, height: 320 }), el('span', { textContent: t[1] }));
-    $('choix').append(b);
-  }
-  press($('modes'), $('modes').firstChild);
-  press($('choix'), $('choix').firstChild);
-  near($('grand'), draw);
+    speak(() => text.textContent = T(name));
+  });
+  things.forEach(([key, name], i) => {
+    const text = el('span'), b = el('button', { type: 'button', onclick: () => { thing = i; if (tour) mode = 0; draw(); } }, el('img', { src: `img/${key}.webp`, alt: '', loading: 'lazy', width: 320, height: 320 }), text);
+    $('picks').append(b);
+    speak(() => text.textContent = T(name));
+  });
+  $('tour').onclick = () => { touring(!tour); clock = LONG; };
+  redo.push(() => { touring(tour); words(); });
+  touring(tour);
+  visible(box, x => seen = x, .5);
+  near(box, () => {
+    draw();
+    setInterval(() => {                                       // the layers follow one another until someone chooses one
+      if (!tour || !seen || document.hidden || !show.stage || show.stage.wipe < 1) return;
+      clock += .2;
+      if (clock < LONG) return;
+      mode = (mode + 1) % modes.length;
+      if (!mode) thing = (thing + 1) % things.length;
+      draw();
+    }, 200);
+  });
 }
 
-$('copie').onclick = async () => {
-  try { await navigator.clipboard.writeText($('cmd').textContent); $('copie').textContent = 'Copié'; }
-  catch { getSelection().selectAllChildren($('cmd')); $('copie').textContent = 'Sélectionné'; }
-  setTimeout(() => $('copie').textContent = 'Copier', 1800);
-};
+/* ---- the ammo box: shared by the markings and the checks ---- */
+const olive = 0x59643f;
+const lump = async (name, colour = olive) => { const { g } = await model(name), o = new THREE.Group(); o.add(new THREE.Mesh(g, grey(colour)), edges(g, 0x1b1e14, .35)); return o; };
+
+/* ---- your own words ---- */
+{
+  const field = $('words'), c = el('canvas', { width: 1024, height: 256 }), x = c.getContext('2d');
+  let map, stage;
+  const draw = async () => {
+    const s = field.value.toUpperCase();
+    $('mark-code').innerHTML = ink(`f.mark("${s.replace(/"/g, '')}", (0, .075, .134), "left", height=.024)`);
+    if (!map) return;
+    await document.fonts.load('400 100px Stencil');
+    x.clearRect(0, 0, 1024, 256);
+    let size = 200;
+    do x.font = `400 ${size -= 6}px Stencil`; while (x.measureText(s).width > 980);
+    Object.assign(x, { textAlign: 'center', textBaseline: 'middle', fillStyle: '#d8d2b4' });
+    x.fillText(s, 512, 136);
+    map.needsUpdate = true;
+    stage.dirty = true;
+  };
+  field.oninput = draw;
+  draw();
+  near($('box'), () => load($('box'), async () => {
+    const [a, b] = await Promise.all([lump('s3'), lump('s4')]), o = new THREE.Group();
+    stage = new Stage($('box'), { from: [1.2, .4, .55], dark: true, tight: .9 });
+    map = new THREE.CanvasTexture(c);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 8;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(.2, .05), new THREE.MeshStandardMaterial({ map, transparent: true, roughness: .8 }));
+    m.position.set(.0754, .134, 0);
+    m.rotation.y = Math.PI / 2;
+    o.add(a, b, m);
+    stage.show(o, null, false);
+    draw();
+  }));
+}
+
+/* ---- the botched box ---- */
+{
+  const bad = [['r', 'FAIL', ' broken_box: 252 tris, 0.30 x 0.15 x 0.27 m'], ['r', 'error', ': measures (0.30, 0.15, 0.27), meant (0.30, 0.15, 0.19)'], ['r', 'error', ': a piece touches nothing near (0.00, 0.00, 0.26)'], ['r', 'error', ': lid stands 5.0 mm off body'], ['r', 'error', ': handle stands 49.1 mm off lid']];
+  const good = [['g', 'ok', '   mended_box: 408 tris, 0.30 x 0.15 x 0.23 m']];
+  let mended = false, k = 0, stage, lid, handle, mendedHandle, timer, begun = false;
+  const out = $('report'), fix = $('fix');
+  const say = async () => {
+    clearInterval(timer);
+    const lines = mended ? good : bad, head = `<span class="d">$ python ../forge look ${mended ? 'mended_box' : 'broken_box'}</span>`;
+    let n = still || !begun ? lines.length : 0;
+    const put = () => out.innerHTML = [head, ...lines.slice(0, n).map(([c, a, b]) => `<span class="${c}">${a}</span>${safe(b)}`)].join('\n') + '\n'.repeat(bad.length - n);
+    put();
+    if (n < lines.length) timer = setInterval(() => { n++; put(); if (n >= lines.length) clearInterval(timer); }, 480);
+  };
+  const label = () => { fix.innerHTML = icon(mended ? 'again' : 'check') + `<span>${T(mended ? ['Break it again', 'La recasser'] : ['Mend the recipe', 'Réparer la recette'])}</span>`; };
+  speak(label);
+  say();
+  fix.onclick = () => { mended = !mended; begun = true; label(); say(); if (still) { k = +mended; place(); } };
+  const P = { lid: new THREE.Vector3(.076, .1725, .13), handle: new THREE.Vector3(0, .235, .05) };
+  const pins = () => { for (const n of ['lid', 'handle']) { const [x, y] = stage.place(P[n]); $('pin-' + n).style.transform = `translate(${x}px,${y}px)`; $('pin-' + n).classList.toggle('on', k < .05); } };
+  const place = () => {
+    lid.position.y = .015 * (1 - ease(k * 1.6));
+    handle.position.y = -.04 * ease(k * 1.2 - .1);
+    handle.visible = k < .8;
+    mendedHandle.visible = k >= .8;
+    stage.dirty = true;
+  };
+  visible($('faulty'), on => { if (on && !begun) { begun = true; say(); } }, .5);
+  near($('faulty'), () => load($('faulty'), async () => {
+    const [a, b] = await Promise.all([lump('s2'), lump('s4')]), o = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: 0x8b8f92, roughness: .35, metalness: .9 });
+    const bar = pts => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), false, 'catmullrom', .12), 48, .006, 12), steel);
+    lid = b;
+    handle = bar([[0, .26, -.05], [0, .26, .05]]);
+    mendedHandle = bar([[0, .186, -.05], [0, .212, -.05], [0, .22, -.042], [0, .22, .042], [0, .212, .05], [0, .186, .05]]);
+    o.add(a, lid, handle, mendedHandle);
+    stage = new Stage($('faulty'), { from: [1, .22, .62] });
+    place();
+    stage.after = pins;
+    stage.show(o, new THREE.Box3(new THREE.Vector3(-.075, 0, -.15), new THREE.Vector3(.075, .27, .15)), false);
+    stage.tick = (now, dt) => { const to = +mended; if (k === to) return false; k = clamp(k + Math.sign(to - k) * dt / .9); place(); return true; };
+  }));
+  const faults = [['flicker', ['Overlapping surfaces', 'Surfaces superposées'], ['they flicker in game', 'elles scintillent en jeu']], ['list', ['A planned part is missing', 'Pièce prévue mais oubliée'], ['on your list, not in the prop', "dans ta liste, pas dans l'objet"]],
+    ['stamp', ['A marking off target', 'Marquage à côté'], ['it lands on no surface', 'il ne tombe sur aucune surface']], ['flip', ['A part inside out', "Pièce à l'envers"], ['you see through it', 'on voit à travers']],
+    ['ghost', ['Collision too wide', 'Collision trop large'], ['an invisible wall', 'un mur invisible']], ['image', ['Texture missing or stretched', 'Texture absente ou étirée'], ['a blurred or empty surface', 'une surface floue ou vide']],
+    ['mesh', ['Too many triangles', 'Trop de triangles'], ['over the budget you set', 'au-dessus du budget fixé']], ['float', ['A piece in mid-air', "Pièce en l'air"], ['nothing holds it', 'rien ne la tient']]];
+  speak(() => $('faults').innerHTML = faults.map(([i, a, b]) => `<li>${icon(i)}<div><b>${T(a)}</b><span>${T(b)}</span></div></li>`).join(''));
+}
+
+/* ---- the drawing: its lines grow when it comes on screen ---- */
+near($('sheet'), async () => {
+  try {
+    const r = await fetch('img/pump-plan.svg');
+    if (!r.ok) throw new Error(r.status);
+    $('sheet').innerHTML = await r.text();                     // our own file
+    visible($('sheet'), on => on && $('sheet').classList.add('go'), .25);
+  } catch { note($('sheet'), sorry); }
+});
+
+/* ---- first version against corrected version ---- */
+{
+  const s = $('slide'), box = $('versus');
+  let auto = !still;
+  const draw = () => { box.style.setProperty('--x', s.value + '%'); $('score').textContent = `${Math.round(90 + 7 * s.value / 100)}${lang === 'fr' ? ' %' : '%'}`; };
+  s.value = still ? 100 : 0;
+  s.oninput = () => { auto = false; draw(); };
+  speak(draw);
+  visible(box, on => {
+    if (!on || !auto) return;
+    const from = performance.now(), run = now => { if (!auto) return; const k = (now - from - 500) / 2600; s.value = 100 * ease(k); draw(); if (k < 1) requestAnimationFrame(run); else auto = false; };
+    requestAnimationFrame(run);
+  }, .5);
+}
+
+/* ---- with an AI ---- */
+{
+  const loop = [['flag', ['You describe the prop', "Tu décris l'objet"]], ['code', ['It writes a recipe', 'Elle écrit la recette']], ['shapes', ['It runs look', 'Elle lance look']], ['camera', ['It reads errors and pictures', 'Elle lit erreurs et images']], ['again', ['It corrects and retries', 'Elle corrige et recommence']], ['cube', ['make writes the files', 'make écrit les fichiers']]];
+  speak(() => $('loop').innerHTML = loop.map(([i, a], n) => `<li style="--i:${n}"><span class="disc">${icon(i)}</span>${T(a)}</li>`).join(''));
+  const wishes = [['a rusty fuel tank on two steel cradles', 'une cuve à fuel rouillée sur deux berceaux en acier'], ['a wooden workbench with a vise', 'un établi en bois avec un étau'], ['a dented road sign on a leaning post', 'un panneau routier cabossé sur un poteau penché'], ['a stack of three car tyres', 'une pile de trois pneus']];
+  const wish = $('wish');
+  let which = 0;
+  const draw = () => {
+    const what = wish.value.trim() || '...';
+    $('prompt').textContent = T([
+      `Install Forge sbox if it isn't there yet: clone https://github.com/ctacquet/forge next to this s&box project, then install its requirements.txt.\nRead its AGENTS.md and follow it.\nThen make this prop for my game: ${what}.\nWork with "look" until there are no errors and the picture is right, show me the picture, and run "make" once I agree.`,
+      `Installe Forge sbox s'il n'est pas encore là : clone https://github.com/ctacquet/forge à côté de ce projet s&box, puis installe son requirements.txt.\nLis son AGENTS.md et suis-le.\nFabrique ensuite cet objet pour mon jeu : ${what}.\nTravaille avec « look » jusqu'à ce qu'il n'y ait plus d'erreur et que l'image soit bonne, montre-moi l'image, et lance « make » quand je suis d'accord.`]);
+  };
+  wish.oninput = () => { which = -1; press($('chips'), null); draw(); };
+  speak(() => {
+    if (which >= 0) wish.value = T(wishes[which]);
+    $('chips').replaceChildren(...wishes.map((w, i) => { const b = el('button', { type: 'button', textContent: T(w), onclick: () => { which = i; wish.value = T(w); press($('chips'), b); draw(); } }); b.setAttribute('aria-pressed', i === which); return b; }));
+    draw();
+  });
+}
+
+document.querySelectorAll('[data-copy]').forEach(b => {
+  const label = (i, words) => b.innerHTML = icon(i) + `<span>${T(words)}</span>`, rest = () => label('copy', ['Copy', 'Copier']);
+  speak(rest);
+  b.onclick = async () => {
+    const box = $(b.dataset.copy);
+    try { await navigator.clipboard.writeText(box.textContent); label('check', ['Copied', 'Copié']); }
+    catch { getSelection().selectAllChildren(box); label('check', ['Selected', 'Sélectionné']); }
+    setTimeout(rest, 1800);
+  };
+});
+document.querySelectorAll('[data-code]').forEach(p => p.innerHTML = ink(p.textContent));
+
+/* ---- how far down the page, and which section ---- */
+{
+  const bar = document.querySelector('.read'), links = [...document.querySelectorAll('.links a')];
+  addEventListener('scroll', () => bar.style.transform = `scaleX(${scrollY / (document.documentElement.scrollHeight - innerHeight)})`, { passive: true });
+  const io = new IntersectionObserver(all => all.forEach(e => e.isIntersecting && links.forEach(a => a.classList.toggle('here', a.hash === '#' + e.target.id))), { rootMargin: '-45% 0px -50% 0px' });
+  document.querySelectorAll('section,header').forEach(s => io.observe(s));
+}
+document.querySelectorAll('.up').forEach(e => appear.observe(e));
+
+let first = new URLSearchParams(location.search).get('lang');
+try { first ||= localStorage.lang; } catch { }
+setLang(first === 'fr' ? 'fr' : 'en');

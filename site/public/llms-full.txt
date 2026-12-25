@@ -9,9 +9,9 @@ It makes fixed objects built from parts (crates, cans, barrels, furniture, pumps
 ## Install
 
 1. Blender (tried with 5.2) and Python 3.10 or newer. On Windows the newest Blender in `Program Files` is found by itself; elsewhere set the `BLENDER` variable to the program. Ask the person before installing Blender.
-2. Put the `forge-sbox` folder beside the s&box project, not inside it.
-3. `pip install -r ../forge-sbox/requirements.txt` (numpy, scipy, Pillow).
-4. Try it from the project's folder: `python ../forge-sbox look weapon_crate`.
+2. `git clone https://github.com/ctacquet/forge ../forge` from the project's folder: beside the s&box project, not inside it.
+3. `pip install -r ../forge/requirements.txt` (numpy, scipy, Pillow).
+4. Try it from the project's folder: `python ../forge look weapon_crate`.
 
 ## Commands
 
@@ -19,14 +19,14 @@ Run them from the s&box project (the folder that holds the `.sbproj`), or add `-
 
 | Command | Does |
 |---|---|
-| `python ../forge-sbox list` | the recipes and their variants |
-| `python ../forge-sbox look NAME` | shape, checks and picture, no textures, nothing written in `Assets`; under a minute |
-| `python ../forge-sbox look NAME --draw` | also a dimensioned drawing, `.forge/NAME.svg` |
-| `python ../forge-sbox make NAME` | everything, written in `Assets/models/props/NAME/`; a few minutes |
-| `python ../forge-sbox make NAME:VARIANT` | one variant; `NAME:all` for the recipe and all of them |
-| `python ../forge-sbox make NAME --out FOLDER` | the same, elsewhere |
-| `python ../forge-sbox check` | checks the models of the project, without Blender |
-| `python ../forge-sbox rule "..."` | records a correction from the person; without text, prints them all |
+| `python ../forge list` | the recipes and their variants |
+| `python ../forge look NAME` | shape, checks and picture, no textures, nothing written in `Assets`; under a minute |
+| `python ../forge look NAME --draw` | also a dimensioned drawing, `.forge/NAME.svg` |
+| `python ../forge make NAME` | everything, written in `Assets/models/props/NAME/`; a few minutes |
+| `python ../forge make NAME:VARIANT` | one variant; `NAME:all` for the recipe and all of them |
+| `python ../forge make NAME --out FOLDER` | the same, elsewhere |
+| `python ../forge check` | checks the models of the project, without Blender |
+| `python ../forge rule "..."` | records a correction from the person; without text, prints them all |
 
 The exit code is 1 when a model has an error. The picture is `.forge/NAME.png` in the project.
 

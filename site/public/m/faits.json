@@ -53,5 +53,35 @@
   "tris": 204,
   "size": "30 × 15 × 19",
   "lines": 16
+ },
+ "water_pump": {
+  "tris": 6056,
+  "size": "76 × 50 × 124",
+  "lines": 33
+ },
+ "jerrycan_years_0": {
+  "tris": 4312,
+  "size": "35 × 17 × 47",
+  "lines": 6
+ },
+ "jerrycan_years_1": {
+  "tris": 4312,
+  "size": "35 × 17 × 47",
+  "lines": 6
+ },
+ "jerrycan_years_2": {
+  "tris": 4312,
+  "size": "35 × 17 × 47",
+  "lines": 6
+ },
+ "jerrycan_years_3": {
+  "tris": 4312,
+  "size": "35 × 17 × 47",
+  "lines": 6
+ },
+ "water_pump_green": {
+  "tris": 6056,
+  "size": "76 × 50 × 124",
+  "lines": 33
  }
 }

@@ -1,239 +1,262 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Forge sbox</title>
-<meta name="claude:search" content="Site de présentation en français de Forge sbox, un outil qui fabrique des modèles 3D pour s&amp;box à partir d'une courte recette Python. On y tourne des objets en 3D, on suit une recette ligne par ligne, on regarde chaque texture et la collision. Fond jaune et vert olive, titres au pochoir.">
-<meta name="description" content="Tu décris un objet en quelques lignes de Python, Forge sbox fabrique le modèle, ses textures usées, sa collision et les fichiers pour s&amp;box.">
+<meta name="description" content="Describe a prop in a few dozen lines of Python. Forge sbox builds the shape, paints and ages it, and writes the files s&amp;box loads. MIT licence.">
 <meta property="og:title" content="Forge sbox">
-<meta property="og:description" content="Un objet s&amp;box en une recette : modèle, textures usées, collision.">
+<meta property="og:description" content="Props for s&amp;box, built from a short recipe: shape, worn textures, collision. Free for commercial use.">
+<meta property="og:image" content="https://forge.ctacquet.com/img/share.jpg">
+<meta property="og:url" content="https://forge.ctacquet.com/">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#f0b323">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23f0b323'/%3E%3Cpath d='M4 9h20q5 0 5 3-6 3-10 4v3l4 5H9l4-5v-3Q6 15 4 9z' fill='%231b1e14'/%3E%3C/svg%3E">
+<link rel="alternate" type="text/markdown" href="docs.md" title="Documentation in plain text">
+<link rel="preload" href="fonts/stencil.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js')</script>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 </head>
 <body>
-<header>
-  <nav aria-label="Sections"><b>Forge sbox</b><a href="#recette">La recette</a><a href="#atelier">Les objets</a><a href="#controles">Les contrôles</a><a href="#commencer">S'en servir</a></nav>
-  <div class="two">
-    <div>
-      <h1>Un objet s&amp;box en une recette</h1>
-      <p class="lead">Tu décris l'objet en quelques dizaines de lignes de Python. Forge sbox le construit dans Blender et te rend tout ce que s&amp;box attend : la forme, des textures peintes et usées, la collision, les versions de loin.</p>
-      <div class="row"><a class="btn plein" href="#recette">Voir une recette se construire</a><a class="btn" href="#atelier">Regarder les objets</a></div>
+<a class="skip" href="#build" data-t="skip">Skip to the build</a>
+<nav aria-label="Sections" data-tl="nav">
+  <a class="logo" href="#top"><svg><use href="icons.svg#anvil"/></svg>Forge sbox</a>
+  <div class="links"><a href="#build" data-t="n1">The build</a><a href="#shapes" data-t="n2">Shapes</a><a href="#objects" data-t="n3">Props</a><a href="#checks" data-t="n4">Checks</a><a href="#ai" data-t="n5">With an AI</a><a href="#start" data-t="n6">Get started</a></div>
+  <div class="lang" role="group" aria-label="Language"><button type="button" data-lang="en" lang="en" aria-label="English">EN</button><button type="button" data-lang="fr" lang="fr" aria-label="Français">FR</button></div>
+  <i class="read" aria-hidden="true"></i>
+</nav>
+
+<header id="top">
+  <div class="giant" aria-hidden="true">FORGE</div>
+  <div class="wrap">
+    <div class="pitch">
+      <h1 data-t="h1">Props for s&amp;box, forged from a few lines of Python</h1>
+      <p class="lead" data-t="lead">Describe an object in a short recipe. Forge sbox builds the shape, paints it, ages it, and writes the files s&amp;box loads.</p>
+      <div class="row"><a class="btn full" href="#build"><svg><use href="icons.svg#play"/></svg><span data-t="cta1">Watch one being built</span></a><a class="btn" href="#start"><svg><use href="icons.svg#code"/></svg><span data-t="cta2">Get started</span></a></div>
+      <p class="free"><svg><use href="icons.svg#deal"/></svg><span data-t="free">MIT licence. Fine for commercial games, example props included.</span></p>
     </div>
-    <div>
-      <div class="vue" id="hero" data-label="Jerrycan de 20 litres fabriqué par Forge sbox, en 3D"><img class="repli" src="img/jerrycan.webp" alt="Jerrycan vert fabriqué par Forge sbox"></div>
-      <div class="teintes" id="teintes" role="group" aria-label="Variantes du jerrycan"></div>
-      <p class="astuce">Une seule recette, quatre variantes. Fais glisser pour tourner.</p>
+    <div class="show">
+      <div class="view" id="hero" data-label="20 litre jerrycan made by Forge sbox, in 3D"><img class="spare" src="img/jerrycan.webp" alt="Green jerrycan made by Forge sbox"></div>
+      <div class="swatches" id="swatches" role="group" aria-label="Paint variants"></div>
     </div>
   </div>
 </header>
 
-<section id="recette">
-  <h2>Chaque ligne ajoute quelque chose</h2>
-  <p class="lead">Voici la recette d’une petite caisse de munitions, sans ses réglages. Les mesures sont en mètres. Choisis une ligne pour voir ce qu'elle fait.</p>
-  <div class="two top">
-    <div class="vue scene" id="pas" data-label="La caisse de munitions à l'étape choisie, en 3D"><img class="repli" src="img/ammo_box.webp" alt="Caisse de munitions terminée"></div>
-    <div>
-      <ol class="etapes" id="etapes"></ol>
-      <div class="row" style="margin-top:16px"><button id="lecture" type="button">Lancer la construction</button></div>
+<section id="build" aria-labelledby="build-h">
+  <div class="pin">
+    <div class="side">
+      <h2 id="build-h" data-t="b.h">Watch a pump being forged</h2>
+      <ol class="rail" id="rail"></ol>
+      <div class="now"><h3 id="step-name"></h3><p id="step-text"></p></div>
+      <pre class="typed" id="step-code" tabindex="0"></pre>
     </div>
+    <div class="view" id="story" data-label="A cast iron water pump being built, step by step, in 3D"><img class="spare" src="img/water_pump.webp" alt="Red cast iron water pump on a concrete slab"><span class="tag" id="story-tag"></span></div>
+    <div class="deck"><button type="button" id="play" class="round"></button><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Position in the build" data-tl="b.scrub"></div>
   </div>
 </section>
 
-<section class="sombre" id="trajet">
-  <h2>De la recette au jeu</h2>
-  <p class="lead">Le modèle sort prêt à poser dans une scène. Il n'y a rien à déplier, à peindre ou à exporter à la main.</p>
-  <ol class="voie top">
-    <li><h3>Formes</h3><p>Boîtes, tubes, profils tournés, découpes. Une découpe ratée arrête tout et dit laquelle.</p></li>
-    <li><h3>Nettoyage</h3><p>Les faces enfouies dans une autre pièce sont supprimées : personne ne les voit.</p></li>
-    <li><h3>Dépliage</h3><p>La taille de texture suit la surface réelle de l'objet, de 256 à 2048 pixels.</p></li>
-    <li><h3>Peinture</h3><p>Cinq textures cuites par Cycles, le moteur de rendu de Blender.</p></li>
-    <li><h3>Fichiers s&amp;box</h3><p>Écrits dans <code>Assets/</code> du projet, au bon endroit.</p></li>
+<section id="path" class="kaki">
+  <h2 class="up" data-t="p.h">From recipe to game, with no hand work between</h2>
+  <ol class="belt" id="belt">
+    <li class="up"><span class="disc"><svg><use href="icons.svg#shapes"/></svg></span><h3 data-t="p.1">Shapes</h3><p data-t="p.1t">Boxes, tubes, turned profiles, sketches, cuts. A cut that fails stops the recipe and says which one.</p></li>
+    <li class="up"><span class="disc"><svg><use href="icons.svg#broom"/></svg></span><h3 data-t="p.2">Clean-up</h3><p data-t="p.2t">Faces buried inside another part are removed. The pump loses 686 of them.</p></li>
+    <li class="up"><span class="disc"><svg><use href="icons.svg#unfold"/></svg></span><h3 data-t="p.3">Unwrap</h3><p data-t="p.3t">Every surface is laid flat, and the texture size follows the real area: 256 to 2048 pixels.</p></li>
+    <li class="up"><span class="disc"><svg><use href="icons.svg#brush"/></svg></span><h3 data-t="p.4">Paint</h3><p data-t="p.4t">Five textures baked by Cycles, Blender's render engine.</p></li>
+    <li class="up"><span class="disc hot"><svg><use href="icons.svg#cube"/></svg></span><h3 data-t="p.5">s&amp;box files</h3><p data-t="p.5t">Written in your project's <code>Assets/</code>, in the right place.</p></li>
   </ol>
-  <div class="fils"><div><code>look</code> : la forme, les contrôles et une image, en moins d’une minute</div><div><code>make</code> : tout le trajet, en quelques minutes</div></div>
-  <dl class="fichiers">
-    <div><dt>objet.vmdl</dt><dd>Le modèle, avec deux versions allégées que s&amp;box calcule pour la distance.</dd></div>
-    <div><dt>objet.vmat</dt><dd>Le matériau, sur <code>complex.shader</code> ou sur le shader de ton projet.</dd></div>
-    <div><dt>objet.obj</dt><dd>La forme visible.</dd></div>
-    <div><dt>objet_col.obj</dt><dd>La collision, simple et séparée. Le bruit des pas et des balles suit la matière choisie.</dd></div>
-    <div><dt>5 images .png</dt><dd>Couleur, relief, rugosité, métal et creux ombrés.</dd></div>
-  </dl>
+  <div class="outputs">
+    <div class="maps up" id="maps"></div>
+    <ul class="files up">
+      <li><svg><use href="icons.svg#cube"/></svg><div><code>pump.vmdl</code><span data-t="f.1">the model, with two lighter versions s&amp;box makes for distance</span></div></li>
+      <li><svg><use href="icons.svg#palette"/></svg><div><code>pump.vmat</code><span data-t="f.2">the material, on <code>complex.shader</code> or on your own</span></div></li>
+      <li><svg><use href="icons.svg#mesh"/></svg><div><code>pump.obj</code><span data-t="f.3">the visible shape</span></div></li>
+      <li><svg><use href="icons.svg#shield"/></svg><div><code>pump_col.obj</code><span data-t="f.4">the collision, separate and simple, with the right footstep and bullet sounds</span></div></li>
+    </ul>
+  </div>
 </section>
 
-<section class="kaki" id="atelier">
-  <h2>Regarde sous la peinture</h2>
-  <p class="lead">Ces objets sortent tous de l'outil, sans retouche. Choisis-en un, puis affiche une de ses textures, ses triangles ou sa collision.</p>
-  <div class="atelier top">
+<section id="shapes" class="dark">
+  <h2 class="up" data-t="s.h">Twelve moves cover most props</h2>
+  <p class="lead up" data-t="s.p">Each one is a call in your recipe. Hover or tap a card to replay it.</p>
+  <div class="tools" id="tools"></div>
+</section>
+
+<section id="years" class="yellow">
+  <div class="two">
+    <div class="view" id="can" data-label="The jerrycan at the chosen age, in 3D"><img class="spare" src="img/jerrycan_rusty.webp" alt="Worn jerrycan"></div>
     <div>
-      <div class="vue" id="grand" data-label="L'objet choisi, en 3D"><img class="repli" src="img/weapon_crate.webp" alt="Caisse d'armes en bois fabriquée par Forge sbox"></div>
-      <div class="row modes" id="modes" role="group" aria-label="Ce qui est affiché"></div>
-      <p id="dit" aria-live="polite"></p>
-    </div>
-    <div>
-      <h3 id="nom"></h3>
-      <p id="mot"></p>
-      <dl class="chiffres" id="chiffres"></dl>
-      <div class="choix" id="choix" role="group" aria-label="Objets"></div>
+      <h2 class="up" data-t="y.h">Drag it from new to wreck</h2>
+      <p class="up" data-t="y.p">Wear goes where it would in real life. The tool measures the shape: an edge that sticks out chips to bare metal, a recess keeps its dirt. Nobody paints it by hand.</p>
+      <label class="age"><span data-t="y.l">Age</span><input type="range" id="age" min="0" max="300" value="0"><output id="age-out"></output></label>
+      <svg class="cut-view" id="cut-view" viewBox="0 0 640 400" role="img" aria-label="Cross-section of a painted part: bare metal on the edge, dirt in the recess, streaks down the side, rust, mud at the foot" data-tl="y.svg">
+        <rect width="640" height="400" rx="8" fill="#f8d57c"/><rect y="340" width="640" height="60" fill="#c99a3c"/>
+        <path d="M150 340V120q0-34 34-34h116v52h86V86h70q34 0 34 34v220z" fill="#8f949a"/>
+        <path d="M150 340V120q0-34 34-34h116v52h86V86h70q34 0 34 34v220" fill="none" stroke="#4a5a34" stroke-width="16"/>
+        <g class="w1"><path d="M150 146v-26q0-34 34-34h24" fill="none" stroke="#f8d57c" stroke-width="17"/><path d="M158 146v-26q0-26 26-26h24" fill="none" stroke="#fff" stroke-width="5"/></g>
+        <path class="w2" d="M308 130v-26q4 22 20 24h30q16-2 20-24v26z" fill="#4b3a26"/>
+        <path class="w2" d="M482 148h16v42l-5 26-4-20-3 34-4-30z" fill="#7a5f42"/>
+        <path class="w3" d="M481 250q24-8 19 14 4 22-18 24-14-6-9-18-6-14 8-20z" fill="#a4481f"/>
+        <path class="w2" d="M140 340v-34q10-12 18 0v34zM482 340v-28q8-14 17-2v30z" fill="#6e5636"/>
+        <g fill="none" stroke="#1b1e14" stroke-width="2"><path d="M116 66l40 30M343 50v72M546 136l-44 34M552 270h-46M92 316l44 10"/></g>
+        <g><text x="20" y="34" data-t="y.1">Edge: bare metal</text><text x="262" y="38" data-t="y.2">Recess: dirt</text><text x="510" y="126" data-t="y.3">Rain streaks</text><text x="558" y="276" data-t="y.4">Rust</text><text x="20" y="300" data-t="y.5">Foot: mud</text></g>
+      </svg>
+      <dl class="knobs"><div><dt>wear</dt><dd data-t="y.w">edges and chipped paint</dd></div><div><dt>dirt</dt><dd data-t="y.d">recesses, streaks, mud</dd></div><div><dt>rust</dt><dd data-t="y.r">stains and their halo</dd></div></dl>
+      <p data-t="y.m">Three numbers from 0 to 1, per part. Nine materials are ready: paint, steel, gunmetal, rust, wood, plastic, rubber, cloth and concrete.</p>
     </div>
   </div>
 </section>
 
-<section class="usure" id="usure">
-  <h2>L'usure va là où elle irait en vrai</h2>
-  <div class="two top">
-    <svg viewBox="0 0 640 470" role="img" aria-label="Coupe d'un objet peint : peinture partie sur l'arête, saleté dans le creux, coulures sur le côté, rouille en taches, boue au pied">
-      <rect width="640" height="470" fill="#dcdfcf" rx="8"/>
-      <rect y="392" width="640" height="78" fill="#a89573"/>
-      <path d="M150 392V150q0-34 34-34H300v52h86v-52h70q34 0 34 34v242z" fill="#8f949a"/>
-      <path d="M150 392V150q0-34 34-34H300v52h86v-52h70q34 0 34 34v242" fill="none" stroke="#4a5a34" stroke-width="16"/>
-      <path d="M150 172v-22q0-34 34-34h22" fill="none" stroke="#dcdfcf" stroke-width="17"/>
-      <path d="M158 172v-22q0-26 26-26h22" fill="none" stroke="#f4f5f0" stroke-width="5"/>
-      <path d="M308 160v-26q4 22 20 24h30q16-2 20-24v26z" fill="#4b3a26"/>
-      <path d="M482 178h16v42l-5 26-4-20-3 34-4-30z" fill="#7a5f42"/>
-      <path d="M481 288q24-8 19 14 4 22-18 24-14-6-9-18-6-14 8-20z" fill="#a4481f"/>
-      <path d="M140 392v-34q10-12 18 0v34zM482 392v-28q8-14 17-2v30z" fill="#6e5636"/>
-      <g fill="none" stroke="#1b1e14" stroke-width="2"><path d="M120 92l38 34M343 74v62M548 168l-46 36M556 306h-52M96 350l42 20"/></g>
-      <g font-size="22"><text x="24" y="60" style="font-size:22px">Arête : le métal</text><text x="24" y="84" style="font-size:22px">apparaît</text>
-      <text x="262" y="60" style="font-size:22px">Creux : la saleté</text>
-      <text x="506" y="136" style="font-size:22px">Côté : la</text><text x="506" y="160" style="font-size:22px">pluie coule</text>
-      <text x="562" y="312" style="font-size:22px">Rouille</text>
-      <text x="16" y="318" style="font-size:22px">Pied :</text><text x="16" y="342" style="font-size:22px">la boue</text></g>
-    </svg>
+<section id="objects" class="kaki">
+  <h2 class="up" data-t="o.h">Look under the paint</h2>
+  <p class="lead up" data-t="o.p">All of these came out of the tool untouched. Pick one, then peel it: textures, triangles, collision.</p>
+  <div class="shop">
     <div>
-      <p>L'outil mesure la forme à chaque endroit : une arête qui dépasse s'écaille, un angle rentrant garde la saleté. Rien n'est peint à la main, et deux planches d'une même caisse n'ont jamais le même bois.</p>
-      <p>Tu règles trois nombres de 0 à 1 pour chaque pièce.</p>
-      <table><tbody>
-        <tr><td><code>wear</code></td><td>Usure des arêtes et éclats de peinture</td></tr>
-        <tr><td><code>dirt</code></td><td>Saleté des creux, coulures, boue au pied</td></tr>
-        <tr><td><code>rust</code></td><td>Taches de rouille et leur auréole</td></tr>
-      </tbody></table>
-      <p style="margin-top:16px">Neuf matières sont prêtes : peinture, acier, acier bruni, rouille, bois, plastique, caoutchouc, tissu et béton.</p>
-    </div>
-  </div>
-</section>
-
-<section class="sombre" id="marquages">
-  <h2>Des mots peints, usés avec l'objet</h2>
-  <div class="two top">
-    <div class="marques">
-      <img class="large" src="img/marque-caisse.webp" width="640" height="480" loading="lazy" alt="Gros plan de la caisse d'armes : RIFLES et CAL .30 peints au pochoir sur les planches">
-      <img class="large" src="img/marque-jerrycan.webp" width="640" height="480" loading="lazy" alt="Gros plan du jerrycan : FUEL 20 L peint au pochoir">
+      <div class="view" id="big" data-label="The chosen prop, in 3D"><img class="spare" src="img/weapon_crate.webp" alt="Wooden weapon crate made by Forge sbox"><button type="button" class="round tour" id="tour"></button></div>
+      <div class="modes" id="modes" role="group" aria-label="What is shown" data-tl="o.modes"></div>
+      <p id="mode-text"></p>
     </div>
     <div>
-      <p>Une ligne suffit pour un texte au pochoir, un numéro de lot ou un logo. Il est peint dans la texture : il s'écaille et rouille avec le reste, sans un triangle de plus.</p>
-      <pre tabindex="0">f.mark(<span class="j">"FUEL 20 L"</span>, (.012, .0825, .345),
-       <span class="j">"left"</span>, height=.023, on="body")</pre>
-      <table style="margin-top:14px"><tbody>
-        <tr><td>Où</td><td>le milieu du texte, posé sur la surface</td></tr>
-        <tr><td><code>"left"</code></td><td>le côté d'où on le lit</td></tr>
-        <tr><td><code>height</code></td><td>la hauteur d'une majuscule, en mètres</td></tr>
-        <tr><td><code>on</code></td><td>les pièces à peindre, pour épargner les autres</td></tr>
-      </tbody></table>
-      <p style="margin-top:16px">Pour un logo : <code>f.mark(image="logo.png", ...)</code>. Pour une autre police : <code>font="x.ttf"</code>.</p>
+      <h3 id="thing-name"></h3><p id="thing-text"></p>
+      <dl class="figures" id="figures"></dl>
+      <div class="picks" id="picks" role="group" aria-label="Props" data-tl="n3"></div>
     </div>
   </div>
 </section>
 
-<section class="kaki" id="photo">
-  <h2>Une photo du vrai objet sert de juge</h2>
-  <div class="two top">
-    <div class="contours">
-      <figure><img src="img/contour-old.webp" alt="Contour de la première version : de grandes zones rouges en haut et à gauche"><strong>90 %</strong><figcaption>Première version, faite sans photo</figcaption></figure>
-      <figure><img src="img/contour-new.webp" alt="Contour de la version corrigée, presque entièrement confondu avec la photo"><strong>97 %</strong><figcaption>Version corrigée avec les mesures</figcaption></figure>
+<section id="marks" class="dark">
+  <div class="two">
+    <div>
+      <h2 class="up" data-t="m.h">Stencil your own words</h2>
+      <p class="up" data-t="m.p">One line paints a text, a lot number or a logo. It lives in the texture, so it chips and rusts with the rest and costs no triangle.</p>
+      <label class="field"><span data-t="m.l">Try it</span><input id="words" type="text" maxlength="12" value="CAL .50" autocomplete="off" spellcheck="false"></label>
+      <pre id="mark-code" tabindex="0"></pre>
+      <p class="small" data-t="m.n">This preview is drawn by your browser, with the site's own stencil font. The two photos show the real result, worn with the paint.</p>
+      <p data-t="m.o">A logo: <code>f.mark(image="logo.png", ...)</code>. Another font: <code>font="x.ttf"</code>.</p>
+    </div>
+    <div class="stamps">
+      <div class="view" id="box" data-label="Ammo box with your text, in 3D"><img class="spare" src="img/ammo_box.webp" alt="Ammo box"></div>
+      <img src="img/marque-caisse.webp" width="640" height="480" loading="lazy" alt="Close-up of the weapon crate: RIFLES and CAL .30 stencilled on the boards">
+      <img src="img/marque-jerrycan.webp" width="640" height="480" loading="lazy" alt="Close-up of the jerrycan: FUEL 20 L stencilled on its side">
+    </div>
+  </div>
+</section>
+
+<section id="checks">
+  <h2 class="up" data-t="c.h">It tells you what is wrong, in words</h2>
+  <p class="lead up" data-t="c.p">This box was botched on purpose. The lid floats 5 mm off the body: easy to miss by eye, impossible for the tool.</p>
+  <div class="two start">
+    <div class="view bench" id="faulty" data-label="Box with a floating lid and a handle in the air, in 3D"><img class="spare" src="img/erreurs.webp" alt="Box with a floating lid and handle"><span class="pinned" id="pin-lid">5.0 mm</span><span class="pinned" id="pin-handle">49.1 mm</span></div>
+    <div>
+      <pre class="term" id="report" tabindex="0" aria-live="polite"></pre>
+      <div class="row"><button type="button" class="hotbtn" id="fix"></button></div>
+    </div>
+  </div>
+  <ul class="faults" id="faults"></ul>
+</section>
+
+<section id="plan">
+  <div class="two">
+    <div class="sheet" id="sheet" role="img" aria-label="Dimensioned drawing of the pump: front, right side and top" data-tl="d.svg"></div>
+    <div>
+      <h2 class="up" data-t="d.h">Ask for the drawing too</h2>
+      <p class="up" data-t="d.p">Add <code>--draw</code> and you get three flat views with their sizes, hidden edges dashed. Handy to check a proportion before spending time on textures.</p>
+      <pre tabindex="0">python ../forge look water_pump <span class="j">--draw</span></pre>
+      <h3 class="gap" data-t="d.h2">Moving parts get room</h3>
+      <p data-t="d.p2">Parts don't animate, but the recipe can prove a lever would swing without hitting anything. If it would, the recipe stops with your message.</p>
+      <pre tabindex="0" data-code>assert f.swing_clear([lever, knob], [body, slab],
+    pin, "y", deg=-35) > .02, "the lever hits the pump"</pre>
+    </div>
+  </div>
+</section>
+
+<section id="photo" class="kaki">
+  <div class="two">
+    <div>
+      <h2 class="up" data-t="r.h">A photo of the real thing is the judge</h2>
+      <p class="up" data-t="r.p">Put a flat photo next to the recipe. The tool lays the model's outline over it, gives the share they have in common, and says where the biggest gaps are, in metres.</p>
+      <p><i class="key" style="background:#e24a2b"></i><span data-t="r.k1">material is missing</span><br><i class="key" style="background:#2f6fd0"></i><span data-t="r.k2">there is too much</span></p>
+      <p data-t="r.q">It also writes a brief for a reviewer, human or AI, who sees only the pictures and lists five defects at most.</p>
+    </div>
+    <div class="versus" id="versus">
+      <img src="img/contour-new.webp" alt="Outline of the corrected jerrycan, almost entirely on the photo's">
+      <img class="over" src="img/contour-old.webp" alt="Outline of the first jerrycan: large red areas at the top and left">
+      <strong id="score">97%</strong>
+      <input type="range" id="slide" min="0" max="100" value="50" aria-label="First version or corrected version" data-tl="r.sl">
+      <div class="ends"><span data-t="r.a">First version, 90%</span><span data-t="r.b">Corrected, 97%</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="sheet6">
+  <h2 class="up" data-t="k.h">Six pictures to look at on every try</h2>
+  <p class="lead up" data-t="k.p">Checks can't judge beauty. So each try also renders this sheet, to open before you keep the prop.</p>
+  <figure class="six up"><img src="img/planche.webp" width="1920" height="1280" loading="lazy" alt="Sheet of the weapon crate: two views, a comparison with a player, two close-ups, the bare shape">
+    <figcaption><span data-t="k.1">Front</span><span data-t="k.2">Back</span><span data-t="k.3">Next to a 1.80 m player, collision in orange</span><span data-t="k.4">Close-up</span><span data-t="k.5">Another close-up</span><span data-t="k.6">Bare shape and edges</span></figcaption></figure>
+</section>
+
+<section id="ai" class="dark">
+  <h2 class="up" data-t="a.h">Let your AI assistant do the forging</h2>
+  <p class="lead up" data-t="a.p">Recipes are short text and mistakes come back in words, so an AI that can run commands does well here: Claude Code, Codex, opencode, Cursor. The project ships an <code>AGENTS.md</code> file that teaches it the job.</p>
+  <ol class="loop" id="loop"></ol>
+  <div class="two start">
+    <div>
+      <h3 data-t="a.1">1. Say what you want</h3>
+      <label class="field"><span data-t="a.l">Prop</span><input id="wish" type="text" maxlength="90" autocomplete="off"></label>
+      <div class="chips" id="chips"></div>
+      <h3 class="gap" data-t="a.3">3. Judge, then correct</h3>
+      <p data-t="a.3t">Open the picture it shows you and answer in plain words: "the handles are round, never square". The assistant fixes the prop and records your remark with <code>rule</code>, so the next prop starts with it.</p>
     </div>
     <div>
-      <p>Range une photo de face ou de côté près de la recette. L'outil pose le contour du modèle dessus, donne la part commune et dit où sont les plus gros écarts, en mètres.</p>
-      <p><span class="cle" style="background:#e24a2b"></span>il manque de la matière<br><span class="cle" style="background:#2f6fd0"></span>il y en a en trop</p>
-      <pre tabindex="0"><span class="d">extrait, première version contre la photo</span>
-left <span class="j">90.1%</span>
-<span class="r">missing</span>: 56 cm2, x 0.151 to 0.190,
-         z 0.012 to 0.443
-<span class="r">too much</span>: 29 cm2, x -0.052 to 0.073,
-          z 0.422 to 0.475</pre>
-      <p style="margin-top:16px">Il écrit aussi une consigne pour un relecteur, humain ou IA, qui ne voit que les images et liste cinq défauts au plus. Il juge ce que le contour ne dit pas : les couleurs, les creux, l'usure.</p>
+      <h3 data-t="a.2">2. Paste this in your assistant, opened in your s&amp;box project</h3>
+      <div class="cmd"><pre id="prompt" tabindex="0"></pre><button type="button" data-copy="prompt"></button></div>
+      <p class="small" data-t="a.n">It installs Forge sbox on the first run. You need Blender and Python on your machine. The assistant writes in <code>Assets/</code> only when it runs <code>make</code>.</p>
+      <p class="small" data-t="a.d">Documentation for AIs, in plain text: <a href="docs.md">docs.md</a>, <a href="llms.txt">llms.txt</a>, <a href="llms-full.txt">llms-full.txt</a> with the recipes.</p>
     </div>
   </div>
 </section>
 
-<section class="sombre" id="controles">
-  <h2>Les erreurs sont dites en mots</h2>
-  <p class="lead">Cette caisse a été ratée exprès : le couvercle flotte à 5 mm du corps et la poignée ne tient à rien. À l'œil, le premier défaut passe facilement.</p>
-  <div class="two top" style="align-items:start">
-    <img class="large" src="img/erreurs.webp" width="540" height="540" loading="lazy" alt="Caisse dont le couvercle est légèrement décollé, avec une poignée en l'air">
+<section id="limits">
+  <h2 class="up" data-t="l.h">Made for things that stand still</h2>
+  <div class="three">
+    <div class="up"><h3 data-t="l.1">Good at</h3><ul class="yes"><li data-t="l.1a">Crates, cans, barrels, baskets, pumps</li><li data-t="l.1b">Tarps, ropes, sandbags</li><li data-t="l.1c">Any scenery you can build from parts</li></ul></div>
+    <div class="up"><h3 data-t="l.2">Not made for</h3><ul class="no"><li data-t="l.2a">Anything animated</li><li data-t="l.2b">Weapons and items held in hand</li><li data-t="l.2c">Sculpted things: a face, an animal</li></ul></div>
+    <div class="up"><h3 data-t="l.3">Tried in s&amp;box so far</h3><ul class="yes"><li data-t="l.3a">Jerrycan, weapon crate, barrel, ammo box</li></ul><ul class="wait"><li data-t="l.3b">Not yet: water pump, basket, tarps, a logo as marking</li></ul></div>
+  </div>
+  <figure class="up"><img class="large" src="img/moteur.webp" width="1150" height="470" loading="lazy" alt="Wooden weapon crate on the ground in the s&amp;box engine"><figcaption data-t="l.f">The weapon crate in the s&amp;box engine on 24 December 2026, before markings existed. Every other picture here comes from Blender or from your browser.</figcaption></figure>
+</section>
+
+<section id="licence" class="yellow">
+  <svg class="bigicon" aria-hidden="true"><use href="icons.svg#deal"/></svg>
+  <div><h2 class="up" data-t="z.h">Sell the game you make with it</h2>
+  <p class="lead" data-t="z.p">Forge sbox is under the MIT licence. Use the tool, the props you make and the example props from this page in commercial projects, no fee and no permission needed.</p>
+  <p data-t="z.n">MIT asks one thing: keep the licence notice if you pass on the tool or its recipes. Files you bring yourself, such as logos, fonts or loaded models, keep their own licence.</p></div>
+</section>
+
+<section id="start" class="dark">
+  <h2 class="up" data-t="g.h">Your first crate</h2>
+  <p class="lead up" data-t="g.p">You need <a href="https://www.blender.org/download/">Blender</a> (tried with 5.2) and Python 3.10 or newer. Run this from your s&amp;box project's folder.</p>
+  <div class="two start">
     <div>
-      <pre tabindex="0"><span class="d">$ python ../forge-sbox look broken_box   (extrait)</span>
-<span class="r">FAIL</span> broken_box: 252 tris, 0.30 x 0.15 x 0.27 m
-<span class="r">error</span>: measures (0.30, 0.15, 0.27),
-       meant (0.30, 0.15, 0.19)
-<span class="r">error</span>: a piece touches nothing
-       near (0.00, 0.00, 0.26)
-<span class="r">error</span>: lid stands <span class="j">5.0 mm</span> off body
-<span class="r">error</span>: handle stands <span class="j">49.1 mm</span> off lid</pre>
-      <h3 style="margin-top:28px">Il repère aussi</h3>
-      <table><tbody>
-        <tr><td>Surfaces superposées</td><td>elles scintillent en jeu</td></tr>
-        <tr><td>Pièce prévue mais oubliée</td><td>elle est dans ta liste, pas dans l'objet</td></tr>
-        <tr><td>Marquage à côté</td><td>il ne tombe sur aucune surface</td></tr>
-        <tr><td>Pièce à l'envers</td><td>on voit à travers</td></tr>
-        <tr><td>Collision trop large</td><td>un mur invisible</td></tr>
-        <tr><td>Texture absente ou étirée</td><td>une surface floue ou vide</td></tr>
-        <tr><td>Trop de triangles</td><td>le budget fixé est dépassé</td></tr>
-      </tbody></table>
-      <p style="margin-top:14px"><code>check</code> passe ces contrôles sur les modèles déjà dans ton projet, sans ouvrir Blender.</p>
+      <div class="cmd"><pre id="cmd" tabindex="0">git clone https://github.com/ctacquet/forge ../forge
+pip install -r ../forge/requirements.txt
+python ../forge look weapon_crate
+python ../forge make weapon_crate</pre><button type="button" data-copy="cmd"></button></div>
+      <p class="warn" data-t="g.w"><code>make</code> writes in <code>Assets/</code> and replaces the model of the same name. With <code>--out folder</code> it writes elsewhere.</p>
+      <a class="btn full" href="https://github.com/ctacquet/forge"><svg><use href="icons.svg#code"/></svg><span data-t="g.b">Code on GitHub</span></a>
     </div>
+    <dl class="cmds">
+      <div><dt>list</dt><dd data-t="g.1">the recipes and their variants</dd></div>
+      <div><dt>look name</dt><dd data-t="g.2">shape, checks and pictures, in under a minute</dd></div>
+      <div><dt>make name</dt><dd data-t="g.3">the finished prop in your project, in a few minutes</dd></div>
+      <div><dt>make name:all</dt><dd data-t="g.4">the prop and all its variants</dd></div>
+      <div><dt>check</dt><dd data-t="g.5">checks the models already in your project</dd></div>
+      <div><dt>rule "..."</dt><dd data-t="g.6">keeps a correction, shown again before each prop</dd></div>
+    </dl>
   </div>
 </section>
 
-<section id="planche">
-  <h2>Six images à regarder à chaque essai</h2>
-  <p class="lead">Les contrôles ne jugent pas la beauté. Chaque essai rend donc cette planche, à ouvrir avant de garder l'objet.</p>
-  <div class="top">
-    <img class="large" src="img/planche.webp" width="1920" height="1280" loading="lazy" alt="Planche de la caisse d'armes : deux vues, comparaison avec un joueur, deux gros plans, forme nue avec ses arêtes">
-    <ol class="planche"><li>De devant</li><li>De derrière</li><li>À côté d'un joueur de 1,80 m, collision en orange</li><li>Gros plan</li><li>Autre gros plan</li><li>Forme nue et triangles</li></ol>
-  </div>
-</section>
-
-<section class="kaki" id="etat">
-  <h2>Pour les objets fixes, et rien d'autre</h2>
-  <div class="listes top">
-    <div><h3>Elle est faite pour</h3><ul><li>Caisses, bidons, tonneaux, paniers</li><li>Bâches, cordes, sacs de sable</li><li>Tout objet de décor qui se construit avec des pièces</li></ul></div>
-    <div><h3>Elle ne sait pas faire</h3><ul><li>Ce qui bouge ou s'anime</li><li>Les armes et objets tenus en main</li><li>Ce qui se sculpte : un visage, un animal</li></ul></div>
-    <div><h3>Où elle en est</h3><ul><li>Vus dans s&amp;box : jerrycan et caisse d'armes avec leurs marquages, tonneau, caisse de munitions</li><li>Pas encore vus dans le jeu : panier, bâches, et un logo en marquage</li></ul></div>
-  </div>
-  <figure class="top"><img class="large" src="img/moteur.webp" width="1150" height="470" loading="lazy" alt="Caisse d'armes en bois posée au sol dans le moteur s&amp;box"><figcaption>La caisse d'armes dans le moteur s&amp;box, le 24 décembre 2026, avant l'arrivée des marquages. Les autres images de ce site viennent de Blender ou de ton navigateur.</figcaption></figure>
-</section>
-
-<section id="commencer">
-  <h2>S'en servir dans ton projet</h2>
-  <p class="lead">Le dépôt est privé pour l'instant : demande-moi l'accès. Il te faut Blender (essayé avec la 5.2) et Python 3.10 ou plus.</p>
-  <div class="two top" style="align-items:start">
-    <div>
-      <h3>Première caisse</h3>
-      <p>Range <code>forge-sbox</code> à côté de ton projet s&amp;box, puis lance ces commandes depuis le dossier du projet.</p>
-      <div class="cmd"><pre tabindex="0" id="cmd">pip install -r ../forge-sbox/requirements.txt
-python ../forge-sbox list
-python ../forge-sbox look weapon_crate
-python ../forge-sbox make weapon_crate</pre><button type="button" id="copie">Copier</button></div>
-      <p style="margin-top:16px"><strong>À savoir :</strong> <code>make</code> écrit dans <code>Assets/</code> et remplace le modèle du même nom. Avec <code>--out dossier</code>, il écrit ailleurs.</p>
-    </div>
-    <div>
-      <h3>Toutes les commandes</h3>
-      <table><tbody>
-        <tr><td><code>list</code></td><td>Les recettes et leurs variantes</td></tr>
-        <tr><td><code>look nom</code></td><td>Forme, contrôles et images, sans textures</td></tr>
-        <tr><td><code>make nom</code></td><td>L'objet complet dans le projet</td></tr>
-        <tr><td><code>make nom:all</code></td><td>L'objet et toutes ses variantes</td></tr>
-        <tr><td><code>check</code></td><td>Contrôle les modèles du projet</td></tr>
-        <tr><td><code>rule "..."</code></td><td>Retient une correction, réaffichée avant chaque objet</td></tr>
-      </tbody></table>
-      <p style="margin-top:16px">Tes recettes vont dans <code>forge/</code> de ton projet. Un fichier <code>forge.json</code>, facultatif, change le dossier de sortie, le début des noms ou le shader.</p>
-    </div>
-  </div>
-</section>
-
-<footer><p>La façon de travailler vient de <a href="https://github.com/Bndrwe/bob">Bob</a> (licence MIT). Forge sbox est écrit à part, en Python pour Blender. Vues 3D : <a href="https://threejs.org">three.js</a>. Projet amateur, sans lien avec Facepunch, l'éditeur de s&amp;box.</p></footer>
+<footer><p data-t="foot">The way of working comes from <a href="https://github.com/Bndrwe/bob">Bob</a> (MIT licence). Forge sbox is written separately, in Python for Blender. 3D views: <a href="https://threejs.org">three.js</a>. Hobby project, not affiliated with Facepunch, the makers of s&amp;box.</p></footer>
 <script type="module" src="app.js"></script>
 </body>
 </html>
