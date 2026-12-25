@@ -7,6 +7,7 @@ import uuid
 
 KV3 = "<!-- kv3 encoding:text:version{e21c7f3c-8a33-41c5-9977-a76d3a32aa0d} format:generic:version{7412167c-06e9-4698-aff2-e63eb59037e7} -->\n"
 NONE = {"Identifier": None, "Output": None}
+INCH = 39.37
 SPACE = uuid.UUID("8a8f8c9e-5f0b-4a53-9d57-2f6c1b0e7a11")
 
 
@@ -36,9 +37,9 @@ class Graph:
     def out(node, name="Result"):
         return {"Identifier": node["Identifier"], "Output": name}
 
-    def boolean(self, name):
+    def boolean(self, name, kind="Bool"):
         self.parameters.append({
-            "Identifier": self.id(), "Type": "Bool", "Name": name, "Group": "", "RuntimeDefaultFloat": 0, "RuntimeDefaultBool": False, "RuntimeDefaultID": "",
+            "Identifier": self.id(), "Type": kind, "Name": name, "Group": "", "RuntimeDefaultFloat": 0, "RuntimeDefaultBool": False, "RuntimeDefaultID": "",
             "RuntimeDefaultVector": "0,0,0", "DefaultFloat": 0, "Min": 0, "Max": 1, "DefaultBool": False, "DefaultID": "", "EnumTypeName": "",
             "ExpectedValues": [], "ResolvedOptions": [], "DefaultVector": "0,0,0", "PreviewStartTargetIsSet": False, "PreviewStartTargetIsBone": False,
             "PreviewStartBone": ""})
@@ -58,9 +59,10 @@ class Graph:
         return {"Version": 1, "nodes": [*nodes, self.node("PoseResultNode", 340, 0, Pose=self.out(nodes[-1]))]}
 
     def state(self, name, pose, x, y):
+        """pose: a node, or several, and then the last one gives the pose."""
         layer = self.node("StateLayerDataNode", 400, 0, LayerWeight=NONE, RootMotionWeight=NONE, BoneMask=NONE)
         return {"Name": name, "IsExitState": False, "Type": "BlendTree", "Events": [], "TimedEvents": [], "UseActualElapsedTimeInStateForTimedEvents": False,
-                "TransitionOrder": [], "Position": f"{x},{y}", "Graph": self.result(pose), "LayerGraph": {"Version": 1, "nodes": [layer], "Kind": "LayerData"}}
+                "TransitionOrder": [], "Position": f"{x},{y}", "Graph": self.result(*(pose if isinstance(pose, list) else [pose])), "LayerGraph": {"Version": 1, "nodes": [layer], "Kind": "LayerData"}}
 
     def leads(self, kind, name, x=340, y=0, condition=NONE, seconds=.2, **more):
         return self.node(kind, x, y, **more, Condition=condition, DurationOverride=NONE, TimeOffsetOverride=NONE, StartBoneMask=NONE, TargetSyncID=NONE,
@@ -76,6 +78,17 @@ class Graph:
             condition = self.out(nodes[-1])
         return {"From": was, "To": then, "Graph": {"Version": 1, "nodes": [*nodes, self.leads("TransitionNode", f"{was} to {then}", condition=condition, seconds=seconds)]}}
 
+    def ends(self, was, then, seconds=.2):
+        """Goes from a state to another when its clip is over."""
+        asked = self.node("StateCompletedConditionNode", AtClipEnd=False)
+        return {"From": was, "To": then, "Graph": {"Version": 1, "nodes": [asked, self.leads("TransitionNode", f"{was} to {then}", condition=self.out(asked), seconds=seconds)]}}
+
+    def blends(self, parameter, points):
+        """Between clips that loop, by a number: points are (clip, its value)."""
+        asked = self.node("FloatParameterNode", -340, 0, ParameterIdentifier=parameter["Identifier"], ParameterName=parameter["Name"])
+        return [asked, self.node("Blend1DNode", Parameter=self.out(asked, "Value"), Loop=True,
+                                 Points=[{"Name": name, "Value": value, "Graph": self.result(self.plays(clip, True))} for name, clip, value in points])]
+
     def machine(self, states, ways):
         """Starts in the first state."""
         names = [s["Name"] for s in states]
@@ -89,11 +102,26 @@ class Graph:
 
 
 def written(said, model, skel, clips):
-    """The .ag of what a recipe asks. said: ("play", clip) or ("toggle", parameter, clip when it turns true, clip when it turns false);
+    """The .ag of what a recipe asks. said: ("play", clip) or ("toggle", parameter, clip when it turns true, clip when it turns false),
+    or ("beast", [(clip, speed in metres per second)], clip of `b_attack` or None, clip of `b_dead` or None);
     clips: name -> (its .anim, does it loop)."""
     g = Graph(model, skel)
     if said[0] == "play":
         return g.text(g.plays(*clips[said[1]]))
+    if said[0] == "beast":
+        _, ways, attack, death = said
+        speed = g.boolean("move_groundspeed", "Float")
+        gaits = [(name, clips[name][0], round(pace * INCH, 1)) for name, pace in ways]
+        states, leads = [g.state("Move", g.blends(speed, gaits), 0, 0)], []
+        if death:
+            dead = g.boolean("b_dead")
+            states.append(g.state("Death", g.plays(clips[death][0]), 340, 240))
+            leads += [g.when("Move", "Death", dead), g.when("Death", "Move", dead, False, .4)]
+        if attack:
+            asked = g.boolean("b_attack")
+            states.append(g.state("Attack", g.plays(clips[attack][0]), 340, 0))
+            leads += [g.when("Move", "Attack", asked, seconds=.1), g.ends("Attack", "Move")] + ([g.when("Attack", "Death", dead)] if death else [])
+        return g.text(g.machine(states, leads))
     _, name, on, off = said
     asked = g.boolean(name)
     states = [g.state("Rest", g.holds(clips[off][0], 1), 0, 0), g.state("On", g.plays(clips[on][0]), 340, 0), g.state("Off", g.plays(clips[off][0]), 340, 240)]

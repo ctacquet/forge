@@ -63,7 +63,9 @@ def build(source, key, folder, material, full, assets, views, values, how, seed,
     pixels = pack.texture_size(ob, how.get("DENSITY", 700))
     pack.unwrap(ob, pixels)
     stamps = painted(ob, k, pixels)
-    links = k.rig.weights(pack.points(ob), pack.points(ob, "owner"), [p["bone"] for p in k.parts]) if k.rig else None
+    names = {p["name"]: i for i, p in enumerate(k.parts)}
+    links = k.rig.weights(pack.points(ob), pack.points(ob, "owner"), [p["bone"] for p in k.parts],
+                          {i: names[p["follow"]] for i, p in enumerate(k.parts) if p["follow"]}, [p["soft"] for p in k.parts]) if k.rig else None
     if full:
         at_rest = pack.spread_out(ob, k)
         maps = [m for m in pack.MAPS if metal or m != "metal"]

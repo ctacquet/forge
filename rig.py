@@ -53,7 +53,7 @@ class Clip:
 
 class Rig:
     def __init__(self):
-        self.names, self.up, self.at, self.tip, self.apart = ["root"], [-1], [np.zeros(3)], [None], [False]
+        self.names, self.up, self.at, self.tip, self.apart, self.girth = ["root"], [-1], [np.zeros(3)], [None], [False], [0.0]
         self.clips, self.graph = {}, None
 
     def __bool__(self):
@@ -64,7 +64,8 @@ class Rig:
             raise RigError(f"no bone {name}: {', '.join(self.names)}")
         return self.names.index(name)
 
-    def bone(self, name, at, parent="root", tip=None, apart=False):
+    def bone(self, name, at, parent="root", tip=None, apart=False, girth=0.0):
+        """girth: the thickness of what is round it, in metres: a point within it is its own, however near another bone passes."""
         if name in self.names:
             raise RigError(f"two bones are called {name}")
         self.up.append(self.index(parent))
@@ -72,6 +73,7 @@ class Rig:
         self.at.append(np.array(at, float))
         self.tip.append(None if tip is None else np.array(tip, float))
         self.apart.append(apart)
+        self.girth.append(girth)
 
     def clip(self, name, seconds, moves, loop=False, ease="smooth"):
         if name in self.clips:
@@ -113,9 +115,10 @@ class Rig:
                 places[i], turns[i] = places[p] + turns[p] @ places[i], turns[p] @ turns[i]
         return places, turns
 
-    def weights(self, points, owners, bones):
+    def weights(self, points, owners, bones, follows=(), soft=()):
         """(bone numbers, weights), four each per point. owners: which part each point is of; bones: for each part, its bone or a list of
-        them, and then the nearest ones share the point."""
+        them, and then the nearest ones share the point. soft: for each part, over how many metres the bones hand over to each other;
+        follows: {part: another one}, which it moves with as if it grew on it."""
         n = len(points)
         index, weight = np.zeros((n, MOST), int), np.zeros((n, MOST))
         weight[:, 0] = 1
@@ -131,16 +134,33 @@ class Rig:
             for i in some:
                 a, b = self.segment(i)
                 along = np.clip(((p - a) @ (b - a)) / max((b - a) @ (b - a), 1e-12), 0, 1)
-                far.append(np.linalg.norm(p - a - along[:, None] * (b - a), axis=1))
+                far.append(np.maximum(np.linalg.norm(p - a - along[:, None] * (b - a), axis=1) - self.girth[i], .02 if self.girth[i] else 0))
             far = np.array(far).T
             near = np.argsort(far, axis=1, kind="stable")[:, :MOST]
             d = np.take_along_axis(far, near, 1)
             w = (np.maximum(d[:, :1], 1e-4) / np.maximum(d, 1e-4)) ** 5       # quickly less: a leg does not pull the other one
             w[w < .02] = 0
             w /= w.sum(1, keepdims=True)
+            if len(soft) and soft[k]:                    # each point takes the mean of those round it
+                whole = np.zeros((len(p), len(some)))
+                np.put_along_axis(whole, near, w, 1)
+                mean = np.empty_like(whole)
+                for i in range(0, len(p), 1000):
+                    pull = np.exp(-((p[i:i + 1000, None] - p[None]) ** 2).sum(2) / (2 * (soft[k] / 2) ** 2))
+                    mean[i:i + 1000] = pull @ whole / pull.sum(1, keepdims=True)
+                near = np.argsort(-mean, axis=1, kind="stable")[:, :MOST]
+                w = np.take_along_axis(mean, near, 1)
+                w[w < .02] = 0
+                w /= w.sum(1, keepdims=True)
             rows = np.flatnonzero(mine)[:, None]
             index[rows, np.arange(near.shape[1])] = some[near]
             weight[rows, np.arange(near.shape[1])] = w
+        for k, other in dict(follows).items():          # as the point it is rooted at: a tuft of hair does not bend
+            mine, skin = np.flatnonzero(owners == k), np.flatnonzero(owners == other)
+            if len(mine) and len(skin):
+                far = ((points[mine, None] - points[None, skin]) ** 2).sum(2)
+                root = skin[far.min(0).argmin()]
+                index[mine], weight[mine] = index[root], weight[root]
         index[weight == 0] = 0
         return index, weight
 

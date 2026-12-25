@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import numpy as np  # noqa: E402
 
+import beast  # noqa: E402
 import dmx  # noqa: E402
 import graph  # noqa: E402
 import rig  # noqa: E402
@@ -124,24 +125,76 @@ class Moves(unittest.TestCase):
         self.assertEqual(joints, {"root": ["arm"], "arm": ["hand"], "hand": []})
 
 
+class Beasts(unittest.TestCase):
+    def setUp(self):
+        self.rig = rig.Rig()
+        self.b = beast.Beast(self.rig, (-.44, 0, .60), (.26, 0, .60), (.36, 0, .66), (.56, 0, .63), (.91, 0, .44), ((-.62, 0, .64), (-.70, 0, .40)),
+                             ((-.44, .11, .54), (-.36, .125, .35), (-.52, .125, .20), (-.47, .125, 0)), ((.28, .115, .48), (.23, .125, .33), (.28, .125, .17), (.29, .125, 0)))
+
+    def soles(self, clip, t):
+        places, turns = self.rig.world(clip, t)
+        out = {}
+        for leg, (names, _, p) in self.b.legs.items():
+            i = self.rig.index(names[2])
+            out[leg] = places[i] + turns[i] @ (p[3] - p[2])
+        return out
+
+    def test_standing_still_is_the_shape_that_was_drawn(self):
+        for name, (turn, move) in self.b.stand({}, {}).items():
+            np.testing.assert_allclose((*turn, *move), 0, atol=.5, err_msg=name)
+
+    def test_a_foot_that_is_down_goes_with_the_ground(self):
+        self.b.walk(.40, 1.0)
+        self.b.run(.60, .5)
+        for name, clip in self.rig.clips.items():
+            speed, kept = self.b.speeds[name], 0
+            for f in range(100):
+                a, b = self.soles(clip, f / 100), self.soles(clip, (f + 1) / 100)
+                for leg in a:
+                    self.assertGreater(a[leg][2], -.002, f"{name} {leg}")
+                    if a[leg][2] < .001 and b[leg][2] < .001:
+                        kept += 1
+                        self.assertAlmostEqual((a[leg] - b[leg])[0] / (clip.seconds / 100), speed, delta=speed * .06, msg=f"{name} {leg} {f}")
+            self.assertGreater(kept, 85)          # 4 feet x 100 x its part of the cycle, less the end of a gallop, on tiptoe
+
+    def test_its_graph(self):
+        self.b.idle()
+        self.b.walk(.40, 1.0)
+        self.b.attack()
+        self.b.death()
+        self.b.play()
+        said = json.loads(graph.written(self.rig.graph, "a.vmdl", "a.skel", {n: (n + ".anim", c.loop) for n, c in self.rig.clips.items()}))
+        self.assertEqual([p["Name"] for p in said["parameters"]], ["move_groundspeed", "b_dead", "b_attack"])
+        known, asked = links(said)
+        self.assertEqual(len(known), len(set(known)))
+        self.assertLessEqual({a for a in asked if a}, set(known))
+
+
+def links(said):
+    """(identifiers given, identifiers asked for) in a graph."""
+    known, asked = [], []
+
+    def walk(v):
+        if isinstance(v, list):
+            for x in v:
+                walk(x)
+        elif isinstance(v, dict):
+            if set(v) == {"Identifier", "Output"}:
+                asked.append(v["Identifier"])
+            elif "Identifier" in v:
+                known.append(v["Identifier"])
+            asked.extend([v["ParameterIdentifier"]] if "ParameterIdentifier" in v else [])
+            for x in v.values():
+                walk(x)
+    walk(said)
+    return known, asked
+
+
 class Graphs(unittest.TestCase):
     def test_links_lead_somewhere(self):
         text = graph.written(("toggle", "b_open", "open", "close"), "a.vmdl", "a.skel", {"open": ("o.anim", False), "close": ("c.anim", False)})
-        said, known, asked = json.loads(text), [], []
-
-        def walk(v):
-            if isinstance(v, list):
-                for x in v:
-                    walk(x)
-            elif isinstance(v, dict):
-                if set(v) == {"Identifier", "Output"}:
-                    asked.append(v["Identifier"])
-                elif "Identifier" in v:
-                    known.append(v["Identifier"])
-                asked.extend([v["ParameterIdentifier"]] if "ParameterIdentifier" in v else [])
-                for x in v.values():
-                    walk(x)
-        walk(said)
+        said = json.loads(text)
+        known, asked = links(said)
         self.assertEqual(len(known), len(set(known)))
         self.assertLessEqual({a for a in asked if a}, set(known))
         self.assertEqual(said["nodes"][0]["DefaultState"], "Rest")

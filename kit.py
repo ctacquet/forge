@@ -12,7 +12,9 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector, noise
 
+import beast
 import blend
+import flesh
 import gaps
 import marks
 import rig
@@ -547,6 +549,19 @@ class Kit:
             rings.append(ring)
         return skin(rings, name, closed_ends=not closed)
 
+    def flesh(self, *limbs, round=.08, voxel=.02, tris=3000, name="flesh"):
+        """A soft body: limbs that melt into each other and into one skin, with a round of that radius where they meet. Each limb is a path of
+        (x, y, z, half width, half height). Give the left side and the middle: the right side is their mirror."""
+        points, faces = flesh.surface(limbs, round, voxel)
+        bm = bmesh.new()
+        made = [bm.verts.new(p) for p in points.tolist()]
+        for q in faces.tolist():
+            bm.faces.new([made[i] for i in q])
+        s = Solid(bm, name).decimate(tris)
+        if s.leaks():
+            raise RecipeError(f"{name}: the skin leaks where two limbs almost touch: try another voxel= (it was {voxel})")
+        return s
+
     def load(self, file, part=None, scale=1, name=None):
         """The shape of a file of `ref/` beside the recipe (glb, gltf, obj, stl, ply, fbx), tidied and closed, in metres, its ends up as in the file.
         part: one object of it, by name. Its plain colour comes along, its textures do not. Often far too fine: `decimate`."""
@@ -838,6 +853,13 @@ class Kit:
         """Is the lowest point at height z, to the millimetre?"""
         return abs(float(triangles(solids)[:, :, 2].min()) - z) <= .001
 
+    def onto(self, solid, start, way):
+        """Where a line from `start` first meets a solid: to put an eye on a head, hair on a back."""
+        hit = blend.tree(solid.me).ray_cast(Vector(start), Vector(way).normalized())[0]
+        if hit is None:
+            raise RecipeError(f"onto {solid.name}: nothing from {tuple(start)} towards {tuple(way)}")
+        return tuple(hit)
+
     def swing_clear(self, a, b, origin=(0, 0, 0), axis="z", deg=90, steps=24):
         """The least gap between a and b while a turns round an axis through origin; 0 if it hits. Its start counts too."""
         t, rest, c = triangles(a), triangles(b), np.array(origin, float)
@@ -860,16 +882,22 @@ class Kit:
         return float(least)
 
     # ---- the model
-    def part(self, solids, look, colour=None, wear=.5, dirt=.5, rust=0.0, smooth=35, name=None, on=None, bone="root"):
+    def part(self, solids, look, colour=None, wear=.5, dirt=.5, rust=0.0, smooth=35, name=None, on=None, bone="root", soft=0.0, follow=None):
         """Adds solids to the model. look: a material of looks.py; colour: "4a5238"; wear, dirt, rust: 0 to 1.
         on: the name of the part it is attached to (or several, or "ground"): checked to the millimetre.
-        bone: the one that carries it, or a list, and then it bends between them."""
+        bone: the one that carries it, or a list, and then it bends between them, over about `soft` metres.
+        follow: the name of a part added before, a skin that bends: this one moves as if it grew on it (hair, an ear)."""
+        if follow is not None:
+            grown = next((p for p in self.parts if p["name"] == follow), None)
+            if not grown:
+                raise RecipeError(f"{name or 'part'} follows {follow}: no such part yet")
+            bone = grown["bone"]
         bone = bone if isinstance(bone, str) else tuple(bone)
         for b in (bone,) if isinstance(bone, str) else bone:
             self.rig.index(b)
         on = (on,) if isinstance(on, str) else tuple(on or ())
         for s in flat([solids]):
-            self.parts.append(dict(solid=s, look=look, colour=colour or s.colour, wear=wear, dirt=dirt, rust=rust, smooth=smooth, name=name or s.name, on=on, bone=bone))
+            self.parts.append(dict(solid=s, look=look, colour=colour or s.colour, wear=wear, dirt=dirt, rust=rust, smooth=smooth, name=name or s.name, on=on, bone=bone, soft=soft, follow=follow))
 
     def mark(self, text=None, at=(0, 0, 0), facing="right", height=None, width=None, image=None, colour=None, wear=.5, on=None, rot=0, stencil=True, font=None, depth=.02):
         """Paints words or a picture on the model, before the wear. at: its middle, on the surface; facing: front, back, left, right or top.
@@ -896,10 +924,11 @@ class Kit:
             self.hull_bones.append(bone)
 
     # ---- what moves: rig.py
-    def bone(self, name, at, parent="root", tip=None, apart=False):
+    def bone(self, name, at, parent="root", tip=None, apart=False, girth=0.0):
         """A bone turning about `at`, straight at rest. tip: its other end, for a part that bends. apart: moving it shows what it hid (a lid,
-        a door, a drawer): the faces under it are kept, and textured as if it were open."""
-        self.rig.bone(name, at, parent, tip, apart)
+        a door, a drawer): the faces under it are kept, and textured as if it were open.
+        girth: the thickness round it that is its own, for a trunk that legs must not pull along."""
+        self.rig.bone(name, at, parent, tip, apart, girth)
 
     def clip(self, name, seconds, moves, loop=False, ease="smooth"):
         """A movement. moves: {bone: [(second, (degrees about x, y, z)), ...]}, or {bone: dict(rot=[...], move=[...])} with metres, or a function
@@ -915,6 +944,11 @@ class Kit:
         """The graph: rests at the end of `off`; plays `on` when the parameter turns true, `off` when it turns false again."""
         self._plays(on, off)
         self.rig.graph = ("toggle", parameter, on, off)
+
+    def quadruped(self, hips, chest, neck, head, nose, tail, hind, front):
+        """The bones of a four-legged animal, from its joints: beast.py. Its movements: idle, walk, run, gait, attack, death; then `play`.
+        Its skin: part(..., bone=animal.bones)."""
+        return beast.Beast(self.rig, hips, chest, neck, head, nose, tail, hind, front)
 
     def _plays(self, *clips):
         for c in clips:

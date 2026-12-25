@@ -19,9 +19,10 @@ LOOKS = {
     "wood": ("8a6a48", "b48d62", .45, .85, "wood", .0010), "plastic": ("2c2d2c", "5a5a57", .15, .60, "fine", .0002),
     "rubber": ("232322", "3d3c39", .15, .90, "fine", .0004), "cloth": ("8d7b58", "b0a07c", .35, .95, "weave", .0008),
     "concrete": ("8b8880", "a7a49b", .35, .93, "rough", .0015),
+    "fur": ("4a3a2c", "7a6650", .45, .92, "hair", .0030), "hide": ("6b5a4c", "8f7a68", .30, .75, "rough", .0008), "horn": ("cfc3a4", "e8e0c8", .30, .45, "fine", .0002),
 }
 METALS = {"steel", "gunmetal"}
-RELIEFS = {"fine", "brushed", "rough", "wood", "weave"}
+RELIEFS = {"fine", "brushed", "rough", "wood", "weave", "hair"}
 
 
 def bright(colour):
@@ -148,6 +149,22 @@ def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reac
         tone = mix(ramp(streaks, .32, .68), tuple(c * .42 for c in base[:3]) + (1.0,), lit)
         board = node("ShaderNodeAttribute", attribute_name="piece").outputs["Fac"]
         tone = mix(maths("MULTIPLY", board, .45), tone, mix(1.0, tone, (.55, .52, .5, 1.0), "MULTIPLY"))
+    elif relief == "hair":       # locks lying back and down, paler at their tips
+        lean = node("ShaderNodeMapping")
+        L.new(place, lean.inputs[0])
+        lean.inputs["Rotation"].default_value = (0, -.6, 0)
+        locks = []
+        for size, shift in ((.016, 0), (.005, 9)):
+            thin = node("ShaderNodeMapping")
+            L.new(lean.outputs[0], thin.inputs[0])
+            thin.inputs["Scale"].default_value, thin.inputs["Location"].default_value = (.13, 1, 1), (seed + shift, shift, seed)
+            h = node("ShaderNodeTexNoise")
+            L.new(thin.outputs[0], h.inputs["Vector"])
+            h.inputs["Scale"].default_value, h.inputs["Detail"].default_value, h.inputs["Distortion"].default_value = .5 / size, 4.0, .5
+            locks.append(ramp(h.outputs[0], .3, .7))
+        hairs = maths("ADD", maths("MULTIPLY", locks[0], .6), maths("MULTIPLY", locks[1], .4))
+        tone = mix(hairs, tuple(c * .45 for c in base[:3]) + (1.0,), lit)
+        tone = mix(maths("MULTIPLY", ramp(noise(.18, detail=2, shift=41), .4, .65), .45), tone, mix(1.0, tone, (.6, .56, .52, 1.0), "MULTIPLY"))
     else:
         tone = mix(ramp(noise(width * 12), .3, .7), dim, lit)
     tone = mix(maths("MULTIPLY", ramp(noise(width * .8, detail=8), .4, .7), .18), tone, mix(1.0, tone, (1.5, 1.5, 1.5, 1.0), "MULTIPLY"))
@@ -218,6 +235,8 @@ def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reac
 
     if relief == "wood":
         grain_h = streaks
+    elif relief == "hair":
+        grain_h = hairs
     elif relief == "brushed":
         grain_h = noise(.004, (.05, 1, 1), 3)
     elif relief == "weave":
