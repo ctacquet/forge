@@ -141,6 +141,21 @@ class Beasts(unittest.TestCase):
             out[leg] = places[i] + turns[i] @ (p[3] - p[2])
         return out
 
+    def test_an_animal_that_stands_with_one_foot_ahead_walks_level(self):
+        left = ((-.44, .11, .54), (-.36, .125, .35), (-.52, .125, .20), (-.47, .125, 0))
+        right = [(x + .08, -y, z) for x, y, z in left]
+        r = rig.Rig()
+        b = beast.Beast(r, (-.44, 0, .60), (.26, 0, .60), (.36, 0, .66), (.56, 0, .63), (.91, 0, .44), ((-.62, 0, .64), (-.70, 0, .40)),
+                        (left, right), ((.28, .115, .48), (.23, .125, .33), (.28, .125, .17), (.29, .125, 0)))
+        b.walk(.4)
+        self.rig, self.b = r, b
+        still = self.soles(None, 0)
+        self.assertAlmostEqual(still["hind_r"][0] - still["hind_l"][0], .08, places=6)
+        lands = beast.GAITS["walk"][0]
+        a, c = (self.soles(r.clips["walk"], lands[leg])[leg] for leg in ("hind_l", "hind_r"))
+        self.assertAlmostEqual(a[0], c[0], delta=.004)
+        self.assertAlmostEqual(self.soles(r.clips["walk"], 0)["front_l"][0], self.soles(r.clips["walk"], .5)["front_r"][0], delta=.004)
+
     def test_standing_still_is_the_shape_that_was_drawn(self):
         for name, (turn, move) in self.b.stand({}, {}).items():
             np.testing.assert_allclose((*turn, *move), 0, atol=.5, err_msg=name)

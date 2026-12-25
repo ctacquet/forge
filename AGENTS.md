@@ -160,7 +160,15 @@ The second argument is its longest side in metres (or three sizes, which stretch
 7. Leave the reduction of triangles to `scan`, it is free: a boar of 992,000 triangles still looked right at 19,500. Blender 5.2 opens Tripo's compressed glb as it is.
 8. Then write the recipe above, and `look`. From front, left and back pictures, the front was already at +x (`turn=0`). Look closely at what is thin: ears and tufts of hair become jagged.
 
-A scan does not move: no bones, no clips. An animal that walks is made as `ANIMALS.md` says.
+**A scan that moves.** A finished model of a four-legged animal can go on the bones of `f.quadruped`, with its walk, run, attack and death:
+
+```python
+b = f.quadruped(hips=..., chest=..., neck=..., head=..., nose=..., tail=..., hind=(left, right), front=...)
+f.part(f.scan("boar.glb", 1.54, tris=19500), "scan", bone=[*b.bones, "tail"], soft=b.soft)
+b.idle(); b.walk(.40); b.run(.55); b.attack(); b.death(half=.24); b.play()
+```
+
+Measure the joints on the scan itself, from the side and from the front: they must be inside the legs. `hind` and `front` take one leg, (top, middle, ankle, sole), mirrored for the other side, or both, (left, right), when the model stands with one foot ahead. It must stand on four separate legs, its tail away from the body. Look at the clips from the side: a joint in the wrong place shows at the knees. The mouth and the ears stay still. Its collision: a few `f.hull(..., bone=...)`, as in `recipes/boar.py`.
 
 Before a model goes in a published game, the person checks that their Tripo plan allows commercial use. The same goes for the licence of any other downloaded model.
 
