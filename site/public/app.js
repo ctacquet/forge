@@ -61,6 +61,17 @@ function shower(box, options) {
   const mesh = async (name, colour) => { const { g } = await model(name), o = new THREE.Group(); o.add(new THREE.Mesh(g, grey(colour)), edges(g)); return o; };
   const all = async (...jobs) => { const o = new THREE.Group(); o.add(...await Promise.all(jobs)); return o; };
   const tool = async () => { const { g } = await model('s3tool'), o = new THREE.Group(); o.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xc8371e, transparent: true, opacity: .35, depthWrite: false })), edges(g, 0xc8371e, 1)); return o; };
+  const words = async () => {                       // a stand-in for the painted text, before the textures are made
+    await document.fonts.load('400 100px Stencil');
+    const c = el('canvas', { width: 512, height: 128 }), x = c.getContext('2d');
+    Object.assign(x, { font: '400 110px Stencil', textAlign: 'center', textBaseline: 'middle', fillStyle: '#d8d2b4' });
+    x.fillText('CAL .50', 256, 68);
+    const map = new THREE.CanvasTexture(c), m = new THREE.Mesh(new THREE.PlaneGeometry(.16, .04), new THREE.MeshBasicMaterial({ map, transparent: true }));
+    map.colorSpace = THREE.SRGBColorSpace;
+    m.position.set(.0753, .134, 0);
+    m.rotation.y = Math.PI / 2;
+    return m;
+  };
   const olive = 0x66724a;
   const steps = [
     ['Une boîte de 30 × 15 × 17 cm', 'body = f.box(.30, .15, .17)', () => mesh('s1')],
@@ -68,7 +79,8 @@ function shower(box, options) {
     ['Un creux taillé dans le côté', 'body.cut(f.box(.2, .02, .05, at=(0, .075, .06)))', () => all(mesh('s3'), tool())],
     ['De la peinture kaki, usée et un peu rouillée', 'f.part(body, "paint", "4a5238", wear=.6, rust=.3)', () => mesh('s3', olive)],
     ['Un couvercle, plus usé que le corps', 'f.part(f.box(.30, .15, .03, at=(0, 0, .16)).bevel(.004),\n       "paint", "4a5238", wear=.8)', () => all(mesh('s3', olive), mesh('s4', olive))],
-    ['La collision : une simple boîte', 'f.hull(f.box(.30, .15, .19))', async () => all(mesh('s3', olive), mesh('s4', olive), model('ammo_box').then(m => solid(m.col)))],
+    ['Un texte peint au pochoir', 'f.mark("CAL .50", (0, .075, .134), "left", height=.024)', () => all(mesh('s3', olive), mesh('s4', olive), words())],
+    ['La collision : une simple boîte', 'f.hull(f.box(.30, .15, .19))', async () => all(mesh('s3', olive), mesh('s4', olive), words(), model('ammo_box').then(m => solid(m.col)))],
     ["L'objet terminé, textures cuites", '$ python ../forge-sbox make ammo_box', () => dressed('ammo_box')]
   ];
   let timer;
@@ -103,7 +115,7 @@ function shower(box, options) {
     ['collision', 'Collision', 'En orange, ce qui arrête les joueurs et les balles : quelques formes simples, moins chères que le dessin.']
   ];
   const things = [
-    ['weapon_crate', "Caisse d'armes", 'Des planches sur tasseaux, des cornières en acier, des poignées en corde.'],
+    ['weapon_crate', "Caisse d'armes", 'Des planches sur tasseaux, des cornières en acier, des poignées en corde et des marquages au pochoir.'],
     ['jerrycan', 'Jerrycan', "Les poignées, le bouchon à levier et la croix emboutie du vrai bidon de 20 litres."],
     ['jerrycan_rusty', 'Jerrycan rouillé', 'La même recette, avec plus de rouille et une autre peinture.'],
     ['barrel', 'Tonneau', 'Une forme toute prête, <code>f.barrel</code>, entourée de <code>f.rope</code>.'],

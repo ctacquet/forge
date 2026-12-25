@@ -2,17 +2,17 @@
  "weapon_crate": {
   "tris": 3862,
   "size": "130 × 52 × 35",
-  "lines": 38
+  "lines": 57
  },
  "jerrycan": {
   "tris": 4312,
   "size": "35 × 17 × 47",
-  "lines": 54
+  "lines": 70
  },
  "jerrycan_rusty": {
   "tris": 4312,
   "size": "35 × 17 × 47",
-  "lines": 54
+  "lines": 70
  },
  "barrel": {
   "tris": 7336,
@@ -42,16 +42,16 @@
  "jerrycan_sand": {
   "tris": 4312,
   "size": "35 × 17 × 47",
-  "lines": 54
+  "lines": 70
  },
  "jerrycan_red": {
   "tris": 4312,
   "size": "35 × 17 × 47",
-  "lines": 54
+  "lines": 70
  },
  "ammo_box": {
   "tris": 204,
   "size": "30 × 15 × 19",
-  "lines": 11
+  "lines": 16
  }
 }

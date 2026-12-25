@@ -54,10 +54,10 @@ def model(project, key):
     hull = read(folder / f"{key}_col.obj")
     pack(key, v, vt, vn, faces, (hull[0], hull[3]))
 
-    def save(im, which, quality):
-        (im if im.width <= 1024 else im.resize((1024, 1024), Image.LANCZOS)).save(MODELS / f"{key}_{which}.webp", quality=quality, method=6)
+    def save(im, which, quality, most=1024):
+        (im if im.width <= most else im.resize((most, most), Image.LANCZOS)).save(MODELS / f"{key}_{which}.webp", quality=quality, method=6)
     maps = {w: Image.open(folder / f"{key}_{w}.png").convert("RGB") for w in ("color", "normal", "ao", "rough", "metal")}
-    save(maps["color"], "color", 84)
+    save(maps["color"], "color", 84, 2048)               # finer: words are painted there
     save(maps["normal"], "normal", 88)
     save(Image.merge("RGB", [maps[w].getchannel(0) for w in ("ao", "rough", "metal")]), "orm", 86)
     sheet = Image.open(project / ".forge" / f"{key}.png").convert("RGB")

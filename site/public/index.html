@@ -32,7 +32,7 @@
 
 <section id="recette">
   <h2>Chaque ligne ajoute quelque chose</h2>
-  <p class="lead">Voici la recette d’une petite caisse de munitions, sans ses trois lignes de réglages. Les mesures sont en mètres. Choisis une ligne pour voir ce qu'elle fait.</p>
+  <p class="lead">Voici la recette d’une petite caisse de munitions, sans ses réglages. Les mesures sont en mètres. Choisis une ligne pour voir ce qu'elle fait.</p>
   <div class="two top">
     <div class="vue scene" id="pas" data-label="La caisse de munitions à l'étape choisie, en 3D"><img class="repli" src="img/ammo_box.webp" alt="Caisse de munitions terminée"></div>
     <div>
@@ -114,6 +114,28 @@
   </div>
 </section>
 
+<section class="sombre" id="marquages">
+  <h2>Des mots peints, usés avec l'objet</h2>
+  <div class="two top">
+    <div class="marques">
+      <img class="large" src="img/marque-caisse.webp" width="640" height="480" loading="lazy" alt="Gros plan de la caisse d'armes : RIFLES et CAL .30 peints au pochoir sur les planches">
+      <img class="large" src="img/marque-jerrycan.webp" width="640" height="480" loading="lazy" alt="Gros plan du jerrycan : FUEL 20 L peint au pochoir">
+    </div>
+    <div>
+      <p>Une ligne suffit pour un texte au pochoir, un numéro de lot ou un logo. Il est peint dans la texture : il s'écaille et rouille avec le reste, sans un triangle de plus.</p>
+      <pre tabindex="0">f.mark(<span class="j">"FUEL 20 L"</span>, (.012, .0825, .345),
+       <span class="j">"left"</span>, height=.023, on="body")</pre>
+      <table style="margin-top:14px"><tbody>
+        <tr><td>Où</td><td>le milieu du texte, posé sur la surface</td></tr>
+        <tr><td><code>"left"</code></td><td>le côté d'où on le lit</td></tr>
+        <tr><td><code>height</code></td><td>la hauteur d'une majuscule, en mètres</td></tr>
+        <tr><td><code>on</code></td><td>les pièces à peindre, pour épargner les autres</td></tr>
+      </tbody></table>
+      <p style="margin-top:16px">Pour un logo : <code>f.mark(image="logo.png", ...)</code>. Pour une autre police : <code>font="x.ttf"</code>.</p>
+    </div>
+  </div>
+</section>
+
 <section class="kaki" id="photo">
   <h2>Une photo du vrai objet sert de juge</h2>
   <div class="two top">
@@ -152,6 +174,8 @@ left <span class="j">90.1%</span>
       <h3 style="margin-top:28px">Il repère aussi</h3>
       <table><tbody>
         <tr><td>Surfaces superposées</td><td>elles scintillent en jeu</td></tr>
+        <tr><td>Pièce prévue mais oubliée</td><td>elle est dans ta liste, pas dans l'objet</td></tr>
+        <tr><td>Marquage à côté</td><td>il ne tombe sur aucune surface</td></tr>
         <tr><td>Pièce à l'envers</td><td>on voit à travers</td></tr>
         <tr><td>Collision trop large</td><td>un mur invisible</td></tr>
         <tr><td>Texture absente ou étirée</td><td>une surface floue ou vide</td></tr>
@@ -176,9 +200,9 @@ left <span class="j">90.1%</span>
   <div class="listes top">
     <div><h3>Elle est faite pour</h3><ul><li>Caisses, bidons, tonneaux, paniers</li><li>Bâches, cordes, sacs de sable</li><li>Tout objet de décor qui se construit avec des pièces</li></ul></div>
     <div><h3>Elle ne sait pas faire</h3><ul><li>Ce qui bouge ou s'anime</li><li>Les armes et objets tenus en main</li><li>Ce qui se sculpte : un visage, un animal</li></ul></div>
-    <div><h3>Où elle en est</h3><ul><li>Vus dans s&amp;box : jerrycan, tonneau, caisse d'armes, caisse de munitions</li><li>Pas encore vus dans le jeu : panier et bâches</li><li>En cours : les marquages, texte au pochoir, numéros et logos usés avec l'objet</li></ul></div>
+    <div><h3>Où elle en est</h3><ul><li>Vus dans s&amp;box : jerrycan et caisse d'armes avec leurs marquages, tonneau, caisse de munitions</li><li>Pas encore vus dans le jeu : panier, bâches, et un logo en marquage</li></ul></div>
   </div>
-  <figure class="top"><img class="large" src="img/moteur.webp" width="1150" height="470" loading="lazy" alt="Caisse d'armes en bois posée au sol dans le moteur s&amp;box"><figcaption>La caisse d'armes dans le moteur s&amp;box, le 24 décembre 2026. Les autres images de ce site viennent de Blender ou de ton navigateur.</figcaption></figure>
+  <figure class="top"><img class="large" src="img/moteur.webp" width="1150" height="470" loading="lazy" alt="Caisse d'armes en bois posée au sol dans le moteur s&amp;box"><figcaption>La caisse d'armes dans le moteur s&amp;box, le 24 décembre 2026, avant l'arrivée des marquages. Les autres images de ce site viennent de Blender ou de ton navigateur.</figcaption></figure>
 </section>
 
 <section id="commencer">
