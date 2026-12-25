@@ -1,11 +1,11 @@
 """Forge sbox: from a short recipe to a prop s&box can load, and a check of the models a project has (README.md).
 
-  python <forge-sbox> look jerrycan          shape, checks and a picture, in seconds (nothing written in Assets)
-  python <forge-sbox> make jerrycan          everything, in the project's Assets, and the picture
-  python <forge-sbox> check [name ...]       what is wrong with models (all those of the project's props folder without a name; a .vmdl or .obj path works too)
-  python <forge-sbox> scene clearing         a place to walk in, from scenes/*.py: ground, grass, light, weather, and the models made before
-  python <forge-sbox> list                   the recipes and their variants
-  python <forge-sbox> rule "..."             records a correction for every project (--here: for this one only); without text, prints them all
+  python <forge> look jerrycan          shape, checks and a picture, in seconds (nothing written in Assets)
+  python <forge> make jerrycan          everything, in the project's Assets, and the picture
+  python <forge> check [name ...]       what is wrong with models (all those of the project's props folder without a name; a .vmdl or .obj path works too)
+  python <forge> scene clearing         a place to walk in, from scenes/*.py: ground, grass, light, weather, and the models made before
+  python <forge> list                   the recipes and their variants
+  python <forge> rule "..."             records a correction for every project (--here: for this one only); without text, prints them all
 
 A variant is <recipe>:<variant>, and <recipe>:all makes the recipe and each of them. With pictures of the real thing in ref/ beside the recipe,
 `look` and `make` also measure the difference and write a brief for a reviewer; --fresh counts the tries from one again.
@@ -192,7 +192,7 @@ def check(project, names):
 
 
 def main(args):
-    ap = argparse.ArgumentParser(prog="forge-sbox", usage=__doc__)
+    ap = argparse.ArgumentParser(prog="forge", usage=__doc__)
     ap.add_argument("order", choices=("look", "make", "scene", "check", "list", "rule"))
     ap.add_argument("names", nargs="*")
     for option in ("--project", "--config", "--out"):

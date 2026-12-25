@@ -1,6 +1,6 @@
 """A skin painted by pictures of the real thing: each view is laid on the model from where it was seen, and they melt into each other. Runs in Blender.
 
-The pictures are flat views of one animal at a known scale (GUIDE-ANIMALS.md): the model is sculpted on them first, so they fall in place."""
+The pictures are flat views of one animal at a known scale (ANIMAUX.md): the model is sculpted on them first, so they fall in place."""
 import bpy
 import numpy as np
 

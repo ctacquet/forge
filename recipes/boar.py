@@ -1,4 +1,4 @@
-"""Wild boar, sculpted and painted on its two sheets (ref/boar.*.jpg, see ANIMALS.md): stands, walks, runs, charges, dies."""
+"""Wild boar, sculpted and painted on its two sheets (ref/boar.*.jpg, see ANIMAUX.md): stands, walks, runs, charges, dies."""
 SIZE = (1.52, .46, .96)
 TRIS = 20000
 SURFACE = "flesh"

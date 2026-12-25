@@ -1,0 +1,118 @@
+# Forge sbox: guide for AI assistants
+
+Forge sbox turns a short Python recipe into a static prop for s&box: shape, five baked textures with wear, collision, distance versions, `.vmdl` and `.vmat`. It drives Blender without a window. MIT licence: the tool, its example recipes and the props it makes may be used in commercial games.
+
+It makes fixed objects built from parts (crates, cans, barrels, furniture, pumps, sandbags). It does not make animated things, held weapons, or sculpted shapes such as faces and animals. Say so rather than trying.
+
+`README.md` (in French) holds every detail. This file is enough for most props.
+
+## Install
+
+1. Blender (tried with 5.2) and Python 3.10 or newer. On Windows the newest Blender in `Program Files` is found by itself; elsewhere set the `BLENDER` variable to the program. Ask the person before installing Blender.
+2. `git clone https://github.com/ctacquet/forge ../forge` from the project's folder: beside the s&box project, not inside it.
+3. `pip install -r ../forge/requirements.txt` (numpy, scipy, Pillow).
+4. Try it from the project's folder: `python ../forge look weapon_crate`.
+
+## Commands
+
+Run them from the s&box project (the folder that holds the `.sbproj`), or add `--project <folder>`.
+
+| Command | Does |
+|---|---|
+| `python ../forge list` | the recipes and their variants |
+| `python ../forge look NAME` | shape, checks and picture, no textures, nothing written in `Assets`; under a minute |
+| `python ../forge look NAME --draw` | also a dimensioned drawing, `.forge/NAME.svg` |
+| `python ../forge make NAME` | everything, written in `Assets/models/props/NAME/`; a few minutes |
+| `python ../forge make NAME:VARIANT` | one variant; `NAME:all` for the recipe and all of them |
+| `python ../forge make NAME --out FOLDER` | the same, elsewhere |
+| `python ../forge check` | checks the models of the project, without Blender |
+| `python ../forge rule "..."` | records a correction from the person; without text, prints them all |
+
+The exit code is 1 when a model has an error. The picture is `.forge/NAME.png` in the project.
+
+## How to work
+
+1. Ask for, or look up, the real dimensions of the object. If the person has a flat photo without perspective, save it as `forge/ref/NAME.front.png` (or `back`, `left`, `right`, `top`): `look` then measures the difference and says where it is.
+2. Write `SIZE` and the `PARTS` list first, then the shapes, in `forge/NAME.py` of the s&box project.
+3. Run `look`. Correct every error, starting with the first. Then **open the picture and look at it**: the checks do not judge beauty. Compare the proportions, look for parts that float, sharp edges without a bevel, and shapes that are too plain.
+4. After three tries, show the person the picture instead of going on.
+5. `make` replaces the model of the same name in `Assets`, which may reach players at the next publication. Run it when the person agrees with the shape. Then open the picture again: it now shows the textures.
+6. When the person corrects something, record it at once with `rule`, written as what to do next time: `rule "Handles are round, never square"`.
+
+## Write a recipe
+
+Metres. x forward, y left, z up, standing on z = 0. The first line says what the object is.
+
+```python
+"""Small ammo box."""
+SIZE = (.30, .15, .19)      # checked: the model must measure this
+TRIS = 1500                 # budget; over it is a warning
+SURFACE = "metal"           # sound of steps and bullets: a surface s&box knows
+DENSITY = 900               # texture pixels per metre (700 by default)
+PARTS = [                   # name, how many, size of one, middle of them all, colour, look
+    ("body", 1, (.30, .15, .17), (0, 0, .085), "4a5238", "paint"),
+    ("lid", 1, (.30, .15, .03), (0, 0, .175), "4a5238", "paint"),
+]
+VARIANTS = {"sand": dict(colour="a8916c")}      # small letters go to make(), capitals replace a setting
+
+
+def make(f, colour="4a5238"):
+    body = f.box(.30, .15, .17).bevel(.006, 2)
+    body.cut(f.box(.2, .02, .05, at=(0, .075, .06)))
+    f.part(body, "paint", colour, wear=.6, rust=.3, name="body", on="ground")
+    f.part(f.box(.30, .15, .03, at=(0, 0, .16)).bevel(.004), "paint", colour, wear=.8, name="lid", on="body")
+    f.mark("CAL .50", (0, .075, .134), "left", height=.024)
+    f.hull(f.box(.30, .15, .19))
+```
+
+### Shapes (they return a solid)
+
+- `f.box(sx, sy, sz, at=)`: `at` is the middle of its foot. `f.cyl(r, h, at=, axis="z", r2=, segs=24)`: it stands on `at`, along the axis.
+- `f.lathe([(radius, height), ...], segs)`: a profile turned round z.
+- `f.outline(points or sketch, depth, at=, plane="xz")`: a flat outline given a thickness. `xz` seen from the side, `xy` from above, `yz` from the front.
+- `f.tube(path, r, segs, bend=, cap="flat")`, `f.sweep(sketch, path, bend=, closed=)`: a round bar, or a profile, along points.
+- Ready-made: `f.barrel`, `f.rope`, `f.basket` (each returns several lists of solids), `f.sack`, `f.tarp`, `f.cover`.
+- `f.scatter(small, on, count, gap=, sink=)`: copies strewn over a surface.
+- `f.load("part.glb", scale=)`: a shape from `forge/ref/`. Check its licence.
+- Flat sketches: `f.rect2d(w, h, r=)`, `circle2d(r)`, `ellipse2d`, `slot2d`, `regpoly2d(n, r)`, `poly2d(*points)`, with `.cut .add .intersect .fillet .chamfer .offset .move .rot`.
+
+### Moves on a solid (they change it and return it)
+
+`move(x, y, z)`, `rot(x, y, z)` in degrees, `scale`, `mirrored("y")`, `at((x, y, z, yaw), ...)` for copies, `bevel(width, segs, edges)`, `grid(step)` then `warp(fn)`, `dent(...)` or `noise(amount, scale)`, `shear(angle)`, `decimate(tris)`, `cut(others)`, `add(others)`, and `smooth_add / smooth_cut / smooth_intersect(other, r=.03)` for a rounded join. `copy()` first to keep the original. Give all the cuts together, `cut(list)`: much faster.
+
+### Parts, markings, collision
+
+- `f.part(solids, look, colour, wear=.5, dirt=.5, rust=0, name=, on=)`: looks are `paint steel gunmetal rust wood plastic rubber cloth concrete`. `on` names what holds it (a part, several, or `"ground"`); a gap over 1 mm is an error.
+- `f.mark("TEXT", at, facing, height=)`: stencilled in the texture. `at` is its middle, on the surface; `facing` is `front back left right top`. A logo: `f.mark(image="logo.png", ...)`, the file in `forge/ref/`.
+- `f.hull(...)`: the collision, one convex shape per solid. Keep to a few boxes.
+- `assert f.clearance(a, b) > .002, "message"`; `f.swing_clear(a, b, origin, axis, deg)` and `f.slide_clear(a, b, way, dist)` give the smallest gap during a movement.
+
+### What makes a prop look right
+
+- Bevel nearly every edge (2 to 6 mm on metal, 4 mm on boards): light catches it and wear settles there.
+- Real objects are made of parts: seams, rims, bolts, hinges, battens. Model those, and leave the grain and scratches to the textures.
+- Boards and bags are never identical: use `f.random` for differences of a millimetre or two.
+- Two surfaces in the same plane flicker: move one by a millimetre.
+- Good examples to read before starting: `recipes/weapon_crate.py` (boards and `PARTS`), `recipes/jerrycan.py` (sheet metal), `recipes/water_pump.py` (joined shapes, sketches), `recipes/barrel.py` (ready-made shapes), `recipes/sandbag_wall.py`.
+
+## Errors
+
+| Message | Meaning |
+|---|---|
+| `touches nothing` | a piece in mid-air |
+| `stands ... mm off` | a part does not reach the one that holds it |
+| `flickers` | two surfaces in the same place |
+| `inside out` | a piece turned the wrong way |
+| `meant` | wrong size compared with `SIZE` |
+| `PARTS: no ...` | a planned part is missing |
+| `marking ... falls on the model` | a marking beside the object |
+| `the cut by ... removes nothing` | the cutting shape misses |
+| `the result leaks` | two shapes share a face: move one by a millimetre |
+
+Warnings (too many triangles, stretched texture, collision far from the drawing) are worth reading, but do not stop anything.
+
+## Project settings
+
+Optional `forge.json` beside the `.sbproj`: `folder` (where models go, `models/props` by default), `prefix` (start of the names), `material` (your own `.vmat` template), `metal` (`false` if your shader ignores metal), `recipes` (`forge` by default). See `examples/own_shader/`.
+
+In s&box, look at the prop in a scene with a sky: without reflections, metal is black.

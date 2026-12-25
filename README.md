@@ -7,6 +7,7 @@ Pour les objets fixes et ceux dont des pièces bougent (coffre, porte, levier), 
 ## Installer
 
 - Blender (essayé avec 5.2) : le plus récent de `Program Files` est pris tout seul, sinon la variable `BLENDER` donne le chemin de `blender.exe`.
+- `git clone https://github.com/ctacquet/forge`, à côté du dossier du projet s&box.
 - `pip install -r requirements.txt` (numpy, scipy, Pillow), avec Python 3.10 ou plus.
 
 ## Utiliser
@@ -14,15 +15,15 @@ Pour les objets fixes et ceux dont des pièces bougent (coffre, porte, levier), 
 Depuis le dossier d'un projet s&box (ou un de ses sous-dossiers), avec Forge sbox rangé à côté de lui :
 
 ```
-python ../forge-sbox look jerrycan            forme et contrôles, sans textures : environ 20 s
-python ../forge-sbox make jerrycan            tout, dans Assets/models/props/jerrycan/ : 1 à 3 min
-python ../forge-sbox make jerrycan:rusty      une variante (jerrycan_rusty) ; jerrycan:all : la recette et toutes ses variantes
-python ../forge-sbox look jerrycan --draw     en plus, un plan coté : .forge/jerrycan.svg
-python ../forge-sbox make jerrycan --out X    la même chose dans le dossier X
-python ../forge-sbox check                    contrôle les modèles du projet, sans Blender
-python ../forge-sbox check jerrycan a.obj     contrôle ceux-là
-python ../forge-sbox list                     les recettes et leurs variantes
-python ../forge-sbox rule "..."               note une correction, relue avant chaque objet ; sans texte, les affiche
+python ../forge look jerrycan            forme et contrôles, sans textures : environ 20 s
+python ../forge make jerrycan            tout, dans Assets/models/props/jerrycan/ : 1 à 3 min
+python ../forge make jerrycan:rusty      une variante (jerrycan_rusty) ; jerrycan:all : la recette et toutes ses variantes
+python ../forge look jerrycan --draw     en plus, un plan coté : .forge/jerrycan.svg
+python ../forge make jerrycan --out X    la même chose dans le dossier X
+python ../forge check                    contrôle les modèles du projet, sans Blender
+python ../forge check jerrycan a.obj     contrôle ceux-là
+python ../forge list                     les recettes et leurs variantes
+python ../forge rule "..."               note une correction, relue avant chaque objet ; sans texte, les affiche
 ```
 
 D'ailleurs : `--project <dossier du .sbproj>`.
