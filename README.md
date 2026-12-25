@@ -72,7 +72,8 @@ f.part(f.scan("lion.glb", 1.30, tris=4500, turn=90), "scan", name="lion", on="gr
 
 - **Le choix** se fait une fois par personne : `tripo yes` ou `tripo no`. Il est gardé dans `.forge-sbox.json`, dans le dossier personnel, jamais dans le projet ; il ne contient ni clé ni mot de passe. Après un « no », l'IA n'en parle plus ; `tripo forget` efface la réponse.
 - **Le brancher** : dans son IA, ajouter un connecteur personnalisé avec l'adresse `https://msapi.tripo3d.ai/mcp` ([guide de Tripo](https://www.tripo3d.ai/product-doc/studio/mcp/mcp-guide)), puis se connecter à son compte. Il dépense les crédits de l'abonnement, sans clé. Forge sbox n'appelle jamais Tripo lui-même : c'est l'IA qui le fait, et elle annonce le coût avant.
-- **Quand s'en servir** : pour ce qui se sculpte (statue, rocher, trophée). Une caisse ou un bidon reste mieux en recette : plus léger, plus net, aux cotes exactes, et gratuit.
+- **Le fichier** : Tripo refuse les téléchargements depuis un serveur dans le cloud. Si l'IA travaille là, ouvrir le lien dans son propre navigateur et lui donner le glb.
+- **Quand s'en servir** : pour ce qui se sculpte et ne bouge pas (statue, rocher, trophée) : un modèle passé par `scan` n'a ni os ni animation. Une caisse ou un bidon reste mieux en recette : plus léger, plus net, aux cotes exactes, et gratuit.
 - Avant de publier un jeu, vérifier que son forfait Tripo permet l'usage commercial.
 
 ## Règles apprises

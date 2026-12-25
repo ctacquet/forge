@@ -154,9 +154,13 @@ The second argument is its longest side in metres (or three sizes, which stretch
 1. Run `tripo`. "Not asked yet": the first time a shape would need it, ask the person once whether they have a subscription and want to use it, then save `tripo yes` or `tripo no`. "No": do not mention it again; build with shapes, or say it cannot be done.
 2. "Yes": use it for what Forge sbox cannot build, or when the person asks. Crates, cans and furniture stay recipes: lighter, sharper, with exact sizes, and free.
 3. You need the tools of Tripo's connector (`tripo_image_to_model`, `tripo_text_to_model`, `tripo_export_model`...). Missing? The person adds a custom connector with the address `https://msapi.tripo3d.ai/mcp` and signs in themselves; it uses their Studio credits, without a key. In Claude Code: `claude mcp add --transport http tripo https://msapi.tripo3d.ai/mcp`. Never ask for a password or a key. If they cannot now, go on without it and leave the saved answer as it is.
-4. Say the cost in credits before each model and wait for a yes, unless they already gave one. Every try is paid at full price: never start again because an answer is late, look the task up first.
-5. Ask for a textured model with its PBR maps, one object, without a base or a ground. Export it as glb and save it at once in `forge/ref/NAME.glb`: the links expire. Leave the reduction of triangles to `scan`, it is free.
-6. Then write the recipe above, and `look`.
+4. Say the cost in credits before each model and wait for a yes, unless they already gave one. The tools never show the price nor the balance: say it is an estimate (about 55 for HD v3.1 with 4K textures, December 2026) and that the Studio page shows the real one. Every try is paid at full price: never start again because an answer is late, look the task up first with its `idempotency_key`.
+5. Pictures: `tripo_create_image_upload_grant` (type and exact size in bytes), then an HTTP PUT of the file with the headers it returns, then its `object_key` as `front`, `left`, `back` or `right` of `tripo_multiview_to_model` (no top view). One picture: `tripo_image_to_model`.
+6. Ask for `texture` and `pbr`, one object, without a base or a ground. Then `tripo_get_model_task` until `success` (a minute or two), `tripo_export_model` in glb, and `tripo_get_model_export` with the `export_id` for the link. Save the file at once in `forge/ref/NAME.glb`: the link expires. Tripo refuses downloads from cloud servers: there, the person opens the link in their own browser. Never write the link in a file.
+7. Leave the reduction of triangles to `scan`, it is free: a boar of 992,000 triangles still looked right at 19,500. Blender 5.2 opens Tripo's compressed glb as it is.
+8. Then write the recipe above, and `look`. From front, left and back pictures, the front was already at +x (`turn=0`). Look closely at what is thin: ears and tufts of hair become jagged.
+
+A scan does not move: no bones, no clips. An animal that walks is made as `ANIMALS.md` says.
 
 Before a model goes in a published game, the person checks that their Tripo plan allows commercial use. The same goes for the licence of any other downloaded model.
 
