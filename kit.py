@@ -906,7 +906,11 @@ class Kit:
 
     def onto(self, solid, start, way):
         """Where a line from `start` first meets a solid: to put an eye on a head, hair on a back."""
-        hit = blend.tree(solid.me).ray_cast(Vector(start), Vector(way).normalized())[0]
+        points = np.empty(len(solid.me.vertices) * 3, "f")
+        solid.me.vertices.foreach_get("co", points)
+        if getattr(solid, "_seen", None) != points.tobytes():    # the tree is kept for as long as the solid does not move
+            solid._seen, solid._tree = points.tobytes(), blend.tree(solid.me)
+        hit = solid._tree.ray_cast(Vector(start), Vector(way).normalized())[0]
         if hit is None:
             raise RecipeError(f"onto {solid.name}: nothing from {tuple(start)} towards {tuple(way)}")
         return tuple(hit)

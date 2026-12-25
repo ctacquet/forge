@@ -171,7 +171,7 @@ def written(said, model, skel, clips):
         states, leads = [g.state("None", None, 0, 0)], []
         for i, ((_, clip), p) in enumerate(zip(said[1], asked)):
             states.append(g.state(clip, g.plays(*clips[clip]), 340, 140 * i, "upper_body"))
-            leads += [g.when("None", clip, p, seconds=.2), g.when(clip, "None", p, False, .25)] + ([] if clips[clip][1] else [g.ends(clip, "None", .25)])
+            leads += [g.when("None", clip, p, seconds=.2), g.when(clip, "None", p, False, .25) if clips[clip][1] else g.ends(clip, "None", .25)]        # a Trigger is false again at once
         machine = g.machine(states, leads)
         layer = g.node("StateMachineLayerNode", 0, 200, StateMachine=g.out(machine), BlendMode="Overlay", IsSynchronized=False, IgnoreEvents=False)
         return g.text(own, machine, layer, g.node("LayerBlendNode", 170, 0, Base=g.out(own), Layers=[g.out(layer, "Layer")], OnlySampleBaseRootMotion=True))

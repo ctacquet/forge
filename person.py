@@ -24,6 +24,12 @@ REST = dict(right=(.04, -.27, .86), left=(.04, .27, .86), right_elbow=(-.6, -1, 
             right_palm=(0, 1, 0), left_palm=(0, -1, 0), right_fist=.25, left_fist=.25, head=(0, 0, 0), lean=(0, 0, 0))
 
 
+def whole(said):
+    """All that a pose says; an index finger does as its fist unless told."""
+    p = {**REST, **said}
+    return {"right_index": p["right_fist"], "left_index": p["left_fist"], **p}
+
+
 def game(project_says=None):
     """Where s&box is installed."""
     places = [project_says, os.environ.get("SBOX")]
@@ -103,7 +109,7 @@ class Person:
         a, b, c = (self.at(f"{n}_{s}") for n in ("arm_upper", "arm_lower", "hand"))
         return a, b, c, np.linalg.norm(b - a), np.linalg.norm(c - b)
 
-    def arm(self, s, hand, elbow, fingers, palm, fist, name):
+    def arm(self, s, hand, elbow, fingers, palm, fist, index, name):
         """Turns of the bones of one arm that bring the wrist to a place. elbow: which way it points; fingers, palm: which way they look."""
         a, b, c, upper, lower = self.limits(s)
         to = np.array(hand, float) - a
@@ -136,18 +142,18 @@ class Person:
             got = re.fullmatch(rf"finger_(\w+)_([012])_{s}", n)
             if got:
                 thumb = got[1] == "thumb"
-                out[n] = about(hinge, fist * (18 if thumb else (70, 85, 55)[int(got[2])]))
+                out[n] = about(hinge, (index if got[1] == "index" else fist) * (18 if thumb else (70, 85, 55)[int(got[2])]))
         return out
 
     def posed(self, said, name="pose"):
         """{bone: turn} of a pose: see REST for what it may say; the rest of the body stays as at rest."""
-        unknown = set(said) - set(REST)
+        unknown = set(said) - set(whole({}))
         if unknown:
-            raise R.RigError(f"{name}: a pose knows no {', '.join(sorted(unknown))}: {', '.join(REST)}")
-        p = {**REST, **said}
+            raise R.RigError(f"{name}: a pose knows no {', '.join(sorted(unknown))}: {', '.join(whole({}))}")
+        p = whole(said)
         out = {}
         for s, side in (("R", "right"), ("L", "left")):
-            out.update(self.arm(s, p[side], p[f"{side}_elbow"], p[f"{side}_fingers"], p[f"{side}_palm"], p[f"{side}_fist"], name))
+            out.update(self.arm(s, p[side], p[f"{side}_elbow"], p[f"{side}_fingers"], p[f"{side}_palm"], p[f"{side}_fist"], p[f"{side}_index"], name))
         spine = [n for n in ("spine_0", "spine_1", "spine_2") if n in self.names]
         out.update({n: tuple(v / len(spine) for v in p["lean"]) for n in spine})
         neck = [n for n in ("neck_0", "head") if n in self.names]
@@ -157,7 +163,7 @@ class Person:
     def gesture(self, name, seconds, poses, loop=False):
         """A movement of the upper body, played over whatever the legs do. poses: [(second, {what differs from REST})]; hands go to places, in metres,
         that move along with the trunk."""
-        keys = [(t, {k: np.array(v, float) for k, v in {**REST, **p}.items()}) for t, p in poses]
+        keys = [(t, {k: np.array(v, float) for k, v in whole(p).items()}) for t, p in poses]
         for t, p in poses:
             self.posed(p, f"{name} at {t:g} s")
         if [t for t, _ in keys] != sorted(t for t, _ in keys) or keys[-1][0] > seconds:
