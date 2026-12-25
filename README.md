@@ -17,6 +17,7 @@ Depuis le dossier d'un projet s&box (ou un de ses sous-dossiers), avec Forge sbo
 python ../forge-sbox look jerrycan            forme et contrôles, sans textures : environ 20 s
 python ../forge-sbox make jerrycan            tout, dans Assets/models/props/jerrycan/ : 1 à 3 min
 python ../forge-sbox make jerrycan:rusty      une variante (jerrycan_rusty) ; jerrycan:all : la recette et toutes ses variantes
+python ../forge-sbox look jerrycan --draw     en plus, un plan coté : .forge/jerrycan.svg
 python ../forge-sbox make jerrycan --out X    la même chose dans le dossier X
 python ../forge-sbox check                    contrôle les modèles du projet, sans Blender
 python ../forge-sbox check jerrycan a.obj     contrôle ceux-là
@@ -59,7 +60,7 @@ Rien n'est obligatoire. Pour changer quelque chose, un `forge.json` à côté du
 | `metal` | `true` | `false` si le shader ignore le métal : pas de texture de métal, et des couleurs qui l'imitent |
 | `recipes` | `forge` | dossier des recettes du projet ; elles passent avant les exemples du même nom |
 
-`--config <fichier>` lit un autre `forge.json`. `examples/rustlegacy/` donne les réglages de Rust Legacy (`prop_`, `models/legacy`, son shader).
+`--config <fichier>` lit un autre `forge.json`. `examples/own_shader/` montre un projet qui a son propre shader et des noms en `prop_`.
 
 ## Écrire une recette
 
@@ -88,9 +89,15 @@ def make(f):
 
 - **Formes** : `box`, `cyl`, `outline` (contour extrudé), `lathe` (profil tourné), `tube` (tuyau), `sack`.
 - **Formes toutes prêtes** : `barrel` (douves, cercles, fonds), `rope` (corde torsadée le long d'un chemin), `basket` (tressage, montants, bord, fond), `tarp` (bâche tenue par ses quatre coins, qui pend), `cover` (bâche posée sur une caisse). Les trois premières rendent plusieurs listes de pièces, à donner à `part`. Exemple : `recipes/barrel.py`.
-- **Gestes** : `move`, `rot`, `scale`, `mirrored`, `at` (copies), `bevel`, `warp`, `dent`, `grid`, `cut`, `add`. Une découpe qui rate ou laisse un trou arrête la recette et dit laquelle.
+- **Croquis** : `rect2d`, `circle2d`, `ellipse2d`, `slot2d` (trou allongé), `regpoly2d` (écrou), `poly2d` (points). On les travaille à plat, `fillet` (coins ronds), `chamfer`, `offset`, `add`, `cut`, `intersect`, `move`, `rot`, `mirrored`, puis on leur donne une épaisseur : `f.outline(f.rect2d(.3, .2, r=.03).cut(f.circle2d(.04)), .01, plane="xy")`. Les trous se percent ainsi sans découpe en volume.
+- **`sweep(croquis, chemin, bend=, closed=)`** : un profil tiré le long d'un chemin (rampe, gouttière, cadre). `tube(..., cap="round")` : bouts en demi-boule, qui dépassent du chemin.
+- **Fondus** : `smooth_add`, `smooth_cut`, `smooth_intersect(..., r=.03)`, un arrondi de rayon `r` là où deux formes se rencontrent, comme dans la fonte. Le résultat est ramené à `tris` triangles (1500 par défaut). Ce qui est plus fin que `voxel` (environ un tiers de `r`) se perd : ajouter après, en pièce à part, les petits rebords. Deux faces dans le même plan gonflent : en rentrer une un peu.
+- **`scatter(petit, sur, nombre, faces="top", gap=, sink=)`** : des copies posées au hasard sur une surface (gravier, rivets, débris).
+- **`load("piece.glb", part=, scale=)`** : une forme d'un autre logiciel, rangée dans `ref/` à côté de la recette (glb, gltf, obj, stl, ply, fbx). Réparée et refermée, avec sa couleur unie, sans ses textures. Souvent trop fine : `.decimate(800)`. Vérifier sa licence avant de publier.
+- **Gestes** : `move`, `rot`, `scale`, `mirrored`, `at` (copies), `bevel`, `warp`, `dent`, `shear` (pencher), `noise` (surface irrégulière), `grid`, `decimate`, `repair`, `cut`, `add`. Donner toutes les découpes ensemble, `cut(liste)` : celles qui ne se touchent pas se font d'un coup. Une découpe qui rate ou laisse un trou arrête la recette et dit laquelle.
 - **`part(solides, matière, couleur, wear, dirt, rust)`** : matières dans `looks.py` (paint, steel, gunmetal, rust, wood, plastic, rubber, cloth, concrete). L'usure va aux arêtes, la saleté aux creux et au pied.
 - **`part(..., name="handle", on="body")`** : dit à quoi la pièce est fixée (un nom, plusieurs, ou `"ground"`). Plus de 1 mm d'écart est une erreur, avec la distance. Sans `on`, un écart de 1 à 12 mm donne un avertissement.
+- **Contrôles dans la recette** : `assert f.clearance(lid, box) > .002, "le couvercle frotte"` arrête la recette avec ce message. `clearance` (jeu exact en mètres, 0 si ça se touche), `swing_clear(a, b, origin, axis, deg)` et `slide_clear(a, b, way, dist)` (le plus petit jeu pendant que `a` tourne ou glisse), `connected`, `grounded`, et `size()`, `volume()` d'une forme.
 - **`hull(...)`** : la collision, une enveloppe convexe par appel.
 - **`mark("CAL .50", at, facing, height=.03)`** : un texte peint au pochoir dans la texture, usé et rouillé avec l'objet, sans un triangle de plus. `at` est son milieu, sur la surface ; `facing` le côté d'où on le lit (`front`, `back`, `left`, `right`, `top`) ; `height` la hauteur d'une majuscule. `\n` va à la ligne, `rot` tourne, `stencil=False` ôte les ponts du pochoir, `on="body"` ne peint que ces pièces. Un logo : `mark(image="logo.png", ...)`, et une police : `font="x.ttf"`, fichiers rangés dans `ref/` à côté de la recette.
 - **`PARTS`** : la liste des pièces, écrite avant de modeler. Une ligne chacune : nom, nombre, taille d'une seule, milieu de l'ensemble, couleur, matière (`None` : non précisé). `look` et `make` disent la pièce oubliée (erreur), et celle qui n'a pas la taille, la place ou la matière prévue, ou qui n'était pas dans la liste (avertissement).
@@ -115,18 +122,25 @@ Il lit le `.obj` seul : il ne sait pas ce que la matière cache, ni ce que s&box
 
 ## Fichiers
 
-`kit.py` formes, `looks.py` matières, `marks.py` marquages, `pack.py` dépliage, cuisson et fichiers s&box, `sheet.py` images, `build.py` ce qui tourne dans Blender, `audit.py` contrôles (sans Blender), `compare.py` comparaison aux références (sans Blender), `common.py` projet et réglages, `templates/` textes des `.vmdl` et `.vmat`, `recipes/` quatre exemples.
-Tests, sans Blender : `python tests/test_forge.py`.
+`kit.py` formes, `sketch.py` croquis, `blend.py` fondus, `gaps.py` distances exactes, `drawing.py` plan coté, `looks.py` matières, `marks.py` marquages, `pack.py` dépliage, cuisson et fichiers s&box, `sheet.py` images, `build.py` ce qui tourne dans Blender, `audit.py` contrôles (sans Blender), `compare.py` comparaison aux références (sans Blender), `common.py` projet et réglages, `templates/` textes des `.vmdl` et `.vmat`, `recipes/` cinq exemples (`water_pump` montre croquis, fondus, `sweep`, `scatter` et `swing_clear`).
+Tests : `python tests/test_forge.py`, sans Blender ; `python tests/test_shapes.py`, qui lance Blender lui-même.
 
 ## Vu dans s&box
 
 Le 24/12/2026, moteur 26.12.18, dans un projet vierge avec les réglages par défaut : `weapon_crate` et la caisse de munitions du README compilent, à la bonne taille, avec leur collision et deux versions de loin.
 Le 25/12/2026, même moteur : `jerrycan`, `jerrycan:rusty` et `barrel` compilent, à la bonne taille, avec leur collision ; le métal reflète le ciel et les creux sont ombrés.
 Le même jour : `jerrycan` et `weapon_crate` avec leurs marquages, lisibles, à l'endroit et sur les bons côtés. Les textures fines arrivent avec un léger retard : une capture prise trop tôt est floue.
-Pas encore vu dans s&box : `basket`, `tarp`, `cover`, un marquage fait d'un logo, et ces objets avec les réglages de Rust Legacy.
+Pas encore vu dans s&box : `water_pump`, `basket`, `tarp`, `cover`, un marquage fait d'un logo, et ces objets avec un shader à soi.
 
 s&box ne signale pas un nom de réglage faux dans un `.vmat` : il compile, et la texture manque sans un mot. Après un changement de `templates/`, regarder le modèle dans le moteur, dans une scène avec un ciel (sans reflets, le métal est noir).
 
 ## Origine
 
-Sortie de Rust Legacy (`tools/forge`, commit 9994ab1cd du 24/12/2026). La façon de travailler (recette courte, contrôles expliqués en mots, aperçu rapide) vient de [Bob](https://github.com/Bndrwe/bob), sous licence MIT ; Forge sbox est écrit à part, en Python pour Blender.
+La façon de travailler (recette courte, contrôles expliqués en mots, aperçu rapide) vient de [Bob](https://github.com/Bndrwe/bob), sous licence MIT ; Forge sbox est écrit à part, en Python pour Blender.
+Le 25/12/2026, les nouveautés de Bob 1.3 utiles à un objet fixe ont été réécrites ici : croquis, fondus, découpes groupées, contrôles de jeu, `scatter`, `load`, plan coté. Laissés de côté : les formats STEP, USDZ et autres (s&box lit le `.obj`), les squelettes en FBX (Forge ne fait que des objets fixes). Le dépliage de Bob existait déjà.
+
+## Licence
+
+[MIT](LICENSE) : chacun peut utiliser, modifier et redistribuer Forge sbox, y compris dans un projet commercial, en gardant le texte de la licence avec le code.
+Les recettes d'exemple sont comprises, et les modèles que l'outil fabrique peuvent servir dans un jeu vendu, sans rien demander ni citer.
+Une image, une police ou une forme venue d'ailleurs (`ref/`, `mark`, `load`) garde sa propre licence.

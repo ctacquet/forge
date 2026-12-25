@@ -85,7 +85,8 @@ def pieces(me):
 def assemble(kit, key, width, baked, metal=True, seed=0):
     """One object from the parts, its materials ready to bake (or plain colours for a quick look)."""
     rnd, made, obs = random.Random(3 + seed), {}, []
-    size = max(max(p["solid"].box()[1][i] for p in kit.parts) - min(p["solid"].box()[0][i] for p in kit.parts) for i in range(3))
+    boxes = [p["solid"].box() for p in kit.parts if len(p["solid"].me.polygons)]      # a piece wholly buried has nothing left
+    size = max(max(hi[i] for _, hi in boxes) - min(lo[i] for lo, _ in boxes) for i in range(3))
     for i, p in enumerate(kit.parts):
         me = p["solid"].me
         if not len(me.polygons):

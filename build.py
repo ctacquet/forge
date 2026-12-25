@@ -2,31 +2,26 @@
 import json
 import sys
 import time
+import traceback
 from pathlib import Path
 
 import bpy
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import drawing  # noqa: E402
 import kit as K  # noqa: E402
 import marks  # noqa: E402
 import pack  # noqa: E402
 import sheet  # noqa: E402
 from common import load  # noqa: E402
+from sketch import SketchError  # noqa: E402
 
 
 def solids(kit):
     """The triangles of each piece as the recipe made it, before hidden faces go: audit.py measures how they hold."""
-    said, out = [], {}
-    for i, p in enumerate(kit.parts):
-        me = p["solid"].me
-        me.calc_loop_triangles()
-        v, t = np.empty(len(me.vertices) * 3), np.empty(len(me.loop_triangles) * 3, int)
-        me.vertices.foreach_get("co", v)
-        me.loop_triangles.foreach_get("vertices", t)
-        out[str(i)] = v.reshape(-1, 3)[t.reshape(-1, 3)]
-        said.append((p["name"], p["on"], p["look"], p["colour"]))
-    return said, out
+    said = [(p["name"], p["on"], p["look"], p["colour"]) for p in kit.parts]
+    return said, {str(i): K.triangles(p["solid"]) for i, p in enumerate(kit.parts)}
 
 
 def painted(ob, kit, pixels):
@@ -39,8 +34,9 @@ def painted(ob, kit, pixels):
     return [(m["name"], *marks.landing(ob, m, names), m["tall"] * density) for m in kit.marks]
 
 
-def build(source, key, folder, material, full, assets, views, values, how, seed, metal, flats):
-    """values: what a variant gives to `make`; how: the settings of the recipe (SIZE, DENSITY...); flats: the views to compare."""
+def build(source, key, folder, material, full, assets, views, values, how, seed, metal, flats, draw=None):
+    """values: what a variant gives to `make`; how: the settings of the recipe (SIZE, DENSITY...); flats: the views to compare;
+    draw: where to write the drawing."""
     t = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     module = load(source)
@@ -50,11 +46,16 @@ def build(source, key, folder, material, full, assets, views, values, how, seed,
         said, triangles = solids(k)
         np.savez(views / "solids.npz", **triangles)
         shape = time.time() - t
+        if draw:
+            Path(draw).write_text(drawing.svg([p["solid"].me for p in k.parts], key), encoding="utf-8")
         buried = pack.hidden(k.parts)
         width = how.get("WEAR_WIDTH", min(.03, max(.004, max(how.get("SIZE", (1,))) * .02)))
         ob, materials = pack.assemble(k, key, width, full, metal, seed)
-    except K.RecipeError as e:
+    except (K.RecipeError, SketchError) as e:
         return dict(failed=str(e))
+    except AssertionError as e:                          # a check of the recipe itself: its message, or its own line
+        step = traceback.extract_tb(e.__traceback__)[-1]
+        return dict(failed=f"line {step.lineno}: {e or step.line}")
     out = assets / folder
     out.mkdir(parents=True, exist_ok=True)
     pixels = pack.texture_size(ob, how.get("DENSITY", 700))

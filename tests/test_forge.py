@@ -226,7 +226,7 @@ class Forge(unittest.TestCase):
 
     def test_templates(self):
         """Every blank of a template is one that pack.write fills."""
-        for path in [*(ROOT / "templates").iterdir(), ROOT / "examples/rustlegacy/legacy_lit.vmat"]:
+        for path in [*(ROOT / "templates").iterdir(), ROOT / "examples/own_shader/my_shader.vmat"]:
             text = Template(path.read_text(encoding="utf-8")).substitute(key="k", folder="f", surface="s")
             self.assertNotIn("$", text, path.name)
 
