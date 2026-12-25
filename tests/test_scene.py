@@ -79,6 +79,35 @@ class Scenes(unittest.TestCase):
             for name in re.findall(rf'"({s.base}/[^"]+)"', file.read_text()):
                 self.assertTrue((self.assets / name).exists(), name)
 
+    def test_nothing_grows_where_it_is_cleared(self):
+        s = self.s
+        s.ground(size=20, flat=[(2, 1, 3)])
+        s.put("chest", 2, 1, turn=30, clear=(.7, 1.0))
+        s.grass(per_m2=2)
+        s.camera(-3, 0)
+        s.write(self.assets)
+        lines = (self.assets / s.base / "ground_col.obj").read_text().split("\n")
+        points = np.array([[float(v) for v in t.split()[1:]] for t in lines if t.startswith("v ")])[:, [2, 0, 1]]
+        faces = np.array([[int(v) for v in t.split()[1:]] for t in lines if t.startswith("f ")]) - 1
+        first = len(points) - 2 * (2 * round((.7 + 2 * scene.LEAN) / .04) + 1)
+        a, b, c = (points[faces[faces.min(1) >= first][:, k]] for k in range(3))
+        up = np.cross(b - a, c - a)
+        slope = np.degrees(np.arccos(up[:, 2] / np.linalg.norm(up, axis=1)))
+        most = json.loads((self.assets / s.base / "grass.clutter").read_text())["Scatterer"]["Mappings"][0]["MaxAngle"]
+        self.assertEqual(len(slope), len(points) - first - 2)
+        self.assertGreater(slope.min(), most)
+        self.assertGreater(points[first:, 2].min(), s.height(2, 1))
+        self.assertLess(points[first:, 2].max(), s.height(2, 1) + .03)
+
+    def test_a_garment_brings_its_gestures(self):
+        folder = self.assets / "models/props/coat"
+        folder.mkdir(parents=True)
+        for kind in ("clothing", "ag"):
+            (folder / f"coat.{kind}").write_text("{}")
+        for wears, graph in ((("coat",), {"Graph": "models/props/coat/coat.ag"}), (("shirt/tshirt/tshirt",), None)):
+            body = next(c for o in self.s.player(0, 0, wears=wears)["Children"] for c in o["Components"] if c["__type"] == "Sandbox.SkinnedModelRenderer")
+            self.assertEqual(body.get("Animation"), graph)
+
     def test_two_of_the_same_prefab_share_nothing(self):
         folder = self.assets / "models/props/box"
         folder.mkdir(parents=True)

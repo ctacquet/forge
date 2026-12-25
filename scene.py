@@ -28,6 +28,9 @@ class SceneError(Exception):
     pass
 
 
+LEAN = .20              # metres: how far a tuft beside a thing reaches into it
+
+
 def lin(hexa):
     """0 to 1, as s&box writes colours: it takes them as sRGB."""
     return [int(hexa[i:i + 2], 16) / 255 for i in (0, 2, 4)]
@@ -82,7 +85,7 @@ class Scene:
         self.base = f"models/scenes/{name}"
         self.objects, self.files, self.count, self.land = [], {}, 0, None
         self.missing, self.sky_said, self.seen, self.wet = [], None, False, 0.0
-        self.placed = []
+        self.placed, self.cleared = [], []
 
     # ---- the pieces of the file
     def id(self, what=""):
@@ -134,6 +137,21 @@ class Scene:
         model = f"{self.base}/ground.vmdl"
         self.add("Ground", (0, 0, 0), self.part("ModelRenderer", Model=model), self.part("ModelCollider", Model=model, Static=True), tags="solid")
 
+    def teeth(self):
+        """Small steep ridges, 2 cm high, on the solid ground only: what is strewn stays off slopes, so nothing grows there."""
+        out, first = [], self.files["ground_col.obj"].count("\nv ") + self.files["ground_col.obj"].startswith("v ") + 1
+        for x, y, turn, deep, wide in self.cleared:
+            n, c, s = max(1, round(deep / .04)) * 2, math.cos(math.radians(turn)), math.sin(math.radians(turn))
+            for i in range(n + 1):
+                for v in (-wide / 2, wide / 2):
+                    u = (i / n - .5) * deep
+                    a, b = x + u * c - v * s, y + u * s + v * c
+                    out.append(f"v {b:.4f} {float(self.land.height(a, b)) + .002 + .021 * (i % 2):.4f} {a:.4f}\n")
+            for i in range(first, first + 2 * n, 2):
+                out.append(f"f {i} {i + 2} {i + 3}\nf {i} {i + 3} {i + 1}\n")
+            first += 2 * n + 2
+        return "".join(out)
+
     def fill(self, name, text, **values):
         from string import Template
         self.files[name] = Template(text).substitute(folder=self.base, **values)
@@ -172,8 +190,11 @@ class Scene:
         self.add("Reflections", (0, 0, 3), self.part("EnvmapProbe", __version=2, Mode="Realtime", Bounds={"Mins": said([-half] * 3), "Maxs": said([half] * 3)}, UpdateStrategy="OnEnabled", Projection="Box", MultiBounce=False,
                                                     TintColor="1,1,1,1", ZNear=16, ZFar=8192))
 
-    def put(self, model, x, y, turn=0.0, up=0.0, scale=1.0, name=None, tilt=0.0):
-        """A model of Forge by its name, or any .vmdl or .prefab by its path. turn: degrees to the left; up: metres above the ground."""
+    def put(self, model, x, y, turn=0.0, up=0.0, scale=1.0, name=None, tilt=0.0, clear=None):
+        """A model of Forge by its name, or any .vmdl or .prefab by its path. turn: degrees to the left; up: metres above the ground.
+        clear: its size (deep, wide) in metres, where no grass grows: for a chest that opens, whose bottom the blades would come through."""
+        if clear:
+            self.cleared.append((x, y, turn, *(v + 2 * LEAN for v in clear)))
         at = (x, y, self.height(x, y) + up)
         folder = f"{self.project.folder}/{self.project.prefix}{model}"
         path = model if "/" in model else None
@@ -244,6 +265,9 @@ class Scene:
         # its Density is per ten square metres
         spread = {"Type": "SimpleScatterer", "Scale": f"{size[0]:g} {size[1]:g}", "Density": round(per_m2 * 10, 4), "PlaceOnGround": True, "HeightOffset": round(-sink * INCH, 3),
                   "AlignToNormal": lean}
+        if len({w for _, w in models}) == 1:                      # s&box forgets the weights when it looks at slopes
+            del spread["PlaceOnGround"]
+            spread.update(Type="SlopeScatterer", UseFallback=False, Mappings=[{"MinAngle": 0, "MaxAngle": 40, "EntryIndex": i} for i in range(len(models))])
         file = f"{name.lower().replace(' ', '_')}.clutter"
         self.files[file] = json.dumps({"Entries": entries, "TileSizeEnum": f"Size{tile}", "TileRadius": max(1, min(10, math.ceil(far * INCH / tile))), "Scatterer": spread,
                                        "__references": [], "__version": 0}, indent=2) + "\n"
@@ -297,6 +321,10 @@ class Scene:
                 own = f"{self.project.folder}/{self.project.prefix}{w}/{self.project.prefix}{w}.clothing"
                 if "/" not in w and self.project.assets and not (self.project.assets / own).exists():
                     self.missing.append(w)
+                if "/" not in w and self.project.assets and (self.project.assets / own).with_suffix(".ag").exists():      # it came with gestures
+                    body = next(c for o in root["Children"] for c in o["Components"] if c["__type"] == "Sandbox.SkinnedModelRenderer")
+                    body.pop("AnimationGraph", None)
+                    body["Animation"] = {"Graph": own.replace(".clothing", ".ag")}
                 dresser["Clothing"].append({"Clothing": own if "/" not in w else f"models/citizen_clothes/{w}.clothing", "Tint": .5})
         self.objects.append(root)
         self.walks = root
@@ -320,6 +348,7 @@ class Scene:
         text = self.text()
         if self.land:
             self.files.update(self.earth(*self.painted))
+            self.files["ground_col.obj"] += self.teeth()
         out = assets / self.base
         out.mkdir(parents=True, exist_ok=True)
         for name, v in self.files.items():

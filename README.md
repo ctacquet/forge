@@ -130,7 +130,7 @@ def make(f):
 - **`scatter(petit, sur, nombre, faces="top", gap=, sink=)`** : des copies posées au hasard sur une surface (gravier, rivets, débris).
 - **`load("piece.glb", part=, scale=)`** : une forme d'un autre logiciel, rangée dans `ref/` à côté de la recette (glb, gltf, obj, stl, ply, fbx). Réparée et refermée, avec sa couleur unie, sans ses textures (pour les garder : `scan`, plus haut). Souvent trop fine : `.decimate(800)`. Vérifier sa licence avant de publier.
 - **Gestes** : `move`, `rot`, `scale`, `mirrored`, `at` (copies), `bevel`, `warp`, `dent`, `shear` (pencher), `noise` (surface irrégulière), `grid`, `decimate`, `repair`, `cut`, `add`. Donner toutes les découpes ensemble, `cut(liste)` : celles qui ne se touchent pas se font d'un coup. Une découpe qui rate ou laisse un trou arrête la recette et dit laquelle.
-- **`part(solides, matière, couleur, wear, dirt, rust)`** : matières dans `looks.py` (paint, steel, gunmetal, rust, wood, plastic, rubber, cloth, concrete). L'usure va aux arêtes, la saleté aux creux et au pied.
+- **`part(solides, matière, couleur, wear, dirt, rust)`** : matières dans `looks.py` (paint, steel, gunmetal, rust, wood, plastic, rubber, cloth, burlap (toile de jute), concrete). L'usure va aux arêtes, la saleté aux creux et au pied.
 - **`part(..., name="handle", on="body")`** : dit à quoi la pièce est fixée (un nom, plusieurs, ou `"ground"`). Plus de 1 mm d'écart est une erreur, avec la distance. Sans `on`, un écart de 1 à 12 mm donne un avertissement.
 - **Contrôles dans la recette** : `assert f.clearance(lid, box) > .002, "le couvercle frotte"` arrête la recette avec ce message. `clearance` (jeu exact en mètres, 0 si ça se touche), `swing_clear(a, b, origin, axis, deg)` et `slide_clear(a, b, way, dist)` (le plus petit jeu pendant que `a` tourne ou glisse), `connected`, `grounded`, et `size()`, `volume()` d'une forme.
 - **`hull(...)`** : la collision, une enveloppe convexe par appel.
@@ -173,10 +173,8 @@ Le corps reste celui de s&box, lu dans le jeu installé (trouvé tout seul par S
 
 - **`b = f.person()`**, en premier, puis **`f.cloth("torso", "arms", "legs", cuts=[...], gap=.012)`** : un vêtement taillé dans la peau de ces zones, décollé d'elle. Chaque coupe `(place, direction)` enlève ce qui est au-delà ; `b.across("arm_lower_L", "hand_L", .92)` donne celle d'une manche. Prendre aussi la zone voisine (ici `legs`) et couper droit, sinon l'ourlet suit la peau.
 - **`f.part(..., bone=b.bones, soft=.02)`** : la pièce suit le corps.
-- **`b.gesture("wave", 2.4, [(0, {}), (.5, dict(right=(.2, -.3, 1.64), right_fist=0)), ...])`** : des poses à des instants, la main va à une place en mètres, le coude se plie seul. Joué sur le haut du corps par `b_wave`, pendant que les jambes marchent. `Parameters.Trigger("b_wave")` le joue une fois, `Set(..., true)` le répète.
+- **`b.gesture("wave", 2.4, [(0, {}), (.5, dict(right=(.2, -.3, 1.64), right_fist=0)), ...])`** : des poses à des instants, la main va à une place en mètres, le coude se plie seul, `right_index=-.2` tend l'index d'un poing fermé. Joué sur le haut du corps par `b_wave`, pendant que les jambes marchent. `Parameters.Trigger("b_wave")` le joue une fois, `Set(..., true)` le répète.
 - Fichiers en plus : `.clothing`, `.prefab` (l'humain habillé) et `.ag` (ses gestes par-dessus son graphe).
-
-Essai en cours : les gestes marchent dans s&box, la coupe de la veste reste à soigner.
 
 ## Un lieu à parcourir
 
@@ -184,13 +182,13 @@ Essai en cours : les gestes marchent dans s&box, la coupe de la veste reste à s
 
 ```python
 def scene(s):
-    s.ground(size=70, hills=1.1, flat=[(0, 0, 3.5)])       # mètres ; `flat` : des endroits plats
+    s.ground(size=70, hills=1.1, flat=[(0, 0, 4.6)])       # mètres ; `flat` : des endroits plats
     s.sky("sunrise")                                       # day, overcast, sunrise, night
-    s.put("chest", 1.2, .6, turn=200)
+    s.put("chest", 1.9, -.4, turn=200, clear=(.60, .95))     # `clear` : pas d'herbe à travers le fond du coffre ouvert
     s.grass(per_m2=9)
     s.rain(.5)                                             # ou s.snow()
     s.player(-4.5, -3, turn=35)
-    s.camera(-4.6, -5.4, up=1.6, look=(2, 1.2, .5))
+    s.camera(-6.9, -6.2, up=1.7, look=(-.8, 1.0, .8))
 ```
 
 ## Ce que `check` trouve
@@ -219,9 +217,9 @@ Tests : `python tests/test_forge.py` et `python tests/test_rig.py`, sans Blender
 Le 24/12/2026, moteur 26.12.18, dans un projet vierge avec les réglages par défaut : `weapon_crate` et la caisse de munitions du README compilent, à la bonne taille, avec leur collision et deux versions de loin.
 Le 25/12/2026, même moteur : `jerrycan`, `jerrycan:rusty` et `barrel` compilent, à la bonne taille, avec leur collision ; le métal reflète le ciel et les creux sont ombrés.
 Le même jour : `jerrycan` et `weapon_crate` avec leurs marquages, lisibles, à l'endroit et sur les bons côtés. Les textures fines arrivent avec un léger retard : une capture prise trop tôt est floue.
-Le même jour : `chest` s'ouvre et se ferme, sa collision suit le couvercle ; `boar` marche, court, charge et meurt sans que ses pieds glissent, son poil est découpé, et ses versions de loin gardent des mèches entières. La scène `clearing` s'ouvre et se joue, avec ses valeurs de lumière, de brume et de pluie réglées à l'œil dans le moteur.
-En cours d'essai : la veste et les gestes de l'humain (`field_jacket`), dont le col reste à reprendre.
-Pas encore vu dans s&box : les ciels `day`, `overcast` et `night`, `water_pump`, `basket`, `tarp`, `cover`, un marquage fait d'un logo, et ces objets avec un shader à soi.
+Le même jour : `chest` s'ouvre et se ferme, sa collision suit le couvercle ; `boar` marche, court, charge et meurt sans que ses pieds glissent, son poil est découpé, et ses versions de loin gardent des mèches entières. La scène `clearing` s'ouvre et se joue telle que Forge l'écrit : herbe partout sauf dans le coffre, joueur habillé qui marche, court et fait ses gestes.
+Le même jour : `field_jacket` sur l'humain, sans trou ni peau qui traverse ; ses trois gestes se jouent une fois chacun pendant que les jambes marchent. Pas vu : la veste sur le corps féminin, ni ses versions de loin.
+Pas encore vu dans s&box : les cordes de `barrel` et `weapon_crate` avec le tissu plus fin, les ciels `day`, `overcast` et `night`, `water_pump`, `basket`, `tarp`, `cover`, un marquage fait d'un logo, et ces objets avec un shader à soi.
 
 s&box ne signale pas un nom de réglage faux dans un `.vmat` : il compile, et la texture manque sans un mot. Après un changement de `templates/`, regarder le modèle dans le moteur, dans une scène avec un ciel (sans reflets, le métal est noir).
 

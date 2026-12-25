@@ -102,7 +102,7 @@ def make(f, colour="4a5238"):
 
 ### Parts, markings, collision
 
-- `f.part(solids, look, colour, wear=.5, dirt=.5, rust=0, name=, on=)`: looks are `paint steel gunmetal rust wood plastic rubber cloth concrete`. `on` names what holds it (a part, several, or `"ground"`); a gap over 1 mm is an error.
+- `f.part(solids, look, colour, wear=.5, dirt=.5, rust=0, name=, on=)`: looks are `paint steel gunmetal rust wood plastic rubber cloth burlap concrete`. `on` names what holds it (a part, several, or `"ground"`); a gap over 1 mm is an error.
 - `f.mark("TEXT", at, facing, height=)`: stencilled in the texture. `at` is its middle, on the surface; `facing` is `front back left right top`. A logo: `f.mark(image="logo.png", ...)`, the file in `forge/ref/`.
 - `f.hull(...)`: the collision, one convex shape per solid. Keep to a few boxes.
 - `assert f.clearance(a, b) > .002, "message"`; `f.swing_clear(a, b, origin, axis, deg)` and `f.slide_clear(a, b, way, dist)` give the smallest gap during a movement.

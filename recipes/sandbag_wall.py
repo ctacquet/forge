@@ -17,5 +17,5 @@ def make(f):
             s = f.sack(long, .43, .19, seed=row * 10 + i)
             s.warp(lambda a, b, c: (a, b, c - .018 * math.cos(a * 9) * (row > 0)))      # sags over the two below
             s.rot(r.uniform(-2, 2), r.uniform(-2, 2), r.uniform(-6, 6)).move(x, r.uniform(-.03, .03), row * .150 + (.012 if row else 0))
-            f.part(s, "cloth", tones[(row * 3 + i) % 4], wear=.35, dirt=.9, smooth=60)
+            f.part(s, "burlap", tones[(row * 3 + i) % 4], wear=.35, dirt=.9, smooth=60)
     f.hull(f.box(2.55, .42, .30), f.box(2.45, .40, .17, at=(0, 0, .30)))
