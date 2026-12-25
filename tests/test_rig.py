@@ -12,8 +12,9 @@ import numpy as np  # noqa: E402
 
 import beast  # noqa: E402
 import dmx  # noqa: E402
-import fur  # noqa: E402
+import flesh  # noqa: E402
 import graph  # noqa: E402
+import hair  # noqa: E402
 import rig  # noqa: E402
 
 
@@ -192,18 +193,64 @@ def links(said):
 
 
 class Hair(unittest.TestCase):
-    def test_layers(self):
-        points, normals = np.array([[0.0, 0, 0], [1, 0, 0], [0, 1, 0], [5, 5, 5]]), np.array([[0.0, 0, 1]] * 4)
-        co, uv, no, red, tris, was = fur.shells(points, np.zeros((4, 2)), normals, np.array([[0, 1, 2]]), np.full(4, .04), 4, (-1, 0, 0))
-        self.assertEqual((len(co), len(tris), sorted(set(red))), (12, 4, [.25, .5, .75, 1]))
-        self.assertTrue((np.diff(co[::3, 2]) > 0).all() and (np.diff(co[::3, 0]) < 0).all())     # higher, and further back
-        self.assertEqual(was.tolist(), [0, 1, 2] * 4)
+    def cards(self):
+        """Two locks lying back on a flat ground."""
+        flat = lambda q: (np.array([q[0], q[1], 0]), np.array([0.0, 0, 1]))
+        up = np.array([[0.0, 0, 1]] * 2)
+        return hair.cards(np.array([[0.0, 0, 0], [1, 0, 0]]), up, np.array([[-1.0, 0, 0]] * 2), [.1, .2], [.03, .03], [.3, .3], [0, 4], flat, np.random.default_rng(1), 2)
 
-    def test_picture_repeats(self):
-        n = fur.noise().astype(int)
-        step = np.abs(np.diff(n, axis=1)).max()
-        self.assertLessEqual(np.abs(n[:, 0] - n[:, -1]).max(), step)
-        self.assertLessEqual(np.abs(n[0] - n[-1]).max(), step)
+    def test_both_faces_share_their_normals(self):
+        c = self.cards()
+        self.assertEqual((len(c["points"]), len(c["triangles"])), (24, 16))
+        self.assertTrue(np.allclose(c["normals"][:6], c["normals"][6:12]))
+        a, b = c["triangles"][0], c["triangles"][4]
+        way = lambda t: np.cross(c["points"][t[1]] - c["points"][t[0]], c["points"][t[2]] - c["points"][t[0]])
+        self.assertTrue(np.allclose(way(a), -way(b)))
+
+    def test_lies_back_and_leaves_the_skin(self):
+        p = self.cards()["points"][:6]
+        self.assertTrue((np.diff(p[::2, 0]) < 0).all() and (np.diff(p[::2, 2]) > 0).all())
+        self.assertLess(p[0, 2], 0)                                  # rooted in the skin
+
+    def test_picture(self):
+        a = hair.picture(np.full((hair.TONES, 3), .2))
+        self.assertEqual(a.shape, (hair.LONG, hair.STRIP * hair.SHAPES * hair.TONES, 4))
+        self.assertLess(a[:6, :, 3].mean(), 90)                      # no straight edge at the roots
+        self.assertLess(a[-3:, :, 3].mean(), 20)
+
+    def test_palette(self):
+        inks = np.concatenate([np.full((9, 3), v) for v in (.1, .2, .3, .4, .5)])
+        tones, which = hair.palette(inks)
+        self.assertTrue(np.allclose(tones[which], inks))
+
+
+class Flesh(unittest.TestCase):
+    def test_front_and_back(self):
+        """A leg thicker behind than in front, wide of its own, its end cut flat."""
+        leg = flesh.Limb([(0, 0, 1, .1, .2, .3), (0, 0, 0, .1, .2, .3)], (1, 0, 0), end=.01)
+        far = leg.far(np.array([[.2, 0, .5], [-.3, 0, .5], [0, .1, .5], [0, 0, -.01], [0, 0, .5]]))
+        self.assertTrue(np.allclose(far[:4], 0, atol=1e-6) and far[4] < 0)
+
+    def test_no_shared_edge(self):
+        """A thin wall left by a cut: every edge still has two faces."""
+        plate = flesh.Limb([(0, 0, 0, .2, .02, .02), (0, 0, .4, .2, .02, .02)], (1, .4, 0))
+        cup = flesh.Limb([(.02, .0, .1, .1, .03, .03), (.02, .0, .3, .1, .03, .03)], (1, .4, 0), .01, True)
+        _, q = flesh.surface([plate, cup], .01, .011)
+        count = {}
+        for f in q.tolist():
+            for a, b in zip(f, f[1:] + f[:1]):
+                count[min(a, b), max(a, b)] = count.get((min(a, b), max(a, b)), 0) + 1
+        self.assertEqual(set(count.values()), {2})
+
+
+class Gaits(unittest.TestCase):
+    def test_paces(self):
+        """Each clip is said slower and faster, in order, and one takes over from the other within a fifth."""
+        said = [(n, s * f) for n, s, f in graph.paces([("idle", 0), ("walk", .62), ("run", 4.0)])]
+        speeds = [s for _, s in said]
+        self.assertEqual(speeds, sorted(speeds))
+        last, first = max(s for n, s in said if n == "walk"), min(s for n, s in said if n == "run")
+        self.assertLess(first / last, 1.2)
 
 
 class Graphs(unittest.TestCase):

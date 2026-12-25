@@ -2,7 +2,7 @@
 
 Une recette de 20 à 50 lignes donne tout ce que s&box attend : forme, textures peintes et usées, vrai métal, creux ombrés, relief, collision, versions de loin, `.vmdl` et `.vmat`.
 Elle se construit dans Blender et marche pour n'importe quel projet s&box.
-Pour les objets fixes et ceux dont des pièces bougent (coffre, porte, levier), animés par AnimGraph 2. Pas encore pour ce qui se tient en main ou se sculpte (visage, animal).
+Pour les objets fixes, ceux dont des pièces bougent (coffre, porte, levier), et les animaux, animés par AnimGraph 2. Un animal part toujours d'images : [ANIMAUX.md](ANIMAUX.md) donne la méthode et les demandes à faire à Nano Banana 3.
 
 ## Installer
 
@@ -151,7 +151,7 @@ Il lit le `.obj` seul : il ne sait pas ce que la matière cache, ni ce que s&box
 
 ## Fichiers
 
-`kit.py` formes, `sketch.py` croquis, `blend.py` fondus, `gaps.py` distances exactes, `drawing.py` plan coté, `looks.py` matières, `marks.py` marquages, `pack.py` dépliage, cuisson et fichiers s&box, `sheet.py` images, `build.py` ce qui tourne dans Blender, `rig.py` os et clips, `dmx.py` et `graph.py` leurs fichiers, `motion.py` leurs images, `audit.py` contrôles (sans Blender), `compare.py` comparaison aux références (sans Blender), `common.py` projet et réglages, `templates/` textes des `.vmdl` et `.vmat`, `recipes/` six exemples (`chest` s'ouvre, `water_pump` montre croquis, fondus, `sweep`, `scatter` et `swing_clear`).
+`kit.py` formes, `sketch.py` croquis, `blend.py` fondus, `gaps.py` distances exactes, `drawing.py` plan coté, `looks.py` matières, `marks.py` marquages, `pack.py` dépliage, cuisson et fichiers s&box, `sheet.py` images, `build.py` ce qui tourne dans Blender, `rig.py` os et clips, `dmx.py` et `graph.py` leurs fichiers, `motion.py` leurs images, `flesh.py` corps sculptés, `views.py` peau peinte par des images, `hair.py` poils découpés, `beast.py` gestes d'un quadrupède, `scene.py` lieux (essai), `audit.py` contrôles (sans Blender), `compare.py` comparaison aux références (sans Blender), `common.py` projet et réglages, `templates/` textes des `.vmdl` et `.vmat`, `recipes/` les exemples (`chest` s'ouvre, `boar` est un sanglier qui marche, court, charge et meurt, `water_pump` montre croquis, fondus, `sweep`, `scatter` et `swing_clear`).
 Tests : `python tests/test_forge.py` et `python tests/test_rig.py`, sans Blender ; `python tests/test_shapes.py`, qui lance Blender lui-même.
 
 ## Vu dans s&box

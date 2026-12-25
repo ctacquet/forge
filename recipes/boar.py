@@ -64,9 +64,9 @@ def make(f):
     def near_eye(x, y, z):
         return ramp(((x - .47) ** 2 + (z - .704) ** 2) ** .5, .045, .07)
     f.hair("skin", 640, lambda x, y, z: .07 + .03 * ramp(x, -.45, .1) * ramp(z, .5, .75), lambda x, y, z: (-1, 0, -.25 - .5 * ramp(-z, -.75, -.5)), wide=.042, lift=.14,
-           where=lambda x, y, z: ramp(z, .36, .46) * ramp(-x, -.36, -.28), tone=1.05, steps=2)
+           where=lambda x, y, z: ramp(z, .36, .46) * ramp(-x, -.36, -.28), tone=1.35, steps=2)
     f.hair("skin", 300, lambda x, y, z: .055 + .035 * ramp(-abs(x - .05), -.4, -.1), (-1, 0, .25), wide=.045, lift=.42,
-           where=lambda x, y, z: ramp(-abs(y), -.06, -.02) * ramp(z, .75, .80) * ramp(-x, -.40, -.34), tone=.8, steps=2)
+           where=lambda x, y, z: ramp(-abs(y), -.06, -.02) * ramp(z, .75, .80) * ramp(-x, -.40, -.34), tone=.95, steps=2)
     f.hair("skin", 150, lambda x, y, z: .03 + .025 * ramp(-x, -.50, -.36), (-1, 0, .25), wide=.032, lift=.22,
            where=lambda x, y, z: ramp(x, .30, .36) * ramp(-x, -.60, -.52) * near_eye(x, y, z) * max(ramp(z, .74, .78), ramp(-x, -.40, -.36), ramp(-z, -.56, -.53) * ramp(z, .47, .50)), steps=2)
     f.hair("skin", 200, .06, (-.6, 0, -1), wide=.045, lift=.45, where=lambda x, y, z: ramp(-z, -.47, -.42) * ramp(z, .30, .33) * ramp(-x, -.56, -.50) * ramp(x, -.5, -.45), steps=2)
