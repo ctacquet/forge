@@ -1,0 +1,119 @@
+<!--{"title": "[[Props||Objets]] · Forge sbox", "about": "[[Crates, barrels, lanterns and chests for s&amp;box: shape, worn textures, glass, light, moving parts and collision, from a short recipe.||Caisses, tonneaux, lanternes et coffres pour s&amp;box : forme, textures usées, verre, lumière, pièces mobiles et collision, depuis une courte recette.]]", "colour": "#ff5a26"}-->
+<header class="hero">
+  <div><h1>[[Props with a past||Des objets qui ont vécu]]</h1>
+  <p class="lead">[[A recipe of 20 to 80 lines gives the shape, the paint, the wear, the collision and the parts that move.||Une recette de 20 à 80 lignes donne la forme, la peinture, l'usure, la collision et les pièces qui bougent.]]</p></div>
+  <img src="/img/cut-weapon_crate.webp" width="800" height="640" alt="[[Weapon crate made by Forge sbox||Caisse d'armes faite par Forge sbox]]">
+</header>
+{{local}}
+<section id="layers" data-nav="[[Layer by layer||Couche par couche]]">
+  <div class="top"><h2 class="up">[[Look under the paint||Regarde sous la peinture]]</h2>
+  <p class="lead up">[[These props came out of the tool untouched. Pick one, turn it, then peel it layer by layer.||Ces objets sortent de l'outil, sans retouche. Choisis-en un, tourne-le, puis épluche-le couche par couche.]]</p></div>
+  <div class="booth" id="booth">
+    <div class="view" id="big" data-label="The chosen prop, in 3D"><img class="spare" src="/img/weapon_crate.webp" alt="Wooden weapon crate made by Forge sbox"></div>
+    <div class="plate"><h3 id="thing-name"></h3><p id="thing-text"></p></div>
+    <dl class="figures" id="figures"></dl>
+    <div class="dock"><p id="mode-text"></p><div class="modes"><button type="button" class="round tour" id="tour"></button><div id="modes" role="group" aria-label="[[What is shown||Ce qui est affiché]]"></div></div></div>
+  </div>
+  <div class="picks" id="picks" role="group" aria-label="[[Props||Les objets]]"></div>
+</section>
+<section id="years" data-nav="[[Wear||Usure]]">
+  <div class="age-word" id="age-word" aria-hidden="true"></div>
+  <div class="view" id="can" data-label="The jerrycan at the chosen age, in 3D"><img class="spare" src="/img/jerrycan_rusty.webp" alt="Worn jerrycan"></div>
+  <div class="years-text">
+    <h2 class="up">[[Drag it from new to wreck||Fais-le passer de neuf à épave]]</h2>
+    <p class="up">[[Wear goes where it would in real life. The tool measures the shape: an edge that sticks out chips to bare metal, a recess keeps its dirt.||L'usure va là où elle irait en vrai. L'outil mesure la forme : une arête qui dépasse s'écaille jusqu'au métal, un creux garde sa saleté.]]</p>
+    <svg class="cut-view" id="cut-view" viewBox="0 0 640 372" role="img" aria-label="[[Cross-section of a painted part: bare metal on the edge, dirt in the recess, streaks down the side, rust, mud at the foot||Coupe d'une pièce peinte : métal nu sur l'arête, saleté dans le creux, coulures sur le côté, rouille, boue au pied]]">
+      <path d="M150 340V120q0-34 34-34h116v52h86V86h70q34 0 34 34v220z" fill="#a9a5b3"/>
+      <path d="M150 340V120q0-34 34-34h116v52h86V86h70q34 0 34 34v220" fill="none" stroke="#4a5a34" stroke-width="16"/>
+      <g class="w1"><path d="M150 146v-26q0-34 34-34h24" fill="none" stroke="#e8e4f2" stroke-width="17"/><path d="M158 146v-26q0-26 26-26h24" fill="none" stroke="#fff" stroke-width="5"/></g>
+      <path class="w2" d="M308 130v-26q4 22 20 24h30q16-2 20-24v26z" fill="#4b3a26"/>
+      <path class="w2" d="M482 148h16v42l-5 26-4-20-3 34-4-30z" fill="#7a5f42"/>
+      <path class="w3" d="M481 250q24-8 19 14 4 22-18 24-14-6-9-18-6-14 8-20z" fill="#a4481f"/>
+      <path class="w2" d="M140 340v-34q10-12 18 0v34zM482 340v-28q8-14 17-2v30z" fill="#6e5636"/>
+      <path d="M0 340h640" stroke="#150f1b" stroke-width="3"/>
+      <g fill="none" stroke="#150f1b" stroke-width="2"><path d="M116 66l40 30M343 50v72M546 136l-44 34M552 270h-46M92 316l44 10"/></g>
+      <g><text x="20" y="54">[[Edge: bare metal||Arête : métal nu]]</text><text x="272" y="38">[[Recess: dirt||Creux : saleté]]</text><text x="512" y="126">[[Streaks||Coulures]]</text><text x="558" y="277">[[Rust||Rouille]]</text><text x="4" y="300">[[Foot: mud||Pied : boue]]</text></g>
+    </svg>
+    <p class="small">[[Three numbers from 0 to 1 for each part: <code>wear</code>, <code>dirt</code>, <code>rust</code>. Nine materials are ready, from paint and steel to wood, cloth and concrete.||Trois nombres de 0 à 1 pour chaque pièce : <code>wear</code> (usure), <code>dirt</code> (saleté), <code>rust</code> (rouille). Neuf matières sont prêtes, de la peinture et l'acier au bois, au tissu et au béton.]]</p>
+  </div>
+  <label class="age"><span>[[Age||Âge]]</span><input type="range" id="age" min="0" max="300" value="0"><output id="age-out"></output></label>
+</section>
+<section id="light" data-nav="[[Glass and light||Verre et lumière]]" class="ink-band">
+  <div class="two">
+    <div class="view" id="lamp" data-label="[[Paraffin lantern with a lit flame behind its glass, in 3D||Lanterne à pétrole, flamme allumée derrière le verre, en 3D]]"><img class="spare" src="/img/cut-lantern.webp" alt="[[Paraffin lantern||Lanterne à pétrole]]"></div>
+    <div>
+      <h2>[[Light it, dirty it, let moss grow||De la lumière, de la saleté, de la mousse]]</h2>
+      <p class="lead">[[Glass you see through, a flame that lights what is around it, moss and dust on what faces the sky.||Du verre qu'on traverse du regard, une flamme qui éclaire autour, de la mousse et de la poussière sur ce qui regarde le ciel.]]</p>
+      <div class="row"><button type="button" class="hotbtn" id="wick"></button><button type="button" id="mossy" aria-pressed="false">[[Left outside for years||Dehors depuis des années]]</button></div>
+      <pre tabindex="0" data-code class="gap">f.part(globe, "glass", dirt=.55, name="globe")
+f.part(flame, "light", "ffb04a", glow=6)
+f.light((0, 0, .125), "ffb060", radius=5)
+f.part(tank, "paint", "3d4a45", moss=.75, rust=.8)</pre>
+      <p class="small gap">[[Two glasses, clear and frosted. Any part can shine: a dial, a screen, a bulb. In your game, one line switches the flame off.||Deux verres, clair et dépoli. N'importe quelle pièce peut briller : un cadran, un écran, une ampoule. Dans ton jeu, une ligne éteint la flamme.]]</p>
+    </div>
+  </div>
+</section>
+<section id="moves" data-nav="[[What opens||Ce qui s'ouvre]]">
+  <div class="two">
+    <div>
+      <h2 class="up">[[Give it a hinge and it opens||Donne-lui une charnière, il s'ouvre]]</h2>
+      <p class="up">[[Name a bone, say which parts follow it, write the gesture. Forge sbox writes the skeleton, the clips and the AnimGraph 2 graph that s&amp;box plays. The collision turns with the lid.||Nomme un os, dis quelles pièces le suivent, écris le geste. Forge sbox écrit le squelette, les mouvements et le graphe AnimGraph 2 que s&amp;box joue. La collision tourne avec le couvercle.]]</p>
+      <pre tabindex="0" data-code>f.bone("lid", at=(-.286, 0, .36), apart=True)
+f.part(stave, "wood", bone="lid")
+f.clip("open", .9, {"lid": [
+    (0,   (0, 0, 0)),
+    (.62, (0, -112, 0)),     # a little too far
+    (.76, (0, -104, 0)),     # it rocks
+    (.9,  (0, -107, 0))]})
+f.toggle("b_open", on="open", off="close")</pre>
+      <p class="gap">[[Drop <code>chest.prefab</code> in your scene, then in your game code:||Pose <code>chest.prefab</code> dans ta scène, puis dans le code de ton jeu :]]</p>
+      <pre tabindex="0" id="cs"></pre>
+      <p class="gap small">[[The same lines make a door, a drawer, a lever or a fan that never stops.||Les mêmes lignes font une porte, un tiroir, un levier ou un ventilateur qui ne s'arrête jamais.]]</p>
+    </div>
+    <div>
+      <div class="view" id="chest" data-label="Wooden chest whose lid opens, in 3D"><img class="spare" src="/img/chest.webp" alt="Wooden chest with iron straps, made by Forge sbox"><span class="tag" id="lid"></span></div>
+      <div class="row mid"><button type="button" class="hotbtn" id="open"></button><button type="button" id="axis" aria-pressed="false"></button><button type="button" id="hulls" aria-pressed="false"></button></div>
+    </div>
+  </div>
+</section>
+<section id="marks" data-nav="[[Markings||Marquages]]">
+  <div class="two">
+    <div class="view" id="box" data-label="Ammo box with your text, in 3D"><img class="spare" src="/img/ammo_box.webp" alt="Ammo box"></div>
+    <div>
+      <h2 class="up">[[Stencil your own words||Peins tes propres mots]]</h2>
+      <p class="up">[[One line paints a text, a lot number or a logo. It lives in the texture, so it chips and rusts with the rest and costs no triangle.||Une ligne suffit pour un texte au pochoir, un numéro de lot ou un logo. Il est dans la texture : il s'écaille et rouille avec le reste, sans un triangle de plus.]]</p>
+      <label class="field"><span>[[Type something||Écris quelque chose]]</span><input id="words" type="text" maxlength="12" value="CAL .50" autocomplete="off" spellcheck="false"></label>
+      <pre id="mark-code" tabindex="0"></pre>
+      <div class="stamps"><img src="/img/marque-caisse.webp" width="640" height="480" loading="lazy" alt="Close-up of the weapon crate: RIFLES and CAL .30 stencilled on the boards"><img src="/img/marque-jerrycan.webp" width="640" height="480" loading="lazy" alt="Close-up of the jerrycan: FUEL 20 L stencilled on its side"></div>
+      <p class="small">[[Your text is a preview drawn by the browser. The two photos show the real result, worn with the paint. A logo works the same way: <code>f.mark(image="logo.png", ...)</code>.||Ton texte est un aperçu dessiné par le navigateur. Les deux photos montrent le vrai résultat, usé avec la peinture. Un logo se pose pareil : <code>f.mark(image="logo.png", ...)</code>.]]</p>
+    </div>
+  </div>
+</section>
+<section id="shapes" data-nav="[[Shapes||Formes]]">
+  <div class="top"><h2 class="up">[[Twelve moves make most props||Douze gestes pour presque tout]]</h2>
+  <p class="lead up">[[Each one is a call in the recipe. Hover or tap a card to replay it.||Chacun est un appel dans la recette. Survole ou touche une carte pour la rejouer.]]</p></div>
+  <div class="tools" id="tools"></div>
+</section>
+<section id="files" data-nav="[[The files||Les fichiers]]" class="white">
+  <div class="outputs">
+    <div><h2>[[What lands in your project||Ce qui arrive dans ton projet]]</h2><p class="lead">[[Buried faces are removed, every surface is laid flat, five textures are baked in Blender. The files go straight into <code>Assets/</code>.||Les faces enfouies sont supprimées, chaque surface est mise à plat, cinq textures sont cuites dans Blender. Les fichiers vont droit dans <code>Assets/</code>.]]</p>
+      <div class="maps" id="maps"></div></div>
+    <ul class="files">
+      <li><code>pump.vmdl</code><span>[[the model, with two lighter versions for distance||le modèle, avec deux versions allégées pour le lointain]]</span></li>
+      <li><code>pump.vmat</code><span>[[the material, on <code>complex.shader</code> or on your own||le matériau, sur <code>complex.shader</code> ou sur le tien]]</span></li>
+      <li><code>pump.obj</code><span>[[the visible shape||la forme visible]]</span></li>
+      <li><code>pump_col.obj</code><span>[[the collision, separate and simple, with the right footstep and bullet sounds||la collision, simple et séparée, avec les bons bruits de pas et de balles]]</span></li>
+    </ul>
+  </div>
+  <div class="two start">
+    <div class="versus wide" id="faraway"><img src="/img/lod-after.webp" width="500" height="640" loading="lazy" alt="[[Cabin wall seen from 20 metres with the right setting: whole||Mur de cabane vu de 20 mètres avec le bon réglage : entier]]"><img class="over" src="/img/lod-before.webp" width="500" height="640" loading="lazy" alt="[[The same wall simplified too early: torn boards||Le même mur simplifié trop tôt : planches déchirées]]">
+      <input type="range" min="0" max="100" value="50" aria-label="[[Right setting or too early||Bon réglage ou trop tôt]]">
+      <div class="ends"><span>[[Now||Maintenant]]</span><span>[[Simplified too early||Simplifié trop tôt]]</span></div></div>
+    <div><h3 class="big">[[Whole for the first 40 metres||Entier pendant les 40 premiers mètres]]</h3>
+      <p class="gap">[[Left alone, s&amp;box can swap a model for a lighter one from a few metres away, and small parts lose their colour. Forge sbox sets the change at 40 m, then 120 m from the surface, whatever the size of the model.||Sans réglage, s&amp;box peut remplacer un modèle par sa version légère dès quelques mètres, et les petites pièces perdent leur couleur. Forge sbox place le changement à 40 m, puis à 120 m de la surface, quelle que soit la taille du modèle.]]</p>
+      <p>[[Models made before 26 December 2026 are set again with one command, without making them again:||Les modèles faits avant le 26 décembre 2026 se règlent avec une commande, sans les refaire :]]</p>
+      <pre tabindex="0">python ../forge lod</pre>
+      <h3 class="big gap">[[Send it to someone||L'envoyer à quelqu'un]]</h3>
+      <p class="gap">[[Add <code>--page</code> and you also get one web page with the model in it. It works offline, and needs neither Blender nor s&amp;box.||Ajoute <code>--page</code> et tu obtiens aussi une page web avec le modèle dedans. Elle marche sans connexion, et ne demande ni Blender ni s&amp;box.]] <a href="/examples/lantern.html">[[Open the lantern's page||Ouvrir la page de la lanterne]]</a></p></div>
+  </div>
+</section>

@@ -2,3 +2,4 @@
 # Documentation in plain text: https://forge.ctacquet.com/llms.txt
 User-agent: *
 Allow: /
+Sitemap: https://forge.ctacquet.com/sitemap.xml

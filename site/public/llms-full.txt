@@ -7,7 +7,7 @@ This page is enough for an object built from parts (crate, can, barrel, furnitur
 | Word | When |
 |---|---|
 | `moving` | a lid, a door, a lever: parts that move, played by AnimGraph 2 |
-| `scan` | a statue, a rock, a trophy: a finished model from elsewhere made into a prop, and Tripo (optional, paid) |
+| `scan` | a statue, a rock, a trophy: a finished model from elsewhere made into a prop, Tripo (optional, paid) to generate it, SkinTokens (optional, free) to find the joints of one that moves |
 | `characters` | a robot or a creature with its own skeleton: any number of legs, arms, wheels; walks, runs, falls, playable |
 | `clothes` | a garment or a gesture for the s&box human |
 | `held` | a weapon, a tool, a flask: what a player holds, with both hands and its movements |
@@ -40,6 +40,7 @@ It does not make human bodies (only clothes and gestures for the one of s&box): 
 | `--page` | with `look` or `make`: also `.forge/NAME.html`, the model to turn round in a browser, one file that works offline and can be sent |
 | `--draw` | with `look` or `make`: also a dimensioned drawing, `.forge/NAME.svg` |
 | `check` | checks the models of the project, without Blender |
+| `lod` | sets again the far versions of the models of the project (or of `NAME`), without making them again: for those made before 26/12/2026 |
 | `rule "..."` | records a correction from the person; without text, prints them all; with `--here`, for this project only |
 
 ## How to work
@@ -131,6 +132,8 @@ def make(f, colour="4a5238"):
 ## Errors
 
 An error names the part or the line. What is not obvious: `touches nothing` is a piece in mid-air; `flickers`, two surfaces in the same place; `inside out`, a piece turned the wrong way; `meant`, a size other than `SIZE`; `the result leaks`, two shapes that share a face: move one by a millimetre. Warnings are worth reading, but do not stop anything.
+
+Far versions start 40 m from the surface of the model, then 120 m. If one shows from nearer, `check` says so and `lod` corrects it; never leave `switch_threshold` at 0 in a `.vmdl` with several versions: s&box would simplify the model 1 to 5 m away, and the colours of small parts would go.
 
 In s&box, look at the prop in a scene with a sky: without reflections, metal is black.
 
@@ -335,7 +338,7 @@ def make(f):
 - Examples: `recipes/leafy_tree.py`, `fir.py`, `bush.py`.
 
 <!-- help scan -->
-# A finished model, and Tripo
+# A finished model, Tripo, and SkinTokens
 
 `f.scan` turns a finished model with its textures (glb, gltf, fbx, obj) into a prop: fewer triangles, right size, its colours, shine and fine relief painted again on the light shape, then the same collision, distance versions and checks as any recipe. The file goes in `forge/ref/`.
 
@@ -380,7 +383,16 @@ f.part(f.scan("boar.glb", 1.54, tris=19500), "scan", bone=[*b.bones, "tail"], so
 b.idle(); b.walk(.40); b.run(.55); b.attack(); b.death(); b.play()
 ```
 
-Measure the joints on the scan itself, from the side and from the front: they must be inside the legs. `hind` and `front` take one leg, (top, middle, ankle, sole), mirrored for the other side, or both, (left, right), when the model stands with one foot ahead. It must stand on four separate legs, its tail away from the body. In the game `b_dead` is for one shot standing, `b_dead_run` for one shot at a run: stop moving it then, the clip carries it forward, and leave `move_groundspeed` as it is for .3 s. Look at the clips from the side: a joint in the wrong place shows at the knees. The mouth and the ears stay still. Its collision: a few `f.hull(..., bone=...)`, as in `recipes/boar.py`.
+Measure the joints on the scan itself (or let SkinTokens propose them, below), from the side and from the front: they must be inside the legs. `hind` and `front` take one leg, (top, middle, ankle, sole), mirrored for the other side, or both, (left, right), when the model stands with one foot ahead. It must stand on four separate legs, its tail away from the body. In the game `b_dead` is for one shot standing, `b_dead_run` for one shot at a run: stop moving it then, the clip carries it forward, and leave `move_groundspeed` as it is for .3 s. Look at the clips from the side: a joint in the wrong place shows at the knees. The mouth and the ears stay still. Its collision: a few `f.hull(..., bone=...)`, as in `recipes/boar.py`.
+
+**Finding the joints: SkinTokens is optional.** It is a free program (MIT) that looks at a finished model and says where its joints are. It runs on the person's own computer, sends nothing, and only saves the measuring: the skeleton, the weights and the movements stay those of Forge sbox.
+
+1. Run `skintokens`. "Not asked yet": the first time a finished model has to move, ask the person once, saying what it takes: an NVIDIA card (tried with 16 GB of memory, it uses about 5), 25 GB free to install, 10 GB kept, all in one folder that can be deleted. Then `skintokens install FOLDER` (outside the project; it needs `git` and `uv`, downloads several gigabytes, and goes on where it stopped if started again), or `skintokens no`: do not mention it again, and measure by hand.
+2. `bones boar.glb 1.54 90`: the file in `forge/ref/`, its longest side and its turn, as in `f.scan`. It draws at random: four skeletons are made, and the best is kept. Five to ten minutes, with the card free: neither a game nor the s&box editor at the same time if it is short of memory.
+3. It prints the lines of the recipe: `f.quadruped` for four legs and a head, else `f.creature` with its legs and arms (`help characters`). **Open the picture it names**: every joint must be inside its limb, the hips over the hind legs, the nose at the tip of the snout. It is a proposal: correct what is off.
+4. `look`, and the clips from the side.
+
+Tried on two boars (nearly every skeleton drawn is good), a giraffe (one in two: run it again if the picture is wrong), a six-legged machine and a robot. The head's joint may be a few centimetres too far back: compare it with the base of the ears. Good for animals; for a machine, the joints of a recipe built from parts are exact and better. It finds ears and jaws too, but Forge sbox does not move them. A model with a skeleton already, or that does not stand on separate legs, is not for it.
 
 Before a model goes in a published game, the person checks that their Tripo plan allows commercial use. The same goes for the licence of any other downloaded model.
 
@@ -749,7 +761,7 @@ def window(f):
     wide, low, high = 1.00, .98, 2.02
     clad(f, (wide, low, high))
     paint = cased(f, wide, low, high)
-    f.part(f.box(.176, wide + .26, .034, at=(.040, 0, low - .022), name="sill").bevel(.005), **paint, dust=.9, moss=.25, name="sill", on="frame")
+    f.part(f.box(.176, wide + .26, .034, at=(.040, 0, low - .022), name="sill").bevel(.005), **paint, dust=.7, moss=.25, name="sill", on="frame")
     w, h, z = wide - .05, high - low - .038, low + .013
     for s in (-1, 1):
         f.part(f.box(.036, .05, h, at=(0, s * (w / 2 - .025), z), name="stile").bevel(.003, 1), **paint, name="stile", on="sill")

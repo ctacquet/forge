@@ -1,0 +1,67 @@
+<!--{"title": "[[Get started||Commencer]] · Forge sbox", "about": "[[Install Forge sbox and make your first s&amp;box model: one sentence for your AI, or four commands.||Installe Forge sbox et fabrique ton premier modèle s&amp;box : une phrase pour ton IA, ou quatre commandes.]]", "colour": "#ff5a26"}-->
+<header class="hero">
+  <div><h1>[[Make your first model||Fabrique ton premier modèle]]</h1>
+  <p class="lead">[[You need <a href="https://www.blender.org/download/">Blender</a> (tried with 5.2) and Python 3.10 or newer. Then choose: ask your AI, or type the commands.||Il te faut <a href="https://www.blender.org/download/">Blender</a> (essayé avec la 5.2) et Python 3.10 ou plus. Ensuite, à toi de choisir : demander à ton IA, ou taper les commandes.]]</p>
+  <div class="row"><a class="btn full" href="#ai">[[With my AI||Avec mon IA]]</a><a class="btn" href="#self">[[By hand||À la main]]</a></div></div>
+  <img src="/img/cut-water_pump.webp" width="800" height="640" alt="[[Cast iron water pump made by Forge sbox||Pompe à eau en fonte faite par Forge sbox]]">
+</header>
+{{local}}
+<section id="ai" data-nav="[[With an AI||Avec une IA]]" class="ink-band">
+  <h2>[[Let your AI do the forging||Laisse ton IA forger]]</h2>
+  <div class="narrow">
+
+      <p>[[Any assistant that can run commands will do: Claude Code, Codex, opencode, Cursor. It learns the job from the <code>AGENTS.md</code> file in the project.||N'importe quel assistant qui peut lancer des commandes convient : Claude Code, Codex, opencode, Cursor. Il apprend le métier dans le fichier <code>AGENTS.md</code> du projet.]]</p>
+      <label class="field"><span>[[What do you want?||Qu'est-ce que tu veux ?]]</span><textarea id="wish" rows="4" maxlength="400" autocomplete="off"></textarea></label>
+      <div class="chips" id="chips"></div>
+      <h4>[[Paste this in your assistant, opened in your s&amp;box project||Colle ceci dans ton assistant, ouvert dans ton projet s&amp;box]]</h4>
+      <div class="cmd"><pre id="prompt" tabindex="0"></pre><button type="button" data-copy="prompt"></button></div>
+      <p class="small">[[Then look at the picture it shows you and answer in plain words: "the handles are round, never square". It corrects the prop and remembers the remark for the next one.||Regarde ensuite l'image qu'il te montre et réponds avec tes mots : « les poignées sont rondes, jamais carrées ». Il corrige l'objet et retient la remarque pour le suivant.]]</p>
+      <p class="small">[[For a statue or an animal, it can also use <a href="/tripo">Tripo</a> if you have an account. Everything else works without it.||Pour une statue ou un animal, il peut aussi utiliser <a href="/tripo">Tripo</a> si tu as un compte. Tout le reste marche sans.]]</p>
+      <p class="small">[[Documentation for AIs, in plain text: <a href="/docs.md">docs.md</a>, <a href="/llms.txt">llms.txt</a>, <a href="/llms-full.txt">llms-full.txt</a> with the recipes.||La doc pour les IA, en texte simple : <a href="/docs.md">docs.md</a>, <a href="/llms.txt">llms.txt</a>, <a href="/llms-full.txt">llms-full.txt</a> avec les recettes.]]</p>
+    
+  </div>
+</section>
+<section id="self" data-nav="[[By hand||À la main]]" class="white">
+  <h2>[[Or run it yourself||Ou lance-le toi-même]]</h2>
+  <div class="narrow">
+
+      <p>[[From your s&amp;box project's folder:||Depuis le dossier de ton projet s&amp;box :]]</p>
+      <div class="cmd"><pre id="cmd" tabindex="0">git clone https://github.com/ctacquet/forge ../forge
+pip install -r ../forge/requirements.txt
+python ../forge look weapon_crate
+python ../forge make weapon_crate</pre><button type="button" data-copy="cmd"></button></div>
+      <dl class="cmds">
+        <div><dt>list</dt><dd>[[the recipes and their variants||les recettes et leurs variantes]]</dd></div>
+        <div><dt>look name</dt><dd>[[shape, checks and pictures, in under a minute||forme, contrôles et images, en moins d'une minute]]</dd></div>
+        <div><dt>make name</dt><dd>[[the finished prop in your project, in a few minutes||l'objet fini dans ton projet, en quelques minutes]]</dd></div>
+        <div><dt>make name:all</dt><dd>[[the prop and all its variants||l'objet et toutes ses variantes]]</dd></div>
+        <div><dt>check</dt><dd>[[checks the models already in your project||contrôle les modèles déjà dans ton projet]]</dd></div>
+        <div><dt>tripo yes</dt><dd>[[says you have Tripo; <code>tripo no</code> drops the subject||dit que tu as Tripo ; avec <code>tripo no</code>, on n'en parle plus]]</dd></div>
+        <div><dt>lod</dt><dd>[[sets the lighter versions of models made before 26 December 2026||règle les versions légères des modèles faits avant le 26 décembre 2026]]</dd></div>
+        <div><dt>help word</dt><dd>[[explains one subject or one function: <code>help held</code>, <code>help bevel</code>||explique un sujet ou une fonction : <code>help held</code>, <code>help bevel</code>]]</dd></div>
+        <div><dt>rule "..."</dt><dd>[[keeps a correction, shown again before each prop||retient une correction, réaffichée avant chaque objet]]</dd></div>
+      </dl>
+      <p class="small">[[Two words to add after <code>look</code> or <code>make</code>: <code>--page</code> writes a web page with the model to turn round, <code>--draw</code> a drawing with its sizes.||Deux mots à ajouter après <code>look</code> ou <code>make</code> : <code>--page</code> écrit une page web avec le modèle à tourner, <code>--draw</code> un plan coté.]]</p>
+      <p class="small">[[<code>make</code> replaces the model of the same name in <code>Assets/</code>. With <code>--out folder</code> it writes elsewhere.||<code>make</code> remplace le modèle du même nom dans <code>Assets/</code>. Avec <code>--out dossier</code>, il écrit ailleurs.]]</p>
+    
+  </div>
+</section>
+<section id="more" data-nav="[[Better requests||Mieux demander]]">
+  <div class="top"><h2>[[The more it knows, the closer it gets||Plus il en sait, plus il vise juste]]</h2>
+  <p >[[With a short request, the assistant first asks a few questions: size, model, period, condition, what makes it recognisable. Describe your game's world once, and one line per prop is enough afterwards.||Avec une demande courte, l'assistant pose d'abord quelques questions : taille, modèle, époque, état, ce qui fait reconnaître l'objet. Décris une seule fois l'univers de ton jeu : ensuite, une ligne par objet suffit.]]</p></div>
+  <div class="asks">
+    <figure><img src="/img/ask-short.webp" width="1280" height="640" loading="lazy" alt="Ammunition box covered in rust, with the word AMMUNITION"><figcaption>[["a rusty ammunition box"||« une caisse de munitions rouillée »]]</figcaption></figure>
+    <figure><img src="/img/ask-long.webp" width="1280" height="640" loading="lazy" alt="Green army ammunition box with worn corners, an end latch and CAL .50 on its side"><figcaption>[["an army ammunition box from the 1960s, 30 × 15 × 19 cm. Green metal, paint worn at the corners, a little rust at the foot. Hinged lid, handle on top, CAL .50 stencilled on the side."||« une caisse de munitions de l'armée, années 1960, 30 × 15 × 19 cm. Métal vert, peinture usée aux angles, un peu de rouille au pied. Couvercle à charnière, poignée dessus, CAL .50 au pochoir sur le côté. »]]</figcaption></figure>
+  </div>
+  <p class="small">[[An illustration, not a test: the same AI made both, one after the other, knowing they would be compared. Neither has been tried in s&amp;box yet.||C'est une illustration, pas une preuve : la même IA a fait les deux, l'une après l'autre, en sachant qu'elles seraient comparées. Aucune n'a encore été essayée dans s&amp;box.]]</p>
+</section>
+<section id="limits" data-nav="[[Limits||Limites]]" class="white">
+  <h2>[[What it does well today||Ce qu'il fait bien aujourd'hui]]</h2>
+  <div class="three">
+    <div><h3>[[Good at||Fait pour]]</h3><ul class="yes"><li>[[Crates, cans, barrels, lanterns, anything built from parts||Caisses, bidons, tonneaux, lanternes, tout ce qui se construit avec des pièces]]</li><li>[[Things that open or turn: chest, door, lever||Ce qui s'ouvre ou tourne : coffre, porte, levier]]</li><li>[[Robots and machines, with any number of legs||Robots et machines, avec le nombre de pattes que tu veux]]</li><li>[[Weapons, tools and flasks held in hand||Armes, outils et gourdes tenus en main]]</li><li>[[Cabins from a plan, trees, firs and bushes||Cabanes d'après un plan, arbres, sapins et buissons]]</li><li>[[Four-legged animals, from generated pictures||Animaux à quatre pattes, à partir d'images générées]]</li><li>[[Clothes, gestures, whole scenes||Vêtements, gestes, scènes entières]]</li><li>[[A finished model made light enough for a game||Un modèle déjà fait, allégé pour un jeu]]</li></ul></div>
+    <div><h3>[[Not made for||Pas fait pour]]</h3><ul class="no"><li>[[Human bodies: the body is the s&amp;box one, Forge sbox dresses it||Les corps humains : le corps est celui de s&amp;box, Forge sbox l'habille]]</li><li>[[Sculpting from words alone: it needs pictures, or a finished model||Sculpter à partir de mots seuls : il lui faut des images, ou un modèle déjà fait]]</li><li>[[Sounds, and the rules of your game||Les sons et les règles de ton jeu]]</li></ul></div>
+    <div><h3>[[Tried in s&amp;box so far||Essayé dans s&amp;box]]</h3><ul class="yes"><li>[[Jerrycan, weapon crate, barrel, ammo box, sandbags, chest, lantern||Jerrycan, caisse d'armes, tonneau, caisse de munitions, sacs de sable, coffre, lanterne]]</li><li>[[Robot, six-legged machine, our boar and the Tripo boars||Robot, machine à six pattes, notre sanglier et ceux de Tripo]]</li><li>[[Pistol, hatchet and flask in hand||Pistolet, hachette et gourde en main]]</li><li>[[Cabin, tree, fir, bush||Cabane, arbre, sapin, buisson]]</li><li>[[Field jacket and gestures, a whole scene||Veste et gestes, une scène entière]]</li></ul>
+      <h3>[[Not yet||Pas encore]]</h3><ul class="wait"><li>[[Water pump, basket, tarps, a logo as marking||Pompe à eau, panier, bâches, un logo en marquage]]</li><li>[[Long guns, and held weapons in a multiplayer game||Armes longues, et armes en main dans une partie à plusieurs]]</li><li>[[The jacket on the female body, an animal dying on a slope||La veste sur le corps féminin, la chute d'un animal dans une pente]]</li></ul></div>
+  </div>
+  <p class="small">[[Pictures described as "in s&amp;box" were taken there on 25 and 26 December 2026. The others come from Blender, from the image model or from your browser.||Les images décrites « dans s&amp;box » y ont été prises les 25 et 26 décembre 2026. Les autres viennent de Blender, du modèle d'images ou de ton navigateur.]]</p>
+</section>

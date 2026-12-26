@@ -9,8 +9,8 @@ export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const ease = x => { x = clamp(x); return x * x * (3 - 2 * x); };
 
 /* ---- files ---- */
-/** The address of a file of the site, with the stamp of this version (site/stamp.py): browsers keep files for hours. */
-export const at = path => `${path}?v=${document.documentElement.dataset.v}`;
+/** The address of a file of the site, with the stamp of this version (site/build.py): browsers keep files for hours. */
+export const at = path => `/${path}?v=${document.documentElement.dataset.v}`;
 const cache = new Map();
 const once = (key, make) => {
   if (!cache.has(key)) cache.set(key, make().catch(e => { cache.delete(key); throw e; }));
@@ -22,7 +22,8 @@ export const json = name => once(name + '.json', async () => {
   return r.json();
 });
 export const model = name => once(name, async () => {
-  const b = Uint8Array.from(atob((await json(name)).data), c => c.charCodeAt(0)).buffer;
+  const { data, wears = [['', Infinity]], shines = 0 } = await json(name);
+  const b = Uint8Array.from(atob(data), c => c.charCodeAt(0)).buffer;
   const [n, count, size, hull] = new Uint32Array(b, 0, 4), [x, y, z, s] = new Float32Array(b, 16, 4);
   const g = new THREE.BufferGeometry(), q = new Uint16Array(b, 32, n * 8), p = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
@@ -39,27 +40,34 @@ export const model = name => once(name, async () => {
     col = new THREE.BufferGeometry();
     col.setAttribute('position', new THREE.BufferAttribute(new Float32Array(b, from + len, hull * 3), 3));
   }
-  return { g, col };
+  return { g, col, wears, shines };
 });
-export const maps = name => once(name + ' maps', async () => {
+const cards = name => once(name + ' cards', async () => {
+  const t = await new THREE.TextureLoader().loadAsync(at(`m/${name}.webp`));
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+});
+export const maps = (name, shines) => once(name + ' maps', async () => {
   const load = async (which, srgb) => {
     const t = await new THREE.TextureLoader().loadAsync(at(`m/${name}_${which}.webp`));
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 8;
     return t;
   };
-  const [color, normal, orm] = await Promise.all([load('color', true), load('normal'), load('orm')]);
-  return { color, normal, orm };
+  const [color, normal, orm, glow] = await Promise.all([load('color', true), load('normal'), load('orm'), shines ? load('glow', true) : null]);
+  return { color, normal, orm, glow, shines };
 });
 
 /* ---- materials ---- */
 // Adds GLSL to a standard material: `vW` is the place in the world, `glow` is added to the light that leaves the surface.
-export function patch(m, key, uniforms, { head = '', color = '', rough = '', normal = '', end = '' }) {
+export function patch(m, key, uniforms, { head = '', color = '', rough = '', normal = '', end = '', bend = '' }) {
   m.userData.u = uniforms;
   m.customProgramCacheKey = () => key;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, uniforms);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;\n${bend && 'uniform float uWind,uTime;'}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${bend}`)
       .replace('#include <project_vertex>', '#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vW;
@@ -82,7 +90,7 @@ function swept(m, key = '') {
   const u = { uFront: { value: 1e6 }, uSide: { value: 1 }, uSpan: { value: 1 } };
   return patch(m, 'swept' + key + m.type, { ...u, ...(m.userData.more || {}) }, {
     head: 'uniform float uFront,uSide,uSpan;' + (m.userData.head || ''),
-    color: (m.userData.color || '') + `
+    bend: m.userData.bend, color: (m.userData.color || '') + `
 float dF=vW.y+(bump(vW/uSpan*22.)-.5)*uSpan*.07-uFront;if(dF*uSide>0.)discard;
 glow+=${HOT}*smoothstep(uSpan*.035,0.,abs(dF));`
   });
@@ -99,26 +107,54 @@ export function solid(col) {
   o.add(new THREE.Mesh(col, new THREE.MeshBasicMaterial({ color: 0xff6a2b, transparent: true, opacity: .3, depthTest: false })), edges(col, 0xff7a35, 1));
   return o;
 }
-export const full = t => new THREE.MeshStandardMaterial({ map: t.color, normalMap: t.normal, aoMap: t.orm, roughnessMap: t.orm, metalnessMap: t.orm, roughness: 1, metalness: 1 });
+export const full = t => new THREE.MeshStandardMaterial({ map: t.color, normalMap: t.normal, aoMap: t.orm, roughnessMap: t.orm, metalnessMap: t.orm, roughness: 1, metalness: 1,
+  ...(t.glow ? { emissiveMap: t.glow, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: Math.min(t.shines, 2) } : {}) });
+/** Clear where it is clean, stopping the light where its texture is rough: dirty. */
+const pane = t => {
+  const m = new THREE.MeshStandardMaterial({ map: t.color, normalMap: t.normal, roughnessMap: t.orm, roughness: .8, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  m.userData.color = 'diffuseColor.a=mix(.1,.7,smoothstep(.15,1.,texture2D(roughnessMap,vRoughnessMapUv).g));';
+  return m;
+};
+/** The wind that moves the plants of the page: how strong (s&box: 40), and the time. */
+export const wind = { uWind: { value: 0 }, uTime: { value: 0 } };
+const sway = (m, leaf) => {                              // the trunk leans with the height, the leaves shiver on top of that
+  m.userData.more = wind;
+  m.userData.bend = `float lean=uWind*.00035*transformed.y*transformed.y*(.6+.4*sin(uTime*1.3)+.18*sin(uTime*3.1+transformed.y));transformed.xz+=vec2(.8,.6)*lean*.32;
+${leaf ? 'vec3 pq=transformed*2.7;transformed+=vec3(sin(uTime*5.3+pq.x*3.+pq.y),.6*sin(uTime*6.1+pq.z*4.),sin(uTime*4.7+pq.y*3.))*uWind*.0008;' : ''}`;
+  return m;
+};
 
 /** An object of the workshop, seen in one of its modes. */
 export async function dressed(name, mode = 'full') {
-  const { g, col } = await model(name), o = new THREE.Group();
+  const { g, col, wears, shines } = await model(name), o = new THREE.Group();
   if (mode === 'wire') {
     o.add(new THREE.Mesh(g, swept(grey(0xe4e6da), 'g')), new THREE.LineSegments(new THREE.WireframeGeometry(g), new THREE.LineBasicMaterial({ color: 0x1b1e14, transparent: true, opacity: .45 })));
     return o;
   }
-  const t = await maps(name);
-  o.add(new THREE.Mesh(g, swept(mode === 'color' ? new THREE.MeshBasicMaterial({ map: t.color, toneMapped: false })
+  const t = await maps(name, shines), plant = wears.some(w => w[0] === 'leaves');
+  const flat = () => mode === 'color' ? new THREE.MeshBasicMaterial({ map: t.color, toneMapped: false })
     : mode === 'normal' ? new THREE.MeshStandardMaterial({ color: 0xb9bcae, roughness: .6, normalMap: t.normal })
-    : mode === 'ao' ? channel(t.orm, 0) : mode === 'rough' ? channel(t.orm, 1) : mode === 'metal' ? channel(t.orm, 2) : full(t), mode)));
+    : mode === 'ao' ? channel(t.orm, 0) : mode === 'rough' ? channel(t.orm, 1) : mode === 'metal' ? channel(t.orm, 2) : full(t);
+  let first = 0;
+  for (const [wear, count] of wears) {
+    const part = wears.length > 1 ? g.clone() : g;
+    if (wears.length > 1) part.setDrawRange(first, count);
+    first += count;
+    let m;
+    if (wear === 'leaves') m = sway(new THREE.MeshStandardMaterial({ map: await cards(name + '_leaves'), alphaTest: .4, roughness: .75, side: THREE.DoubleSide }), true);
+    else if (wear === 'glass') { m = mode === 'full' || mode === 'collision' ? pane(t) : flat(); if (mode !== 'full') Object.assign(m, { transparent: true, opacity: .35 }); }
+    else m = plant ? sway(flat()) : flat();
+    const mesh = new THREE.Mesh(part, swept(m, mode + wear + plant));
+    mesh.name = wear || 'main';
+    o.add(mesh);
+  }
   if (mode === 'collision' && col) o.add(solid(col));
   return o;
 }
 
 /** A model with bones: its object, its clips by name, and what plays them (three.js' own mixer). */
 export async function rigged(name) {
-  const [{ g }, t, rig] = await Promise.all([model(name), maps(name), json(name + '_rig')]);
+  const { g, shines } = await model(name), [t, rig] = await Promise.all([maps(name, shines), json(name + '_rig')]);
   const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const pulled = (g, { who, much }) => {                                  // the geometry, with the bones that pull each point
     const shape = g.clone();
@@ -134,10 +170,7 @@ export async function rigged(name) {
   skin.bind(new THREE.Skeleton(bones));
   skin.frustumCulled = false;
   if (rig.hair) {                                                         // cut-out strips, both faces already in the mesh
-    const map = await new THREE.TextureLoader().loadAsync(at(`m/${name}_hair.webp`));
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.anisotropy = 8;
-    const hair = new THREE.SkinnedMesh(pulled((await model(name + '_hair')).g, rig.hair), new THREE.MeshStandardMaterial({ map, alphaTest: .4, roughness: .75 }));
+    const hair = new THREE.SkinnedMesh(pulled((await model(name + '_hair')).g, rig.hair), new THREE.MeshStandardMaterial({ map: await cards(name + '_hair'), alphaTest: .4, roughness: .75 }));
     hair.bind(skin.skeleton, skin.bindMatrix);
     hair.frustumCulled = false;
     o.add(hair);

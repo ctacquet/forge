@@ -1,0 +1,50 @@
+<!--{"title": "[[In hand||En main]] · Forge sbox", "about": "[[Weapons, tools and flasks for s&amp;box, with both hands on them, first-person movements and the view of other players.||Armes, outils et gourdes pour s&amp;box, avec les deux mains dessus, les mouvements à la première personne et la vue des autres joueurs.]]", "colour": "#ffb8d2"}-->
+<header class="hero">
+  <div><h1>[[Put it in the player's hand||Mets-le dans la main du joueur]]</h1>
+  <p class="lead">[[One recipe makes the object, the hands that hold it, and how it is fired, swung or drunk from.||Une seule recette fait l'objet, les mains qui le tiennent, et la façon de tirer, de frapper ou de boire.]]</p></div>
+  <img src="/img/cut-service_pistol.webp" width="800" height="640" alt="[[Service pistol made by Forge sbox||Pistolet de service fait par Forge sbox]]">
+</header>
+{{local}}
+<section id="objects" data-nav="[[The objects||Les objets]]" class="white">
+  <div class="top"><h2>[[Three examples to pick up||Trois exemples à prendre en main]]</h2>
+  <p class="lead">[[A gun, a tool, a flask. Turn them round, and make their parts move.||Une arme, un outil, une gourde. Tourne-les et fais bouger leurs pièces.]]</p></div>
+  <div class="booth rig" id="rack">
+    <div class="view" id="item" data-label="[[The chosen object, in 3D||L'objet choisi, en 3D]]"><img class="spare" src="/img/cut-service_pistol.webp" alt="[[Service pistol||Pistolet de service]]"></div>
+    <div class="plate"><h3 id="item-name"></h3><p id="item-text"></p></div>
+    <dl class="figures" id="item-figures"></dl>
+    <div class="dock"><div class="row mid"><button type="button" class="hotbtn" id="item-act" hidden></button></div><div class="modes" id="items" role="group" aria-label="[[Objects||Objets]]"></div></div>
+  </div>
+</section>
+<section id="hands" data-nav="[[First person||Première personne]]" class="ink-band">
+  <div class="top"><h2>[[Both hands find their place||Les deux mains trouvent leur place]]</h2>
+  <p class="lead">[[You say where the grip is. The fingers close until they touch the object, and the movements are written: drawing, idling, running and aiming come with every object.||Tu dis où est la poignée. Les doigts se ferment jusqu'à toucher l'objet, et les mouvements sont écrits : sortir, tenir, courir et viser viennent avec chaque objet.]]</p></div>
+  <div class="film held">
+    <div class="reelbox"><video id="film" muted playsinline loop preload="none" poster="/img/held-pistol.webp" width="480" height="270" aria-label="[[First-person movements, rendered in Blender||Mouvements à la première personne, rendus dans Blender]]"></video>
+      <div class="modes" id="acts" role="group" aria-label="[[Objects||Objets]]"></div></div>
+    <dl class="cmds">
+      <div><dt>h.fire</dt><dd>[[a shot, the same while aiming, and the click of an empty gun||un tir, le même en visant, et le clic à vide]]</dd></div>
+      <div><dt>h.reload</dt><dd>[[the left hand takes the magazine out and brings another||la main gauche sort le chargeur et en apporte un autre]]</dd></div>
+      <div><dt>h.swing</dt><dd>[[a blow from the right, then one from the left||un coup de la droite, puis un de la gauche]]</dd></div>
+      <div><dt>h.use</dt><dd>[[brought to the mouth and tipped, with a cap that opens||porté à la bouche et penché, avec un bouchon qui s'ouvre]]</dd></div>
+      <div><dt>h.action</dt><dd>[[a movement of your own||un mouvement à toi]]</dd></div>
+    </dl>
+  </div>
+  <p class="small">[[These films come from Blender. The pictures below were taken in s&amp;box.||Ces films viennent de Blender. Les images plus bas ont été prises dans s&amp;box.]]</p>
+</section>
+<section id="game" data-nav="[[In the game||En jeu]]">
+  <div class="top"><h2>[[What you see, and what the others see||Ce que tu vois, et ce que voient les autres]]</h2>
+  <p class="lead">[[The same recipe makes the view in first person, the object in the hand of other players, and the one that lies on the ground.||La même recette fait la vue à la première personne, l'objet dans la main des autres joueurs, et celui qui traîne par terre.]]</p></div>
+  <div class="quad"><img src="/img/game-held-pistol.webp" width="1280" height="720" loading="lazy" alt="[[In s&amp;box, first person: the pistol||Dans s&amp;box, première personne : le pistolet]]"><img src="/img/game-held-hatchet.webp" width="1280" height="720" loading="lazy" alt="[[In s&amp;box, first person: the hatchet||Dans s&amp;box, première personne : la hachette]]"><img src="/img/game-held-canteen.webp" width="1280" height="720" loading="lazy" alt="[[In s&amp;box, first person: the flask||Dans s&amp;box, première personne : la gourde]]"><img src="/img/game-held-third.webp" width="1280" height="720" loading="lazy" alt="[[In s&amp;box: a player aiming the pistol, seen from outside||Dans s&amp;box : un joueur qui vise avec le pistolet, vu de l'extérieur]]"></div>
+  <div class="two start">
+    <div><h3 class="big">[[Three lines for a gun||Trois lignes pour une arme]]</h3>
+      <pre tabindex="0" data-code class="gap">h = f.held("pistol", grip=(-.0395, 0, .0985),
+           trigger=(.041, 0, .083), muzzle=(.16, 0, .122),
+           sight=(-.036, 0, .140))
+h.fire(slide="slide", back=.034, trigger=("trigger", 12))
+h.reload("magazine", way=(-.21, 0, -1), out=.13)</pre>
+      <p class="small gap">[[Kinds: pistol, smg, rifle, shotgun, melee, two-handed melee, item.||Sortes : pistolet, pistolet-mitrailleur, fusil, fusil à pompe, arme de mêlée à une ou deux mains, objet.]]</p></div>
+    <div><h3 class="big">[[Give it to a player||Le donner à un joueur]]</h3>
+      <p class="gap">[[Put <code>service_pistol.prefab</code> in the starting items of the player's inventory. Damage, ammunition and rate are set on the prefab.||Mets <code>service_pistol.prefab</code> dans les objets de départ de l'inventaire du joueur. Les dégâts, les munitions et la cadence se règlent sur le prefab.]]</p>
+      <ul class="wait plain"><li>[[Sounds are not made: you give yours.||Les sons ne sont pas faits : tu donnes les tiens.]]</li><li>[[Long guns can be written, but none has been seen in s&amp;box yet. Nor has a multiplayer game.||Les armes longues peuvent s'écrire, mais aucune n'a encore été vue dans s&amp;box. Le jeu à plusieurs non plus.]]</li><li>[[With a high sun behind the player, the shadow of the body falls on the hand.||Avec un soleil haut dans le dos, l'ombre du corps tombe sur la main.]]</li></ul></div>
+  </div>
+</section>

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en" data-v="3cd3cf56c1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Checks · Forge sbox</title>
+<meta name="description" content="Floating parts, wrong sizes, missing textures: Forge sbox names what is wrong, and compares your model with a photo of the real object.">
+<link rel="canonical" href="https://forge.ctacquet.com/checks">
+<link rel="alternate" hreflang="en" href="https://forge.ctacquet.com/checks">
+<link rel="alternate" hreflang="fr" href="https://forge.ctacquet.com/fr/checks">
+<meta property="og:title" content="Checks · Forge sbox">
+<meta property="og:description" content="Floating parts, wrong sizes, missing textures: Forge sbox names what is wrong, and compares your model with a photo of the real object.">
+<meta property="og:image" content="https://forge.ctacquet.com/img/share2.jpg">
+<meta property="og:url" content="https://forge.ctacquet.com/checks">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#bcaaff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23ff5a26'/%3E%3Cpath d='M4 9h20q5 0 5 3-6 3-10 4v3l4 5H9l4-5v-3Q6 15 4 9z' fill='%23150f1b'/%3E%3C/svg%3E">
+<link rel="alternate" type="text/markdown" href="/docs.md" title="Documentation in plain text">
+<link rel="preload" href="/fonts/anybody.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=3cd3cf56c1">
+<script>{const h=document.documentElement,c=h.classList;let m,l;try{m=localStorage.motion;l=new URLSearchParams(location.search).get('lang')||localStorage.lang}catch{}c.add('js');if(m==='off'||m!=='on'&&matchMedia('(prefers-reduced-motion:reduce)').matches)c.add('still');
+// the language chosen before; and the addresses of the time when everything was on one page
+const old={objects:'props#layers',path:'props#files',years:'props#years',shapes:'props#shapes',marks:'props#marks',moves:'props#moves',animals:'characters#animals',tripo:'tripo',world:'places#scenes',checks:'checks',photo:'checks#photo',plan:'checks#plan',cases:'',start:'start',ai:'start#ai',limits:'start#limits'}[location.hash.slice(1)],home='checks'==='index',fr=l==='fr'||h.lang==='fr'&&l!=='en';
+if(home&&old!=null)location.replace((fr?'/fr/':'/')+old);else if(l==='fr'&&h.lang==='en')location.replace('/fr/checks'+location.hash)}</script>
+<script type="importmap">{"imports":{"three":"/lib/three.module.min.js","/cabin.js":"/cabin.js?v=3cd3cf56c1","/characters.js":"/characters.js?v=3cd3cf56c1","/checks.js":"/checks.js?v=3cd3cf56c1","/common.js":"/common.js?v=3cd3cf56c1","/glyphs.js":"/glyphs.js?v=3cd3cf56c1","/held.js":"/held.js?v=3cd3cf56c1","/index.js":"/index.js?v=3cd3cf56c1","/places.js":"/places.js?v=3cd3cf56c1","/props.js":"/props.js?v=3cd3cf56c1","/start.js":"/start.js?v=3cd3cf56c1","/story.js":"/story.js?v=3cd3cf56c1","/tripo.js":"/tripo.js?v=3cd3cf56c1","/viewer.js":"/viewer.js?v=3cd3cf56c1"}}</script>
+</head>
+<body style="--colour:#bcaaff">
+<a class="skip" href="#main">Skip to the content</a>
+<nav class="bar" aria-label="Pages">
+  <a class="logo" href="/"><svg aria-hidden="true"><use href="/icons.svg?v=3cd3cf56c1#anvil"/></svg>Forge sbox</a>
+  <div class="links"><a href="/props">Props</a><a href="/characters">Characters</a><a href="/held">In hand</a><a href="/places">Places</a><a href="/tripo">Tripo</a><a href="/checks" aria-current="page">Checks</a><a href="/new">What's new</a><a href="/start" class=go>Get started</a></div>
+  <button type="button" class="gear" popovertarget="settings" aria-label="Settings and language"><svg class="cog" aria-hidden="true"><use href="/icons.svg?v=3cd3cf56c1#gear"/></svg><svg class="flag" aria-hidden="true"><use href="/icons.svg?v=3cd3cf56c1#flag-en"/></svg></button>
+  <button type="button" class="open-menu" popovertarget="menu">Menu</button>
+</nav>
+<div id="menu" class="sheet-over" popover><ul><li><a href="/props"><b>Props</b><span>Crates, lanterns, chests that open, and how they age</span></a></li><li><a href="/characters"><b>Characters</b><span>Robots, animals, clothes and gestures</span></a></li><li><a href="/held"><b>In hand</b><span>Weapons, tools and flasks, with both hands on them</span></a></li><li><a href="/places"><b>Places</b><span>Cabins from a plan, trees in the wind, whole scenes</span></a></li><li><a href="/tripo"><b>Tripo</b><span>Finished models made light, with a skeleton. Optional</span></a></li><li><a href="/checks" aria-current="page"><b>Checks</b><span>What the tool finds wrong, and the photo as judge</span></a></li><li><a href="/new"><b>What's new</b><span>Everything added, day by day</span></a></li><li><a href="/start"><b>Get started</b><span>One sentence for your AI, or four commands</span></a></li></ul></div>
+<div id="settings" class="sheet-over" popover>
+  <h2>Settings</h2>
+  <h3>Language</h3>
+  <div class="opts two-up" id="langs"><a href="/checks" lang="en" data-lang="en"><svg class="flag" aria-hidden="true"><use href="/icons.svg?v=3cd3cf56c1#flag-en"/></svg>English</a><a href="/fr/checks" lang="fr" data-lang="fr"><svg class="flag" aria-hidden="true"><use href="/icons.svg?v=3cd3cf56c1#flag-fr"/></svg>Français</a></div>
+  <h3>Animations</h3>
+  <div class="opts two-up" id="motion" role="group" aria-label="Animations"><button type="button" data-v="on">On</button><button type="button" data-v="off">Off</button></div>
+  <h3>3D quality</h3>
+  <div class="opts" id="quality" role="group" aria-label="3D quality"><button type="button" data-v="auto">Auto</button><button type="button" data-v="high">Sharp</button><button type="button" data-v="light">Light</button></div>
+  <p class="small">Light draws fewer pixels: pick it if the page is slow or your phone gets warm.</p>
+</div>
+<main id="main">
+<header class="hero">
+  <div><h1>It tells you what is wrong</h1>
+  <p class="lead">Every model is checked before it reaches your game, and the errors are written in words that you or your AI can act on.</p></div>
+  <img src="/img/cut-jerrycan.webp?v=3cd3cf56c1" width="800" height="640" alt="Jerrycan made by Forge sbox">
+</header>
+<nav class="local" aria-label="On this page"><div><a href="#errors">Errors</a><a href="#photo">Compare with a photo</a><a href="#pictures">No photo?</a><a href="#plan">Pictures and drawing</a></div></nav>
+<section id="errors" class="white">
+  <div class="top"><h2>Try it on a botched box</h2>
+  <p class="lead">Its lid floats 5 mm off the body: easy to miss by eye, impossible for the tool.</p></div>
+  <div class="bento">
+    <div class="tile lilac w7"><div class="view" id="faulty" data-label="Box with a floating lid and a handle in the air, in 3D"><img class="spare" src="/img/erreurs.webp?v=3cd3cf56c1" alt="Box with a floating lid and handle"><span class="pinned" id="pin-lid">5.0 mm</span><span class="pinned" id="pin-handle">49.1 mm</span></div></div>
+    <div class="tile ink w5 report"><pre class="term" id="report" tabindex="0" aria-live="polite"></pre><button type="button" class="hotbtn" id="fix"></button></div>
+  </div>
+  <ul class="faults" id="faults"></ul>
+</section>
+<section id="photo">
+  <div class="two">
+    <div class="tile orange judge">
+            <div class="versus" id="versus">
+        <img src="/img/contour-new.webp?v=3cd3cf56c1" alt="Outline of the corrected jerrycan, almost entirely on the photo's">
+        <img class="over" src="/img/contour-old.webp?v=3cd3cf56c1" alt="Outline of the first jerrycan: large red areas at the top and left">
+        <strong id="score">97%</strong>
+      </div>
+      <input type="range" id="slide" min="0" max="100" value="50" aria-label="First version or corrected version">
+      <div class="ends"><span>First version</span><span>Corrected</span></div>
+    </div>
+    <div><h2>A photo of the real thing is the judge</h2>
+      <p>Put a flat photo next to the recipe. The tool lays the model's outline over it and says where the biggest gaps are, in metres. Red: something is missing. Blue: there is too much.</p>
+      <pre tabindex="0">forge/ref/jerrycan.front.png</pre></div>
+  </div>
+</section>
+<section id="pictures" class="tint" style="--c:var(--peach)">
+  <div class="top"><h2>No photo? Ask an image generator</h2>
+  <p class="lead">Copy one of these requests, change what is between brackets, and save the picture in <code>forge/ref/</code>.</p></div>
+  <div class="two start flush">
+    <div><h3 class="big">For the shape</h3><p class="gap">One flat view per picture. It is measured against your model. The true size still comes from the real object.</p>
+      <div class="cmd"><pre id="ask-flat" tabindex="0" class="wrap">The [object], seen exactly from the front, flat like a technical drawing, without perspective. The whole object, centred, on a plain white background. Even light, no cast shadow, nothing else in the picture.</pre><button type="button" data-copy="ask-flat"></button></div></div>
+    <div><h3 class="big">For the look</h3><p class="gap">Material, colour, wear. It is shown beside your model, not measured.</p>
+      <div class="cmd"><pre id="ask-look" tabindex="0" class="wrap">Photorealistic [object], [material and colour], [wear], game prop reference, three-quarter view, single object, whole object visible and centered, no text or logo, soft even studio lighting, no cast shadow, transparent background, square format.</pre><button type="button" data-copy="ask-look"></button></div></div>
+  </div>
+  <p class="small">Before using a picture, check that every handle joins something and that no hinge is on the wrong side: the mistake would be copied into the model. The full guide: <code>python ../forge help pictures</code>.</p>
+</section>
+<section id="plan" class="white">
+  <div class="top"><h2>Then use your own eyes</h2><p class="lead">Checks can't judge beauty. So each try also renders these six pictures, to look at before you keep the prop.</p></div>
+  <figure class="six"><img src="/img/planche.webp?v=3cd3cf56c1" width="1920" height="1280" loading="lazy" alt="Sheet of the weapon crate: two views, a comparison with a player, two close-ups, the bare shape">
+      <figcaption><span>Front</span><span>Back</span><span>Next to a 1.80 m player, collision in orange</span><span>Close-up</span><span>Another close-up</span><span>Bare shape and edges</span></figcaption></figure>
+  <div class="tile ink wide-plan plan">
+      <div class="sheet" id="sheet" role="img" aria-label="Dimensioned drawing of the pump: front, right side and top"></div>
+      <div><h3 class="big">Ask for the drawing too</h3>
+      <p>Add <code>--draw</code> and you get three flat views with their sizes. Handy to check a proportion before spending time on textures.</p>
+      <pre tabindex="0">python ../forge look water_pump <span class="j">--draw</span></pre></div>
+    </div>
+</section>
+
+<a class="after" href="/new" style="--c:var(--pink)"><span>Next</span><b>What's new</b><p>Everything added, day by day</p><img src="/img/cut-lantern.webp?v=3cd3cf56c1" width="800" height="640" alt="" loading="lazy"></a>
+</main>
+<footer>
+  <div class="sell"><h2>Sell the game you make with it</h2>
+  <div><p class="lead">Use the tool, the models you make and the example models of this site in commercial projects, with no fee and no permission needed.</p>
+  <p>The MIT licence asks one thing: keep its notice if you pass on the tool or its recipes. Files you bring yourself, such as logos, fonts, loaded models or Tripo models, keep their own terms.</p>
+  <div class="row"><a class="btn full" href="/start">Get started</a><a class="btn" href="https://github.com/ctacquet/forge">Code on GitHub</a></div></div></div>
+  <ul class="plan-of-site"><li><a href="/props"><b>Props</b><span>Crates, lanterns, chests that open, and how they age</span></a></li><li><a href="/characters"><b>Characters</b><span>Robots, animals, clothes and gestures</span></a></li><li><a href="/held"><b>In hand</b><span>Weapons, tools and flasks, with both hands on them</span></a></li><li><a href="/places"><b>Places</b><span>Cabins from a plan, trees in the wind, whole scenes</span></a></li><li><a href="/tripo"><b>Tripo</b><span>Finished models made light, with a skeleton. Optional</span></a></li><li><a href="/checks" aria-current="page"><b>Checks</b><span>What the tool finds wrong, and the photo as judge</span></a></li><li><a href="/new"><b>What's new</b><span>Everything added, day by day</span></a></li><li><a href="/start"><b>Get started</b><span>One sentence for your AI, or four commands</span></a></li></ul>
+  <p class="small credit">The way of working comes from <a href="https://github.com/Bndrwe/bob">Bob</a> (MIT licence). Forge sbox is written separately, in Python for Blender. 3D views: <a href="https://threejs.org">three.js</a>. Hobby project, not affiliated with Facepunch, the makers of s&amp;box, nor with Tripo.</p>
+</footer>
+<script type="module" src="/checks.js?v=3cd3cf56c1"></script>
+</body>
+</html>

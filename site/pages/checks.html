@@ -1,0 +1,54 @@
+<!--{"title": "[[Checks||Contrôles]] · Forge sbox", "about": "[[Floating parts, wrong sizes, missing textures: Forge sbox names what is wrong, and compares your model with a photo of the real object.||Pièces qui flottent, mauvaises tailles, textures absentes : Forge sbox nomme ce qui cloche, et compare ton modèle à une photo du vrai objet.]]", "colour": "#bcaaff"}-->
+<header class="hero">
+  <div><h1>[[It tells you what is wrong||Il dit ce qui ne va pas]]</h1>
+  <p class="lead">[[Every model is checked before it reaches your game, and the errors are written in words that you or your AI can act on.||Chaque modèle est contrôlé avant d'arriver dans ton jeu, et les erreurs sont écrites avec des mots que toi ou ton IA pouvez suivre.]]</p></div>
+  <img src="/img/cut-jerrycan.webp" width="800" height="640" alt="[[Jerrycan made by Forge sbox||Jerrycan fait par Forge sbox]]">
+</header>
+{{local}}
+<section id="errors" data-nav="[[Errors||Erreurs]]" class="white">
+  <div class="top"><h2>[[Try it on a botched box||Essaie sur une caisse ratée]]</h2>
+  <p class="lead">[[Its lid floats 5 mm off the body: easy to miss by eye, impossible for the tool.||Son couvercle flotte à 5 mm du corps : facile à manquer à l'œil, impossible pour l'outil.]]</p></div>
+  <div class="bento">
+    <div class="tile lilac w7"><div class="view" id="faulty" data-label="Box with a floating lid and a handle in the air, in 3D"><img class="spare" src="/img/erreurs.webp" alt="Box with a floating lid and handle"><span class="pinned" id="pin-lid">5.0 mm</span><span class="pinned" id="pin-handle">49.1 mm</span></div></div>
+    <div class="tile ink w5 report"><pre class="term" id="report" tabindex="0" aria-live="polite"></pre><button type="button" class="hotbtn" id="fix"></button></div>
+  </div>
+  <ul class="faults" id="faults"></ul>
+</section>
+<section id="photo" data-nav="[[Compare with a photo||Comparer à une photo]]">
+  <div class="two">
+    <div class="tile orange judge">
+            <div class="versus" id="versus">
+        <img src="/img/contour-new.webp" alt="Outline of the corrected jerrycan, almost entirely on the photo's">
+        <img class="over" src="/img/contour-old.webp" alt="Outline of the first jerrycan: large red areas at the top and left">
+        <strong id="score">97%</strong>
+      </div>
+      <input type="range" id="slide" min="0" max="100" value="50" aria-label="[[First version or corrected version||Première version ou version corrigée]]">
+      <div class="ends"><span>[[First version||Première version]]</span><span>[[Corrected||Corrigée]]</span></div>
+    </div>
+    <div><h2>[[A photo of the real thing is the judge||Une photo du vrai objet sert de juge]]</h2>
+      <p>[[Put a flat photo next to the recipe. The tool lays the model's outline over it and says where the biggest gaps are, in metres. Red: something is missing. Blue: there is too much.||Range une photo bien à plat près de la recette. L'outil pose le contour du modèle dessus et dit où sont les plus gros écarts, en mètres. Rouge : il manque quelque chose. Bleu : il y en a trop.]]</p>
+      <pre tabindex="0">forge/ref/jerrycan.front.png</pre></div>
+  </div>
+</section>
+<section id="pictures" data-nav="[[No photo?||Pas de photo ?]]" class="tint" style="--c:var(--peach)">
+  <div class="top"><h2>[[No photo? Ask an image generator||Pas de photo ? Demande à un générateur d'images]]</h2>
+  <p class="lead">[[Copy one of these requests, change what is between brackets, and save the picture in <code>forge/ref/</code>.||Copie une de ces demandes, change ce qui est entre crochets, et range l'image dans <code>forge/ref/</code>.]]</p></div>
+  <div class="two start flush">
+    <div><h3 class="big">[[For the shape||Pour la forme]]</h3><p class="gap">[[One flat view per picture. It is measured against your model. The true size still comes from the real object.||Une vue à plat par image. Elle est mesurée contre ton modèle. La vraie taille vient toujours du vrai objet.]]</p>
+      <div class="cmd"><pre id="ask-flat" tabindex="0" class="wrap">The [object], seen exactly from the front, flat like a technical drawing, without perspective. The whole object, centred, on a plain white background. Even light, no cast shadow, nothing else in the picture.</pre><button type="button" data-copy="ask-flat"></button></div></div>
+    <div><h3 class="big">[[For the look||Pour l'allure]]</h3><p class="gap">[[Material, colour, wear. It is shown beside your model, not measured.||Matière, couleur, usure. Elle est montrée à côté de ton modèle, pas mesurée.]]</p>
+      <div class="cmd"><pre id="ask-look" tabindex="0" class="wrap">Photorealistic [object], [material and colour], [wear], game prop reference, three-quarter view, single object, whole object visible and centered, no text or logo, soft even studio lighting, no cast shadow, transparent background, square format.</pre><button type="button" data-copy="ask-look"></button></div></div>
+  </div>
+  <p class="small">[[Before using a picture, check that every handle joins something and that no hinge is on the wrong side: the mistake would be copied into the model. The full guide: <code>python ../forge help pictures</code>.||Avant d'utiliser une image, vérifie que chaque poignée tient à quelque chose et qu'aucune charnière n'est du mauvais côté : la faute serait recopiée dans le modèle. Le guide complet : <code>python ../forge help pictures</code>.]]</p>
+</section>
+<section id="plan" data-nav="[[Pictures and drawing||Images et plan]]" class="white">
+  <div class="top"><h2>[[Then use your own eyes||Ensuite, regarde toi-même]]</h2><p class="lead">[[Checks can't judge beauty. So each try also renders these six pictures, to look at before you keep the prop.||Les contrôles ne jugent pas la beauté. Chaque essai rend donc ces six images, à regarder avant de garder l'objet.]]</p></div>
+  <figure class="six"><img src="/img/planche.webp" width="1920" height="1280" loading="lazy" alt="Sheet of the weapon crate: two views, a comparison with a player, two close-ups, the bare shape">
+      <figcaption><span>[[Front||De devant]]</span><span>[[Back||De derrière]]</span><span>[[Next to a 1.80 m player, collision in orange||À côté d'un joueur de 1,80 m, collision en orange]]</span><span>[[Close-up||Gros plan]]</span><span>[[Another close-up||Autre gros plan]]</span><span>[[Bare shape and edges||Forme nue et arêtes]]</span></figcaption></figure>
+  <div class="tile ink wide-plan plan">
+      <div class="sheet" id="sheet" role="img" aria-label="[[Dimensioned drawing of the pump: front, right side and top||Plan coté de la pompe : de face, de droite et de dessus]]"></div>
+      <div><h3 class="big">[[Ask for the drawing too||Demande aussi le plan]]</h3>
+      <p>[[Add <code>--draw</code> and you get three flat views with their sizes. Handy to check a proportion before spending time on textures.||Ajoute <code>--draw</code> et tu obtiens trois vues à plat avec leurs mesures. Pratique pour vérifier une proportion avant de passer aux textures.]]</p>
+      <pre tabindex="0">python ../forge look water_pump <span class="j">--draw</span></pre></div>
+    </div>
+</section>

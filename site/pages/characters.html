@@ -1,0 +1,87 @@
+<!--{"title": "[[Characters||Personnages]] · Forge sbox", "about": "[[Robots, machines with six legs, animals and clothes for s&amp;box, with their skeleton, their movements and a player prefab.||Robots, machines à six pattes, animaux et vêtements pour s&amp;box, avec leur squelette, leurs mouvements et un joueur prêt à poser.]]", "colour": "#bcaaff"}-->
+<header class="hero">
+  <div><h1>[[Robots, animals, and a jacket||Des robots, des animaux et une veste]]</h1>
+  <p class="lead">[[You describe the body. Forge sbox writes the skeleton, the movements and the graph s&amp;box plays.||Tu décris le corps. Forge sbox écrit le squelette, les mouvements et le graphe que joue s&amp;box.]]</p></div>
+  <img src="/img/cut-robot.webp" width="800" height="640" alt="[[Yellow mine robot made by Forge sbox||Robot de mine jaune fait par Forge sbox]]">
+</header>
+{{local}}
+<section id="machines" data-nav="Robots" class="white">
+  <div class="top"><h2>[[Any skeleton you can describe||N'importe quel squelette]]</h2>
+  <p class="lead">[[Say where the joints are and hang parts on them. Forge sbox works out the walk, the run, the jump, the blow and two falls, and writes a player you can control.||Dis où sont les articulations et accroche des pièces dessus. Forge sbox calcule la marche, la course, le saut, le coup et deux chutes, et écrit un joueur que tu peux contrôler.]]</p></div>
+  <div class="booth rig" id="hangar">
+    <div class="view" id="machine" data-label="[[Robot with its movements, in 3D||Robot avec ses mouvements, en 3D]]"><img class="spare" src="/img/cut-robot.webp" alt="[[Yellow mine robot on two legs||Robot de mine jaune sur deux jambes]]"></div>
+    <div class="plate"><h3 id="machine-name"></h3><p id="machine-text"></p></div>
+    <div class="pair" id="who" role="group" aria-label="[[Character||Personnage]]"></div>
+    <div class="dock"><div class="modes scroll" id="gestures" role="group" aria-label="[[Movements||Mouvements]]"></div></div>
+  </div>
+  <div class="two start">
+    <div>
+      <h3 class="big">[[The left side is enough||Le côté gauche suffit]]</h3>
+      <p class="gap">[[The right side is its mirror. As many legs as you like, with as many joints. Wheels, antennas and pistons too.||Le droit est son miroir. Autant de pattes que tu veux, avec autant d'articulations. Des roues, des antennes et des vérins aussi.]]</p>
+      <pre tabindex="0" data-code>c = f.creature((0, 0, .98))
+c.leg("leg", [(0, .14, .95), (.05, .16, .52),
+              (-.05, .16, .12), (0, .16, 0)])
+c.arm("arm", [(0, .28, 1.45), (-.04, .36, 1.15),
+              (.06, .38, .88), (.08, .38, .72)])
+c.part(thigh, "paint", "c98a1b", bone="leg_1")
+c.act("greet", 2, [...])
+c.moves(walk=1.25, run=3.4)</pre>
+    </div>
+    <div>
+      <h3 class="big">[[Then play as it||Puis joue avec]]</h3>
+      <p class="gap">[[Drop <code>robot_player.prefab</code> in a scene and press play. It walks and runs in eight directions, jumps and looks around with the standard s&amp;box player controller. Planted feet stay where they are.||Pose <code>robot_player.prefab</code> dans une scène et lance le jeu. Il marche et court dans huit directions, saute et regarde autour de lui avec le contrôleur de joueur habituel de s&amp;box. Un pied posé reste où il est.]]</p>
+      <pre tabindex="0"><span class="d">// </span><span class="d">[[from your game code||depuis le code de ton jeu]]</span>
+Renderer.Animation.Parameters
+    .Trigger( <span class="j">"b_greet"</span> );</pre>
+      <p class="small gap">[[Known limit: going straight from running backwards to sideways, the robot's feet can cross for a fifth of a second.||Limite connue : en passant d'un coup de la course arrière au pas de côté, les pieds du robot peuvent se croiser un cinquième de seconde.]]</p>
+    </div>
+  </div>
+  <figure class="trio"><img src="/img/game-robot-walk.webp" width="640" height="480" loading="lazy" alt="[[In s&amp;box: the robot walking||Dans s&amp;box : le robot marche]]"><img src="/img/game-robot-attack.webp" width="640" height="480" loading="lazy" alt="[[In s&amp;box: the robot striking||Dans s&amp;box : le robot frappe]]"><img src="/img/game-crawler.webp" width="640" height="480" loading="lazy" alt="[[In s&amp;box: the six-legged machine, lamps on||Dans s&amp;box : la machine à six pattes, lampes allumées]]"><figcaption>[[Both machines in s&amp;box, 26 December 2026.||Les deux machines dans s&amp;box, le 26 décembre 2026.]]</figcaption></figure>
+</section>
+<section id="animals" data-nav="[[Animals||Animaux]]">
+  <div class="top"><h2 class="up">[[Animals start from pictures||Un animal commence par des images]]</h2>
+  <p class="lead up">[[An image model, Nano Banana 3, first draws the animal from every side. The recipe follows those pictures, and the same pictures paint its skin.||Un modèle d'images, Nano Banana 3, dessine d'abord l'animal sous tous les angles. La recette suit ces images, et les mêmes images peignent sa peau.]]</p></div>
+  <div class="meadow">
+    <div class="view" id="boar" data-label="Wild boar with its movements, in 3D"><img class="spare" src="/img/boar.webp" alt="Wild boar made by Forge sbox"></div>
+    <div class="row mid" id="gaits" role="group" aria-label="[[Movements||Mouvements]]"></div>
+  </div>
+  <div class="two start">
+    <div>
+      <div class="versus wide" id="sheetcmp">
+        <img src="/img/boar-model.webp" width="1200" height="753" loading="lazy" alt="The wild boar made by Forge sbox, from the side">
+        <img class="over" src="/img/boar-sheet.webp" width="1200" height="753" loading="lazy" alt="The wild boar drawn by the image model, from the side">
+        <input type="range" id="sheetslide" min="0" max="100" value="50" aria-label="[[Generated picture or finished model||Image générée ou modèle fini]]">
+        <div class="ends"><span>[[Finished model||Modèle fini]]</span><span>[[Generated picture||Image générée]]</span></div>
+      </div>
+      <figure class="gap"><img class="large" src="/img/boar-head.webp" width="1200" height="380" loading="lazy" alt="Second sheet: the head from the side, three-quarter, front and top"><figcaption>[[The second sheet, the head alone, drawn with the first one as a reference.||La seconde planche, la tête seule, dessinée avec la première en référence.]]</figcaption></figure>
+    </div>
+    <ol class="way">
+      <li><h3>[[Ask for two sheets||Demander deux planches]]</h3><p>[[The body, then the head, on plain grey, with no perspective and no shadow.||Le corps, puis la tête, sur fond gris uni, sans perspective ni ombre.]]</p></li>
+      <li><h3>[[Measure them||Les mesurer]]</h3><p>[[One real length gives the scale. Ground, withers, eyes and legs are read in pixels.||Une vraie longueur donne l'échelle. Le sol, le garrot, les yeux et les pattes se lisent en pixels.]]</p></li>
+      <li><h3>[[Sculpt until the grey shape is recognisable||Sculpter jusqu'à reconnaître la forme grise]]</h3><p>[[<code>f.limb</code> lays sections from rump to snout and down each leg. <code>f.flesh</code> joins them into one skin.||<code>f.limb</code> pose des sections de la croupe au museau et le long de chaque patte. <code>f.flesh</code> en fait une seule peau.]]</p></li>
+      <li><h3>[[Paint with the sheets||Peindre avec les planches]]</h3><p>[[<code>f.view</code> projects each picture on the side it shows.||<code>f.view</code> projette chaque image sur le côté qu'elle montre.]]</p></li>
+      <li><h3>[[Add hair||Ajouter le poil]]</h3><p>[[<code>f.hair</code> plants cut-out strips that take the colour of the skin under them.||<code>f.hair</code> plante des bandes découpées, qui prennent la couleur de la peau dessous.]]</p></li>
+      <li><h3>[[Make it move||Le faire bouger]]</h3><p>[[Standing, walking, running, charging and falling come ready for anything on four legs.||Debout, marche, course, charge et chutes sont prêtes pour tout ce qui a quatre pattes.]]</p></li>
+    </ol>
+  </div>
+  <a class="shortcut" href="/tripo"><img src="/img/tripo-game-head.webp" width="640" height="640" loading="lazy" alt=""><div><h3 class="big">[[Have Tripo? Skip steps 3 to 5||Tu as Tripo ? Saute les étapes 3 à 5]]</h3><p>[[It sculpts and paints the animal from the same pictures. Forge sbox still gives it bones and makes it walk. Optional, and paid to Tripo.||Il sculpte et peint l'animal à partir des mêmes images. Forge sbox lui donne toujours ses os et le fait marcher. En option, et payant chez Tripo.]]</p></div><span class="btn full">[[See the Tripo boar||Voir le sanglier de Tripo]]</span></a>
+  <div class="askbox">
+    <div>
+      <h3 class="big">[[Ask for your own animal||Demande ton propre animal]]</h3>
+      <label class="field"><span>[[Animal||Animal (en anglais, le modèle suit mieux)]]</span><input id="beast" type="text" maxlength="80" autocomplete="off"></label>
+      <div class="row tabs" id="which" role="group" aria-label="[[Sheet||Planche]]"></div>
+      <p class="small">[[Adapt what is between brackets. Count 6 to 8 US cents per 4K picture on ElevenLabs in December 2026; Gemini and others offer the same model. Ask again if a leg is hidden or a view has perspective.||Adapte ce qui est entre crochets. Compte 6 à 8 centimes de dollar par image en 4K sur ElevenLabs en décembre 2026 ; Gemini et d'autres proposent le même modèle. Redemande une planche si une patte est cachée ou si une vue a de la perspective.]]</p>
+      <p class="small">[[The whole method, for you or your AI: <a href="/animals.md">animals.md</a>.||Toute la méthode, pour toi ou ton IA : <a href="/animals.md">animals.md</a> (en anglais).]]</p>
+    </div>
+    <div class="cmd"><pre id="ask" tabindex="0"></pre><button type="button" data-copy="ask"></button></div>
+  </div>
+</section>
+<section id="clothes" data-nav="[[Clothes||Vêtements]]" class="ink-band">
+  <div class="top"><h2>[[Dress the player, teach it to wave||Habille le joueur, apprends-lui à saluer]]</h2>
+  <p class="lead">[[The body stays the s&amp;box one. Forge sbox cuts the garment on it, so it follows every movement, and writes gestures that play while the legs keep walking.||Le corps reste celui de s&amp;box. Forge sbox taille le vêtement dessus, qui suit donc chaque mouvement, et écrit des gestes joués pendant que les jambes marchent.]]</p></div>
+  <div class="dressed"><img src="/img/game-jacket.webp" width="1920" height="1080" loading="lazy" alt="[[In s&amp;box: a player in a field jacket, seen from the back||Dans s&amp;box : un joueur en veste de campagne, vu de dos]]"><img src="/img/game-wave.webp" width="550" height="588" loading="lazy" alt="[[The s&amp;box human in the field jacket, waving while walking||L'humain de s&amp;box en veste, qui salue en marchant]]"></div>
+  <pre tabindex="0" data-code class="gap">b = f.person()
+jacket = f.cloth("torso", "arms", "legs", cuts=[...], gap=.012)
+f.part(jacket, "cloth", "5d5b3f", bone=b.bones, soft=.02)
+b.gesture("wave", 2.4, [(0, {}), (.5, dict(right=(.2, -.3, 1.64), right_fist=0)), ...])</pre>
+</section>

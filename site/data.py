@@ -1,12 +1,14 @@
 """Turns what `make` wrote into the light files of the site: public/m (models and maps), public/img (pictures), public/m/faits.json.
 
   python site/data.py <s&box project> jerrycan jerrycan_rusty barrel ...     models already made there with `make`
+  python site/data.py --light <s&box project> cabin_wall ...                  the same with smaller pictures, for models shown together or from afar
   python site/data.py --rig <s&box project> chest ...                        the bones, clips and moving collision of models that have some (after the line above)
   python site/data.py --steps                                                the ammo box after each line of its recipe (needs bpy)
   python site/data.py --pump <s&box project>                                 the water pump cut into its parts, and its shapes before they are joined (needs bpy)
 """
 import base64
 import json
+import re
 import struct
 import sys
 from pathlib import Path
@@ -33,8 +35,27 @@ def read(path):
     return (*(np.array(r, float) for r in rows.values()), np.array(faces))
 
 
-def pack(name, v, vt, vn, faces, hull=None):
-    """The format viewer.js reads: a head of 32 bytes, 16 bytes per point, the triangles, then the collision as bare points."""
+def worn(path, key):
+    """Which material each triangle of an .obj wears: "" the main one, else "glass" or "leaves"."""
+    said, now = [], ""
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        kind, *w = line.split() or [""]
+        if kind == "usemtl":
+            now = next((k for k in ("glass", "leaves") if w[0] == f"{key}_{k}"), "")
+        elif kind == "f":
+            said += [now] * (len(w) - 2)
+    return np.array(said)
+
+
+def shining(folder, key):
+    """How strongly the lit parts shine, as its .vmat says; nothing for a model without any."""
+    if not (folder / f"{key}_glow.png").exists():
+        return {}
+    return dict(shines=float(re.search(r'"g_flSelfIllumBrightness"\s+"([\d.]+)"', (folder / f"{key}.vmat").read_text(encoding="utf-8"))[1]))
+
+
+def pack(name, v, vt, vn, faces, hull=None, **more):
+    """The format viewer.js reads: a head of 32 bytes, 16 bytes per point, the triangles, then the collision as bare points. more: said beside it, in clear."""
     lo = v.min(0)
     size = np.ptp(v, 0).max()
     q, n = np.zeros((len(v), 8), np.uint16), np.zeros((len(v), 4), np.int8)
@@ -47,25 +68,39 @@ def pack(name, v, vt, vn, faces, hull=None):
     solid = hull[0][hull[1]].astype(np.float32) if hull else np.zeros((0, 3, 3), np.float32)
     head = struct.pack("<4I4f", len(v), faces.size, index.itemsize, solid.size // 3, *lo, size)
     data = base64.b64encode(head + q.tobytes() + body + solid.tobytes()).decode()      # as text: some hosts refuse to serve a .bin
-    (MODELS / f"{name}.json").write_text(json.dumps(dict(data=data)), encoding="utf-8")
+    (MODELS / f"{name}.json").write_text(json.dumps(dict(**more, data=data)), encoding="utf-8")
 
 
-def model(project, key):
+def model(project, key, light=False):
     """Writes a model, its maps and its picture; returns the figures shown on the site."""
     folder = next((project / "Assets").rglob(f"{key}.obj")).parent
     v, vt, vn, faces = read(folder / f"{key}.obj")
     hull = read(folder / f"{key}_col.obj")
-    pack(key, v, vt, vn, faces, (hull[0], hull[3]))
+    wear = worn(folder / f"{key}.obj", key)
+    kinds = [k for k in ("", "leaves", "glass") if (wear == k).any()]
+    more = shining(folder, key)
+    if kinds != [""]:                                    # the triangles of each material together, and how many corners each has
+        faces = np.concatenate([faces[wear == k] for k in kinds])
+        more["wears"] = [[k, int((wear == k).sum()) * 3] for k in kinds]
+    pack(key, v, vt, vn, faces, (hull[0], hull[3]), **more)
 
     def save(im, which, quality, most=1024):
+        most = most // 2 if light else most
         (im if im.width <= most else im.resize((most, most), Image.LANCZOS)).save(MODELS / f"{key}_{which}.webp", quality=quality, method=6)
     maps = {w: Image.open(folder / f"{key}_{w}.png").convert("RGB") for w in ("color", "normal", "ao", "rough", "metal")}
     save(maps["color"], "color", 84, 2048)               # finer: words are painted there
     save(maps["normal"], "normal", 88)
     save(Image.merge("RGB", [maps[w].getchannel(0) for w in ("ao", "rough", "metal")]), "orm", 86)
-    sheet = Image.open(project / ".forge" / f"{key}.png").convert("RGB")
-    cell = sheet.width // 3
-    sheet.crop((0, 0, cell, cell)).save(PICTURES / f"{key}.webp", quality=84)
+    if "shines" in more:
+        save(Image.open(folder / f"{key}_glow.png").convert("RGB"), "glow", 86)
+    if "leaves" in kinds:
+        cards = Image.open(folder / f"{key}_leaves_color.png").convert("RGB")
+        cards.putalpha(Image.open(folder / f"{key}_leaves_mask.png").convert("L"))
+        cards.resize((1024, 1024), Image.LANCZOS).save(MODELS / f"{key}_leaves.webp", quality=84, method=6, exact=True)
+    if (PICTURES / f"{key}.webp").exists():              # the ones shown before the 3D; newer models show their picture without background (cutouts.mjs)
+        sheet = Image.open(project / ".forge" / f"{key}.png").convert("RGB")
+        cell = sheet.width // 3
+        sheet.crop((0, 0, cell, cell)).save(PICTURES / f"{key}.webp", quality=84)
     recipes = [p for folder in (HERE / "recipes", FORGE / "recipes") for p in folder.glob("*.py") if key == p.stem or key.startswith(p.stem + "_")]
     lines = sum(bool(x.strip()) for x in max(recipes, key=lambda p: len(p.stem)).read_text(encoding="utf-8").splitlines())
     y, z, x = (int(d * 100 + .5) for d in np.ptp(v, 0))
@@ -124,7 +159,7 @@ def rigged(project, key):
         data = next(e for e in all_ if e["kind"] == "DmeVertexData")
         v, n, uv = (np.array(data[w + "$0"], float) for w in ("position", "normal", "texcoord"))
         faces = np.array(next(e for e in all_ if e["kind"] == "DmeFaceSet")["faces"]).reshape(-1, 4)[:, :3]
-        pack(name, v[:, turn] / INCH, uv, n[:, turn], faces)
+        pack(name, v[:, turn] / INCH, uv, n[:, turn], faces, **(shining(folder, key) if name == key else {}))
         who = np.maximum(np.array(data["blendindices$0"]) - 1, 0).astype(np.uint8)
         much = np.round(np.array(data["blendweights$0"]) * 255).astype(np.uint8)
         return all_, dict(who=base64.b64encode(who.tobytes()).decode(), much=base64.b64encode(much.tobytes()).decode())
@@ -141,6 +176,8 @@ def rigged(project, key):
         cards.save(MODELS / f"{key}_hair.webp", quality=84, method=6, exact=True)
     clips = {}
     for path in sorted(folder.glob(f"{key}_*.anim")):
+        if re.search(r"_(walk|run)_(back|front|right)|_(run_left|air)$", path.stem):
+            continue                                     # a character steps in eight directions: the site shows forward, and one side
         moves = dmx(path.with_suffix(".dmx"))
         clip = next(e for e in moves if e["kind"] == "DmeChannelsClip")
         tracks = {}
@@ -274,7 +311,9 @@ if __name__ == "__main__":
     else:
         path = MODELS / "faits.json"
         facts = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-        for key in sys.argv[2:]:
-            facts[key] = model(Path(sys.argv[1]), key)
+        light = sys.argv[1] == "--light"
+        project, *keys = sys.argv[2 if light else 1:]
+        for key in keys:
+            facts[key] = model(Path(project), key, light)
             print(key, facts[key])
         path.write_text(json.dumps(facts, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
