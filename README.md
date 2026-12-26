@@ -24,7 +24,7 @@ python ../forge make jerrycan --out X    la même chose dans le dossier X
 python ../forge check                    contrôle les modèles du projet, sans Blender
 python ../forge check jerrycan a.obj     contrôle ceux-là
 python ../forge list                     les recettes et leurs variantes
-python ../forge help bevel               une fonction, ou un sujet du guide : moving, scan, characters, clothes, scenes, animals, settings
+python ../forge help bevel               une fonction, ou un sujet du guide : moving, scan, characters, clothes, building, plants, scenes, animals, settings
 python ../forge rule "..."               note une correction, relue avant chaque objet ; sans texte, les affiche
 python ../forge tripo                    Tripo est-il utilisé ici ? tripo yes, tripo no ou tripo forget : enregistre le choix ; tripo h3.5 ou tripo h3.1 : le modèle
 ```
@@ -136,7 +136,7 @@ def make(f):
 - **`scatter(petit, sur, nombre, faces="top", gap=, sink=)`** : des copies posées au hasard sur une surface (gravier, rivets, débris).
 - **`load("piece.glb", part=, scale=)`** : une forme d'un autre logiciel, rangée dans `ref/` à côté de la recette (glb, gltf, obj, stl, ply, fbx). Réparée et refermée, avec sa couleur unie, sans ses textures (pour les garder : `scan`, plus haut). Souvent trop fine : `.decimate(800)`. Vérifier sa licence avant de publier.
 - **Gestes** : `move`, `rot`, `scale`, `mirrored`, `at` (copies), `bevel`, `warp`, `dent`, `shear` (pencher), `noise` (surface irrégulière), `grid`, `decimate`, `repair`, `cut`, `add`. Donner toutes les découpes ensemble, `cut(liste)` : celles qui ne se touchent pas se font d'un coup. Une découpe qui rate ou laisse un trou arrête la recette et dit laquelle.
-- **`part(solides, matière, couleur, wear, dirt, rust)`** : matières dans `looks.py` (paint, steel, gunmetal, rust, wood, plastic, rubber, cloth, burlap (toile de jute), concrete). L'usure va aux arêtes, la saleté aux creux et au pied.
+- **`part(solides, matière, couleur, wear, dirt, rust)`** : matières dans `looks.py` (paint, steel, gunmetal, rust, wood, plastic, rubber, cloth, burlap (toile de jute), concrete, glass et frosted (on voit à travers), light (éclaire)). L'usure va aux arêtes, la saleté aux creux et au pied.
 - **`part(..., name="handle", on="body")`** : dit à quoi la pièce est fixée (un nom, plusieurs, ou `"ground"`). Plus de 1 mm d'écart est une erreur, avec la distance. Sans `on`, un écart de 1 à 12 mm donne un avertissement.
 - **Contrôles dans la recette** : `assert f.clearance(lid, box) > .002, "le couvercle frotte"` arrête la recette avec ce message. `clearance` (jeu exact en mètres, 0 si ça se touche), `swing_clear(a, b, origin, axis, deg)` et `slide_clear(a, b, way, dist)` (le plus petit jeu pendant que `a` tourne ou glisse), `connected`, `grounded`, et `size()`, `volume()` d'une forme.
 - **`hull(...)`** : la collision, une enveloppe convexe par appel.
@@ -144,6 +144,25 @@ def make(f):
 - **`PARTS`** : la liste des pièces, écrite avant de modeler. Une ligne chacune : nom, nombre, taille d'une seule, milieu de l'ensemble, couleur, matière (`None` : non précisé). `look` et `make` disent la pièce oubliée (erreur), et celle qui n'a pas la taille, la place ou la matière prévue, ou qui n'était pas dans la liste (avertissement).
 - **Variantes** : `make(f, colour="4a5238", rust=.35)` et `VARIANTS = {"rusty": dict(rust=1)}`. Les noms en minuscules vont à `make`, ceux en majuscules remplacent un réglage (`SIZE`, `TRIS`, `SEED` pour une autre usure).
 - Autres réglages : `CLOSE = [(x, y, z, largeur)]` (choisir les gros plans), `WEAR_WIDTH` (largeur de l'usure), `HANGS = True` (objet suspendu ou en morceaux : ne pas chercher de pièce en l'air).
+
+## Verre, lumière, mousse
+
+- **Verre** : la matière `glass` (transparente, sale aux bords) ou `frosted` (dépoli). Donner un volume plein, pas creux. Il reçoit son propre `.vmat`, rangé à côté de l'autre.
+- **Lumière** : la matière `light`, ou `glow=1.5` sur n'importe quelle pièce (0,5 un cadran, 1,5 un écran, 4 une ampoule). `f.light(at, colour, radius=)` éclaire aussi autour : l'objet a alors un `.prefab`, à poser dans la scène à la place du modèle. Pour éteindre dans le jeu : `renderer.MaterialGroup = "off"`, et couper la lumière.
+- **`moss=.6`, `dust=.4`** sur `part` : mousse et poussière, seulement sur ce qui regarde le ciel.
+
+Exemple : `recipes/lantern.py`.
+
+## Plantes
+
+`f.plant(6.5, 3.1, "tree")` fait un arbre entier (`tree`, `fir` ou `bush`), avec ses feuilles, la collision du tronc et deux versions légères pour le lointain. Le vent de s&box le fait bouger. Une autre `seed` donne une autre plante. Exemples : `leafy_tree`, `fir`, `bush`. Le détail : `help plants`.
+
+## Murs, angles et portes
+
+`recipes/cabin.py` est une cabane en huit pièces (mur, fenêtre, porte qui s'ouvre, poteau, plancher, toit, bordure, coin) qui tombent sur la grille de l'éditeur : `make cabin:all`.
+
+- **`f.joint(nom, at, way)`** dit où une pièce s'arrête. `look` et `make` vérifient qu'elle y arrive au millimètre et que son bout est le même que celui des pièces voisines ; sinon, ils disent laquelle et où.
+- **Dans un lieu**, `s.build("cabin", ["+-+W+", "|. .|", "+-+D+"])` pose le bâtiment d'après son plan vu d'en haut. Les lettres : `help building`.
 
 ## Ce qui bouge
 
@@ -236,7 +255,7 @@ Il lit le `.obj` seul : il ne sait pas ce que la matière cache, ni ce que s&box
 
 ## Fichiers
 
-`kit.py` formes, `sketch.py` croquis, `blend.py` fondus, `gaps.py` distances exactes, `drawing.py` plan coté, `looks.py` matières, `scan.py` modèles tout faits, `slivers.py` éclats trop fins pour un pixel, `marks.py` marquages, `pack.py` dépliage, cuisson et fichiers s&box, `sheet.py` images, `build.py` ce qui tourne dans Blender, `rig.py` os et clips, `dmx.py` et `graph.py` leurs fichiers, `motion.py` leurs images, `flesh.py` corps sculptés, `views.py` peau peinte par des images, `hair.py` poils découpés, `beast.py` gestes d'un quadrupède, `creature.py` personnages au squelette libre, `fall.py` chutes, `scene.py` lieux (essai), `audit.py` contrôles (sans Blender), `compare.py` comparaison aux références (sans Blender), `common.py` projet et réglages, `words.py` la commande `help`, `guide/` ses sujets, `page.py` et `web/` la page web (avec [three.js](https://threejs.org), licence MIT, texte à côté), `templates/` textes des `.vmdl` et `.vmat`, `recipes/` les exemples (`chest` s'ouvre, `boar` est un sanglier qui marche, court, charge et meurt, `water_pump` montre croquis, fondus, `sweep`, `scatter` et `swing_clear`).
+`kit.py` formes, `sketch.py` croquis, `blend.py` fondus, `gaps.py` distances exactes, `drawing.py` plan coté, `looks.py` matières, `scan.py` modèles tout faits, `slivers.py` éclats trop fins pour un pixel, `marks.py` marquages, `pack.py` dépliage, cuisson et fichiers s&box, `sheet.py` images, `build.py` ce qui tourne dans Blender, `rig.py` os et clips, `dmx.py` et `graph.py` leurs fichiers, `motion.py` leurs images, `flesh.py` corps sculptés, `views.py` peau peinte par des images, `hair.py` poils découpés, `beast.py` gestes d'un quadrupède, `creature.py` personnages au squelette libre, `fall.py` chutes, `scene.py` lieux (essai), `audit.py` contrôles (sans Blender), `compare.py` comparaison aux références (sans Blender), `plant.py` arbres et buissons, `joints.py` raccords entre pièces (sans Blender), `common.py` projet et réglages, `words.py` la commande `help`, `guide/` ses sujets, `page.py` et `web/` la page web (avec [three.js](https://threejs.org), licence MIT, texte à côté), `templates/` textes des `.vmdl` et `.vmat`, `recipes/` les exemples (`chest` s'ouvre, `boar` est un sanglier qui marche, court, charge et meurt, `water_pump` montre croquis, fondus, `sweep`, `scatter` et `swing_clear`).
 Tests : `python tests/test_forge.py`, `test_rig.py`, `test_scene.py` et `test_creature.py`, sans Blender ; `python tests/test_shapes.py`, qui lance Blender lui-même.
 
 ## Vu dans s&box
@@ -246,7 +265,7 @@ Le 25/12/2026, même moteur : `jerrycan`, `jerrycan:rusty` et `barrel` compilent
 Le même jour : `jerrycan` et `weapon_crate` avec leurs marquages, lisibles, à l'endroit et sur les bons côtés. Les textures fines arrivent avec un léger retard : une capture prise trop tôt est floue.
 Le même jour : `chest` s'ouvre et se ferme, sa collision suit le couvercle ; `boar` marche, court, charge et meurt sans que ses pieds glissent, son poil est découpé, et ses versions de loin gardent des mèches entières. La scène `clearing` s'ouvre et se joue telle que Forge l'écrit : herbe partout sauf dans le coffre, joueur habillé qui marche, court et fait ses gestes.
 Le même jour : `field_jacket` sur l'humain, sans trou ni peau qui traverse ; ses trois gestes se jouent une fois chacun pendant que les jambes marchent. Pas vu : la veste sur le corps féminin, ni ses versions de loin.
-Pas encore vu dans s&box : les cordes de `barrel` et `weapon_crate` avec le tissu plus fin, les ciels `day`, `overcast` et `night`, `water_pump`, `basket`, `tarp`, `cover`, un marquage fait d'un logo, et ces objets avec un shader à soi.
+Pas encore vu dans s&box : les cordes de `barrel` et `weapon_crate` avec le tissu plus fin, les ciels `day`, `overcast` et `night`, `water_pump`, `basket`, `tarp`, `cover`, un marquage fait d'un logo, `lantern` (verre, lumière, mousse), les plantes et leur vent, les pièces de `cabin`, et ces objets avec un shader à soi.
 
 s&box ne signale pas un nom de réglage faux dans un `.vmat` : il compile, et la texture manque sans un mot. Après un changement de `templates/`, regarder le modèle dans le moteur, dans une scène avec un ciel (sans reflets, le métal est noir).
 

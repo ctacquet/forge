@@ -5,7 +5,7 @@
   python <forge> check [name ...]       what is wrong with models (all those of the project's props folder without a name; a .vmdl or .obj path works too)
   python <forge> scene clearing         a place to walk in, from scenes/*.py: ground, grass, light, weather, and the models made before
   python <forge> list                   the recipes and their variants
-  python <forge> help WORD              one topic of the guide (moving, scan, clothes, scenes, animals, settings) or one function (bevel, sweep, mark...)
+  python <forge> help WORD              one topic of the guide (moving, scan, characters, clothes, building, plants, scenes, animals, settings) or one function (bevel, sweep, mark...)
   python <forge> rule "..."             records a correction for every project (--here: for this one only); without text, prints them all
   python <forge> tripo [yes|no|forget]  whether you use Tripo (optional, paid) for the shapes Forge sbox cannot build; without a word, says what is saved
   python <forge> tripo [h3.5|h3.1]      which Tripo model to use: h3.5 (the finest) unless you choose the other

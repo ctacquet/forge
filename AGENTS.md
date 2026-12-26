@@ -10,6 +10,8 @@ This page is enough for an object built from parts (crate, can, barrel, furnitur
 | `scan` | a statue, a rock, a trophy: a finished model from elsewhere made into a prop, and Tripo (optional, paid) |
 | `characters` | a robot or a creature with its own skeleton: any number of legs, arms, wheels; walks, runs, falls, playable |
 | `clothes` | a garment or a gesture for the s&box human |
+| `building` | walls, windows, doors, floors that fit together on a grid, and a building from its plan |
+| `plants` | a tree, a fir, a bush, moved by the wind |
 | `scenes` | a whole place to walk in |
 | `animals` | a four-legged animal, only from generated pictures |
 | `settings` | `forge.json`: folder, prefix, your own shader |
@@ -109,7 +111,9 @@ def make(f, colour="4a5238"):
 
 ### Parts, markings, collision
 
-- `f.part(solids, look, colour, wear=.5, dirt=.5, rust=0, name=, on=)`: looks are `paint steel gunmetal rust wood plastic rubber cloth burlap concrete`. `on` names what holds it (a part, several, or `"ground"`); a gap over 1 mm is an error.
+- `f.part(solids, look, colour, wear=.5, dirt=.5, rust=0, name=, on=)`: looks are `paint steel gunmetal rust wood plastic rubber cloth burlap concrete`, `glass` and `frosted` (seen through: a closed solid, not a hollow one) and `light` (shines). `on` names what holds it (a part, several, or `"ground"`); a gap over 1 mm is an error.
+- `f.part(..., glow=1.5)`: any part shines (.5 a dial, 1.5 a screen, 4 a bulb). `f.light(at, colour, radius=)`: it also lights what is around, and the model then has a `NAME.prefab`: put that in the scene. To switch it off in the game: `renderer.MaterialGroup = "off"` and disable the light.
+- `f.part(..., moss=.6, dust=.4)`: on what faces the sky only. Moss for what stays outside, dust for what nobody touches.
 - `f.mark("TEXT", at, facing, height=)`: stencilled in the texture. `at` is its middle, on the surface; `facing` is `front back left right top`. A logo: `f.mark(image="logo.png", ...)`, the file in `forge/ref/`.
 - `f.hull(...)`: the collision, one convex shape per solid. Keep to a few boxes.
 - `assert f.clearance(a, b) > .002, "message"`; `f.swing_clear(a, b, origin, axis, deg)` and `f.slide_clear(a, b, way, dist)` give the smallest gap during a movement.
@@ -120,7 +124,7 @@ def make(f, colour="4a5238"):
 - Real objects are made of parts: seams, rims, bolts, hinges, battens. Model those, and leave the grain and scratches to the textures.
 - Boards and bags are never identical: use `f.random` for differences of a millimetre or two.
 - Two surfaces in the same plane flicker: move one by a millimetre.
-- Before starting, read the one example nearest to your object, not all of them, in `recipes/`: `weapon_crate.py` (boards and `PARTS`), `jerrycan.py` (sheet metal), `water_pump.py` (joined shapes, sketches), `barrel.py` (ready-made shapes), `sandbag_wall.py`, `chest.py` (opens), `robot.py` and `crawler.py` (characters).
+- Before starting, read the one example nearest to your object, not all of them, in `recipes/`: `weapon_crate.py` (boards and `PARTS`), `jerrycan.py` (sheet metal), `water_pump.py` (joined shapes, sketches), `barrel.py` (ready-made shapes), `sandbag_wall.py`, `chest.py` (opens), `lantern.py` (glass, light, moss), `robot.py` and `crawler.py` (characters).
 
 ## Errors
 

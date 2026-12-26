@@ -16,4 +16,6 @@ def scene(s):
     s.camera(-6.9, -6.2, up=1.7, look=(-.8, 1.0, .8))
 ```
 
+`s.build("cabin", plan, x, y)` puts up a building from its plan: `help building`.
+
 Heights are above the ground, so nothing floats on a slope. Full example: `scenes/clearing.py`. Only `sunrise` has been looked at in s&box so far.
