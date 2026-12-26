@@ -124,7 +124,8 @@ def dressed(kit):
 
 def render(ob, kit, out, samples, flats=(), close=None, cell=CELL):
     """0 to 5.png, `cell` pixels wide, and flat_<view>.png for each view of `flats`. close: the recipe's own close-ups, (x, y, z, width)."""
-    cam, eye, shine, lo, hi, ground = studio(ob, kit, samples)
+    pts = [*(v.co.copy() for v in ob.data.vertices), *kit.leaves["points"].tolist()] if kit.leaves else None
+    cam, eye, shine, lo, hi, ground = studio(ob, kit, samples, pts)
     sc = bpy.context.scene
     sc.render.resolution_x = sc.render.resolution_y = cell
     mid, size = (lo + hi) / 2, (hi - lo).length
@@ -143,7 +144,7 @@ def render(ob, kit, out, samples, flats=(), close=None, cell=CELL):
     cam.clip_start = .001
     for i, (way, name) in enumerate(((sides[0], "3.png"), ((-1.1, 1, .25), "4.png"))):
         wide = size * .3
-        spot = busiest(ob, way, wide) or mid
+        spot = busiest(ob if not kit.leaves else kit.fringe[0], way, wide) or mid
         if close and i < len(close):
             *spot, wide = close[i]
             spot = Vector(spot)
@@ -192,9 +193,11 @@ def render(ob, kit, out, samples, flats=(), close=None, cell=CELL):
     shoot("2.png", (.45, -1.3, .35), Vector(((left + hi.x) / 2, mid.y, (lo.z + top) / 2)), Vector((hi.x - left, hi.y - lo.y, top - lo.z)).length * .95)
     for o in beside:
         o.hide_render = True
-    if kit.fringe:
-        kit.fringe[0].hide_render = True
     grey = clay()
+    if kit.leaves:                                       # the cards themselves
+        kit.fringe[0].data.materials[0] = grey
+    elif kit.fringe:
+        kit.fringe[0].hide_render = True
     for i in range(len(ob.data.materials)):
         ob.data.materials[i] = grey
     shoot("5.png", sides[0], mid, size)

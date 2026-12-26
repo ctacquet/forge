@@ -67,24 +67,41 @@ async function texture(url, colour) {
   return t;
 }
 async function look() {
-  if (!M.maps) return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7 });
-  const [map, normalMap, orm] = await Promise.all([texture(M.maps.color, true), texture(M.maps.normal), texture(M.maps.orm)]);
-  return new THREE.MeshStandardMaterial({ map, normalMap, aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1 });
+  const has = k => M.wears.some(w => w[0] === k), made = {};
+  if (M.maps) {
+    const [map, normalMap, orm, emissiveMap] = await Promise.all([texture(M.maps.color, true), texture(M.maps.normal), texture(M.maps.orm), M.maps.glow && texture(M.maps.glow, true)]);
+    made[''] = new THREE.MeshStandardMaterial({ map, normalMap, aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1 });
+    if (emissiveMap) Object.assign(made[''], { emissiveMap, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: M.shines });
+    if (has('glass')) made.glass = new THREE.MeshPhysicalMaterial({ map, normalMap, roughnessMap: orm, roughness: 1, metalness: 0, transmission: 1, thickness: 0, ior: 1.5 });
+  } else {
+    made[''] = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7 });
+    made.glass = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .1, transparent: true, opacity: .4, depthWrite: false });
+  }
+  if (has('leaves')) made.leaves = new THREE.MeshStandardMaterial({ map: await texture(M.leaves, true), alphaTest: .4, roughness: .75, side: THREE.DoubleSide });
+  return made;
 }
-const real = await look(), clay = new THREE.MeshStandardMaterial({ color: 0xc9ccc0, roughness: .8, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+const made = await look(), real = M.wears.filter(w => w[0] !== 'glass').map(w => made[w[0]]), clay = new THREE.MeshStandardMaterial({ color: 0xc9ccc0, roughness: .8, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
 const lines = new THREE.MeshBasicMaterial({ color: 0x1b1e14, wireframe: true, transparent: true, opacity: .35 });
 const g = shape(M.mesh, M.rig?.pulls), scene = new THREE.Scene(), thing = new THREE.Group(), hulls = [];
-let skin, wire, tufts, mixer, clips = {};
+let skin, wire, tufts, pane, mixer, clips = {};
 const kind = M.rig ? THREE.SkinnedMesh : THREE.Mesh;
-skin = new kind(g, real); wire = new kind(g, lines);
+const solid = g.clone();                                                  // the panes apart: they let the sun through
+let first = 0;
+for (const [k, count] of M.wears) {
+  if (k === 'glass') { const p = g.clone(); p.setDrawRange(first, count); pane = new kind(p, made.glass); }
+  else solid.addGroup(first, count, solid.groups.length);
+  first += count;
+}
+skin = new kind(solid, real); wire = new kind(g, lines);
 wire.visible = false;
 thing.add(skin, wire);
+if (pane) thing.add(pane);
 let bones = [];
 if (M.rig) {
   bones = M.rig.bones.map(b => { const o = new THREE.Bone(); o.name = b.name; o.position.set(...b.at); return o; });
   M.rig.bones.forEach((b, i) => (b.up < 0 ? thing : bones[b.up]).add(bones[i]));
   thing.updateMatrixWorld(true);
-  const skeleton = new THREE.Skeleton(bones), all = [skin, wire];
+  const skeleton = new THREE.Skeleton(bones), all = [skin, wire, pane].filter(Boolean);
   if (M.hair) {
     tufts = new THREE.SkinnedMesh(shape(M.hair, M.hair.pulls), new THREE.MeshStandardMaterial({ map: await texture(M.hair.map, true), alphaTest: .4, roughness: .75 }));
     thing.add(tufts); all.push(tufts);
@@ -180,7 +197,7 @@ function button(words, press, on) {
   return b;
 }
 const toggled = b => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); return on; };
-button(say('Bare shape', 'Forme nue'), b => { const on = toggled(b); skin.material = on ? clay : real; wire.visible = on; if (tufts) tufts.visible = !on; }, false);
+button(say('Bare shape', 'Forme nue'), b => { const on = toggled(b); skin.material = on ? real.map(m => m === made.leaves ? m : clay) : real; if (pane) pane.material = on ? clay : made.glass; wire.visible = on; if (tufts) tufts.visible = !on; }, false);
 if (hulls.length) button('Collision', b => { const on = toggled(b); for (const h of hulls) h.visible = on; }, false);
 button(say('Person, 1.80 m', 'Personne, 1,80 m'), b => { him.visible = toggled(b); frame(); }, false);
 button(say('Reset view', 'Recentrer'), () => { frame.done = false; frame(); });

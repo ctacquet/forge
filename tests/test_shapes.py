@@ -1,4 +1,5 @@
 """The shapes and checks of a recipe, against sizes and volumes worked out by hand. Needs Blender: `python tests/test_shapes.py` starts it."""
+import json
 import math
 import sys
 import tempfile
@@ -11,8 +12,11 @@ sys.path.insert(0, str(ROOT))
 
 def run():
     import bpy
+    import numpy as np
 
     import kit as K
+    import pack
+    import plant
     from sketch import SketchError
 
     class Shapes(unittest.TestCase):
@@ -406,6 +410,58 @@ def run():
             self.assertEqual((dashed.count("M"), plain.count("M")), (4, 4))
             for words in ("100.0 cm", "110.0 cm", "a &amp; b"):
                 self.assertIn(words, said)
+
+        # ---- plants, glass, lamps
+        def test_plant_holds_together_in_the_wind(self):
+            """Its size is the one asked, and no sprig leaves its branch when the game blows on it, near or far."""
+            for kind, height, width in (("tree", 5, 2.5), ("fir", 6, 2.6), ("bush", 1.2, 1.5)):
+                f = K.Kit(1, Path(self.folder.name))
+                wood = f.plant(height, width, kind, seed=3)
+                at, wind = (np.array([getattr(d, a)[:] for d in many]) for many, a in ((wood.me.vertices, "co"), (wood.me.attributes["wind"].data, "vector")))
+                out = np.array([v.normal[:] for v in wood.me.vertices])
+                for leaves, slack in ((f.leaves, 1), (plant.fewer(f.leaves, 5, 2.0), 2)):                # far away its sprigs are twice as wide
+                    every = np.concatenate([at, leaves["points"]])
+                    if leaves is f.leaves:
+                        self.near(np.ptp(every, axis=0), (width, width, height), .06 * height)
+                    first = np.flatnonzero(np.diff(leaves["card"], prepend=-1))
+                    feet = (leaves["points"][first] + leaves["points"][first + 1]) / 2
+                    hold = np.array([(((at - p) ** 2).sum(1) + (wind[:, 2] - b) ** 2 * 1e3).argmin() for p, b in zip(feet, leaves["colours"][first, 2])])        # on its own branch
+                    rest = feet - at[hold]
+                    for time in (0, 1.3, 4.1):
+                        gust = dict(wind=(9.0, 4.0, 0), strength=plant.sway(height))
+                        w = plant.blown(at * 39.37, out, wind, time, **gust) / 39.37
+                        l = plant.blown(leaves["points"] * 39.37, leaves["normals"], leaves["colours"], time, **gust) / 39.37
+                        moved = np.linalg.norm((l[first] + l[first + 1]) / 2 - w[hold] - rest, axis=1)
+                        self.assertLess(np.percentile(moved, 95), .03 * slack, f"{kind} at {time} s")
+                        self.assertLess(moved.max(), .07 * slack, f"{kind} at {time} s")
+                        self.assertGreater(np.linalg.norm(w - at, axis=1).max(), .003, kind)
+
+        def test_one_plant_and_no_glowing_glass(self):
+            f = self.f
+            f.plant(1, 1, "bush", count=60)
+            for bad in (lambda: f.plant(1, 1, "bush"), lambda: f.part(f.box(1, 1, 1), "glass", glow=1), lambda: K.Kit(1).plant(1, 1, "palm")):
+                with self.assertRaises(K.RecipeError):
+                    bad()
+
+        def test_materials_of_a_lamp(self):
+            """Glass has a material of its own, what shines can be switched off, and the light comes with the prefab."""
+            f, out = self.f, Path(self.folder.name)
+            f.part(f.box(1, 1, 1), "light", "ffcc88", name="bulb")
+            f.part(f.box(2, 2, 2, at=(5, 0, 0)), "glass", name="pane")
+            f.light((0, 0, .5), radius=3)
+            ob, _ = pack.assemble(f, "k", .01, False)
+            pack.unwrap(ob, 512, f)
+            (out / "p/k").mkdir(parents=True)
+            pack.write(ob, f, "k", out, "p/k", "glass", ROOT / "templates" / "complex.vmat")
+            model, paint, dark = ((out / "p/k" / n).read_text() for n in ("k.vmdl", "k.vmat", "k_off.vmat"))
+            self.assertIn('name = "off"', model)
+            self.assertIn('to = "p/k/k_glass.vmat"', model)
+            self.assertIn("F_SELF_ILLUM", paint)
+            self.assertNotIn("F_SELF_ILLUM", dark)
+            self.assertIn("usemtl k_glass", (out / "p/k/k.obj").read_text())
+            self.assertIn("glass.shader", (out / "p/k/k_glass.vmat").read_text())
+            root = json.loads((out / "p/k/k.prefab").read_text())["RootObject"]
+            self.assertEqual(root["Children"][0]["Components"][0]["Radius"], 118)
 
     return unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromTestCase(Shapes)).wasSuccessful()
 

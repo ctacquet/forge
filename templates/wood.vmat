@@ -1,0 +1,19 @@
+// ${key}: its trunk and branches, painted by Forge sbox; they lean with the leaves, so they wear the same shader and the same wind
+"Layer0"
+{
+	"shader"		"shaders/foliage.shader"
+	"F_FOLIAGE_ANIMATION"		"1"
+	"TextureColor"		"${folder}/${key}_color.png"
+	"TextureNormal"		"${folder}/${key}_normal.png"
+	"TextureRoughness"		"${folder}/${key}_rough.png"
+	"TextureMetalness"		"[0.000 0.000 0.000 1.000]"
+	"TextureAmbientOcclusion"		"${folder}/${key}_ao.png"
+	"g_flNormalVariation"		"0.000"
+	"g_flMinRoughness"		"0.500"
+	"g_flEdgeFrequency"		"1.000"
+	"g_flEdgeAmplitude"		"0.300"
+	"g_flBranchFrequency"		"0.500"
+	"g_flBranchAmplitude"		"0.600"
+	"g_flSwayStrength"		"${sway}"
+	"g_flSwaySpeed"		"1.000"
+}

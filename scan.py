@@ -210,7 +210,7 @@ def material(name, pictures, reach=.1, marks=()):
     shade = N.new("ShaderNodeAmbientOcclusion")
     shade.samples = 12
     shade.inputs["Distance"].default_value = reach
-    values = dict(color=tone, rough=seen("rough"), metal=seen("metal") if "metal" in pictures else None, ao=shade.outputs["AO"])
+    values = dict(color=tone, rough=seen("rough"), metal=seen("metal") if "metal" in pictures else None, ao=shade.outputs["AO"], glow=None)
     if painted is not None:                     # paint is neither polished nor metal
         for which, flat in (("rough", .68), ("metal", 0)):
             if values[which] is not None:

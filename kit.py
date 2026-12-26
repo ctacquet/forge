@@ -19,6 +19,7 @@ import flesh
 import gaps
 import marks
 import person
+import plant
 import rig
 import scan
 import views
@@ -436,7 +437,7 @@ def slab(sketch, near, far, name):
 class Kit:
     math = math                  # for recipes: f.math.sin
     def __init__(self, seed=0, folder=".", game=None):
-        self.hairs, self.fringe = [], None
+        self.hairs, self.fringe, self.lights, self.leaves = [], None, [], None
         self.parts, self.hulls, self.marks, self.random, self.folder = [], [], [], random.Random(seed), folder
         self.rig, self.hull_bones, self.game, self.wearer = rig.Rig(), [], game, None
 
@@ -889,6 +890,37 @@ class Kit:
             raise RecipeError(f"scatter: only {len(out)} of {count} {solid.name} fit {gap} m apart")
         return out
 
+    def plant(self, height, width, kind="tree", leaf=None, colour="4a6a2a", tip="8a9a45", bark="5d4f40", trunk=None, size=None, count=None, droop=None, seed=1, moss=0.0, at=(0, 0, 0)):
+        """A whole plant, its leaves moved by the wind of the game; it adds its parts and its collision (the foot of the trunk) by itself.
+        kind: tree, fir or bush; leaf: broad, long or needle; colour, tip: the darkest and the palest leaves; trunk: its radius, in metres;
+        size, count: how long a sprig of leaves is, and how many; droop: how much they hang."""
+        if kind not in plant.HABITS:
+            raise RecipeError(f"plant: kind is {', '.join(plant.HABITS)}, not {kind}")
+        leaf = leaf or ("needle" if kind == "fir" else "broad")
+        if leaf not in plant.LEAVES:
+            raise RecipeError(f"plant: leaf is {', '.join(plant.LEAVES)}, not {leaf}")
+        if self.leaves:
+            raise RecipeError("one plant per model: strew several models with the scatter of a scene")
+        trunk = trunk or (.022 * height + .01 if kind != "bush" else .018 + .008 * height)
+        size = size or (min(.75, .10 + .065 * height) if kind != "bush" else min(.42, .10 + .16 * height))
+        count = count or max(60, min(1100, round({"bush": 1.6, "tree": 1.35, "fir": 2.4}[kind] * math.pi * width * height / size ** 2)))
+        made, cards = plant.fitted(kind, height, width, trunk, dict(kind=leaf, size=size, count=count, droop=droop if droop is not None else .10 if kind == "fir" else .22), seed)
+        points, faces, uv, grain, wind = plant.wood(made)
+        off = np.array(at, float)
+        s = object.__new__(Solid)
+        s.name, s.me = "wood", bpy.data.meshes.new("wood")
+        s.me.from_pydata((points + off).tolist(), [], faces)
+        for name, values in (("grain", grain), ("wind", wind)):
+            s.me.attributes.new(name, "FLOAT_VECTOR", "POINT").data.foreach_set("vector", values.astype(np.float32).ravel())
+        s.me.attributes.new("strip", "FLOAT_VECTOR", "CORNER").data.foreach_set("vector", np.c_[uv, uv[:, 0] * 0].astype(np.float32).ravel())
+        self.part(s, "bark", bark, wear=0, dirt=.35, moss=moss, name="wood", on="ground", smooth=60)
+        self.parts[-1]["sways"] = True
+        for k in ("points", "roots"):
+            cards[k] = cards[k] + off
+        self.leaves = dict(cards, picture=plant.picture(leaf, colour, tip, seed), pale=tip, height=height)
+        self.hull(self.cyl(trunk * (1.25 if kind != "bush" else 1.6), min(height * (.45 if kind != "bush" else .30), 3.0), at=at, segs=8))
+        return s
+
     # ---- checks, for `assert f.clearance(lid, box) >= .002, "the lid needs room"`: the recipe stops with that message
     def clearance(self, a, b):
         """The gap between two solids (or lists of them) in metres, exact; 0 when they touch, cross, or one is inside the other."""
@@ -942,8 +974,10 @@ class Kit:
         return float(least)
 
     # ---- the model
-    def part(self, solids, look, colour=None, wear=.5, dirt=.5, rust=0.0, smooth=35, name=None, on=None, bone="root", soft=0.0, follow=None, views=None):
+    def part(self, solids, look, colour=None, wear=.5, dirt=.5, rust=0.0, smooth=35, name=None, on=None, bone="root", soft=0.0, follow=None, views=None, glow=None, moss=0.0, dust=0.0):
         """Adds solids to the model. look: a material of looks.py; colour: "4a5238"; wear, dirt, rust: 0 to 1.
+        moss, dust: 0 to 1, on what faces the sky. glow: how brightly it shines, .5 a dial, 1.5 a screen, 4 a bulb (what the look "light" has by itself).
+        The looks glass and frosted are seen through: give a pane or a bottle as one closed solid, not a hollow one.
         on: the name of the part it is attached to (or several, or "ground"): checked to the millimetre.
         bone: the one that carries it, or a list, and then it bends between them, over about `soft` metres.
         follow: the name of a part added before, a skin that bends: this one moves as if it grew on it (hair, an ear).
@@ -959,10 +993,13 @@ class Kit:
         for b in (bone,) if isinstance(bone, str) else bone:
             self.rig.index(b)
         on = (on,) if isinstance(on, str) else tuple(on or ())
+        glow = (4.0 if look == "light" else 0.0) if glow is None else glow
+        if glow and look in ("glass", "frosted", "scan"):
+            raise RecipeError(f"{name or 'part'}: {look} cannot glow; put a part in the look \"light\" behind it")
         for s in flat([solids]):
             if (look == "scan") != (s.source is not None):
                 raise RecipeError(f"part {name or s.name}: the look \"scan\" goes with f.scan(...), and only with it")
-            self.parts.append(dict(solid=s, look=look, colour=colour or s.colour, wear=wear, dirt=dirt, rust=rust, smooth=smooth, name=name or s.name, on=on, bone=bone, soft=soft, follow=follow, views=views))
+            self.parts.append(dict(solid=s, look=look, colour=colour or s.colour, wear=wear, dirt=dirt, rust=rust, smooth=smooth, name=name or s.name, on=on, bone=bone, soft=soft, follow=follow, views=views, glow=glow, moss=moss, dust=dust, sways=False))
 
     def mark(self, text=None, at=(0, 0, 0), facing="right", height=None, width=None, image=None, colour=None, wear=.5, on=None, rot=0, stencil=True, font=None, depth=.02):
         """Paints words or a picture on the model, before the wear. at: its middle, on the surface; facing: front, back, left, right or top.
@@ -987,6 +1024,11 @@ class Kit:
             bmesh.ops.triangulate(bm, faces=bm.faces)
             self.hulls.append(Solid(bm, "hull"))
             self.hull_bones.append(bone)
+
+    def light(self, at, colour="ffc27a", radius=5.0, strength=1.0):
+        """What the model throws on the things around it: a part that glows only looks bright. at: its place; radius: how far it reaches, in metres.
+        It comes with NAME.prefab: put that in a scene, not the bare model."""
+        self.lights.append(dict(at=tuple(at), colour=colour, radius=radius, strength=strength))
 
     # ---- what moves: rig.py
     def bone(self, name, at, parent="root", tip=None, apart=False, girth=0.0):

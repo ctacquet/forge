@@ -96,7 +96,7 @@ def family(bones, made):
 def mesh(path, name, bones, points, normals, uv, corners, links, material, colours=None):
     """bones: [(name, parent, its place and its turn in the parent, at rest)]. corners: for each corner of each triangle, its place in
     points, normals and uv, which are one line per corner kind. links: (bone numbers, weights), four of each per point, or None for
-    what does not move (and no bones).
+    what does not move (and no bones). corners may also be a list of (material, its corners).
     colours: (red, green, blue, alpha) of each corner kind, from 0 to 1."""
     joints = [Element("DmeJoint", n, transform=(ELEMENT, place(n, at, turn))) for n, _, at, turn in bones]
     tops = family(bones, joints)
@@ -113,10 +113,11 @@ def mesh(path, name, bones, points, normals, uv, corners, links, material, colou
     if colours is not None:
         next(a for a in data.said if a[0] == "vertexFormat")[2].append("color$0")
         data.put(**{"color$0": (VEC4 + MANY, colours), "color$0Indices": (INT + MANY, range(n))})
-    faces = Element("DmeFaceSet", material, material=(ELEMENT, Element("DmeMaterial", material, mtlName=(STRING, material))),
-                    faces=(INT + MANY, np.c_[corners, np.full(len(corners), -1)].ravel()))
+    sets = corners if isinstance(corners, list) else [(material, corners)]
+    faces = [Element("DmeFaceSet", m, material=(ELEMENT, Element("DmeMaterial", m, mtlName=(STRING, m))), faces=(INT + MANY, np.c_[c, np.full(len(c), -1)].ravel()))
+             for m, c in sets]
     shape = Element("DmeMesh", name, visible=(BOOL, True), bindState=(ELEMENT, data), currentState=(ELEMENT, data),
-                    baseStates=(ELEMENT + MANY, [data]), faceSets=(ELEMENT + MANY, [faces]))
+                    baseStates=(ELEMENT + MANY, [data]), faceSets=(ELEMENT + MANY, faces))
     dag = Element("DmeDag", name, shape=(ELEMENT, shape), transform=(ELEMENT, place(name, ORIGIN)))
     base = Element("DmeTransformList", "base", transforms=(ELEMENT + MANY, [place(n, at, turn) for n, _, at, turn in bones] + [place(name, ORIGIN)]))
     model = Element("DmeModel", name, children=(ELEMENT + MANY, tops + [dag]), baseStates=(ELEMENT + MANY, [base]), axisSystem=(ELEMENT, axes()),

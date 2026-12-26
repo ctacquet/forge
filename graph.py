@@ -304,7 +304,31 @@ def packed(root):
     return json.dumps({"RootObject": root, "ResourceVersion": 2, "ShowInMenu": False, "MenuPath": None, "MenuIcon": None, "DontBreakAsTemplate": False, "__references": [], "__version": 2}, indent=2) + "\n"
 
 
-def prefab(name, model, ag):
+def lamps(model, lights):
+    """The lights of a model (Kit.light), as objects inside its own."""
+    made = []
+    for i, l in enumerate(lights):
+        tone = [int(l["colour"][k:k + 2], 16) / 255 * l["strength"] * 1.4 for k in (0, 2, 4)]
+        made.append({"__guid": str(uuid.uuid5(SPACE, f"{model} light {i}")), "__version": 2, "Flags": 0, "Name": "Light" if len(lights) == 1 else f"Light {i + 1}",
+                     "Position": ",".join(f"{v * 39.37:.6g}" for v in l["at"]), "Rotation": "0,0,0,1", "Scale": "1,1,1", "Tags": "", "Enabled": True, "NetworkMode": 2,
+                     "Components": [{"__type": "Sandbox.PointLight", "__guid": str(uuid.uuid5(SPACE, f"{model} lamp {i}")), "__enabled": True,
+                                     "LightColor": ",".join(f"{v:.6g}" for v in (*tone, 1)), "Radius": round(l["radius"] * 39.37), "Shadows": True, "Attenuation": 1,
+                                     "FogMode": "Enabled", "FogStrength": 1}], "Children": []})
+    return made
+
+
+def lit(name, model, lights):
+    """A model that does not move, with its lights: drawn, solid, ready to drop in a scene."""
+    def id(what):
+        return str(uuid.uuid5(SPACE, f"{model} prefab {what}"))
+    root = {"__guid": id("object"), "__version": 2, "Flags": 0, "Name": name, "Position": "0,0,0", "Rotation": "0,0,0,1", "Scale": "1,1,1", "Tags": "", "Enabled": True,
+            "NetworkMode": 2, "Components": [{"__type": "Sandbox.ModelRenderer", "__guid": id("renderer"), "__enabled": True, "Model": model},
+                                             {"__type": "Sandbox.ModelCollider", "__guid": id("solid"), "__enabled": True, "Model": model, "Static": True}],
+            "Children": lamps(model, lights)}
+    return packed(root)
+
+
+def prefab(name, model, ag, lights=()):
     """An object ready to drop in a scene: drawn, moved by its graph, and solid where it has got to (its collision follows the bones)."""
     def id(what):
         return str(uuid.uuid5(SPACE, f"{model} prefab {what}"))
@@ -313,6 +337,6 @@ def prefab(name, model, ag):
     solid = {"__type": "Sandbox.ModelPhysics", "__guid": id("physics"), "__enabled": True, "Model": model, "MotionEnabled": False, "IgnoreRoot": True,
              "Renderer": {"_type": "component", "component_id": id("renderer"), "go": id("object"), "component_type": "SkinnedModelRenderer"}}
     root = {"__guid": id("object"), "__version": 2, "Flags": 0, "Name": name, "Position": "0,0,0", "Rotation": "0,0,0,1", "Scale": "1,1,1", "Tags": "", "Enabled": True,
-            "NetworkMode": 2, "Components": [drawn, solid], "Children": []}
+            "NetworkMode": 2, "Components": [drawn, solid], "Children": lamps(model, lights)}
     return json.dumps({"RootObject": root, "ResourceVersion": 2, "ShowInMenu": False, "MenuPath": None, "MenuIcon": None, "DontBreakAsTemplate": False,
                        "__references": [], "__version": 2}, indent=2) + "\n"

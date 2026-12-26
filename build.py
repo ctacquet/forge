@@ -81,20 +81,24 @@ def build(source, key, folder, material, full, assets, views, values, how, seed,
     out = assets / folder
     out.mkdir(parents=True, exist_ok=True)
     pixels = pack.texture_size(ob, how.get("DENSITY", 700))
-    pack.unwrap(ob, pixels)
+    pack.unwrap(ob, pixels, k)
     stamps = painted(ob, k, pixels)
     names = {p["name"]: i for i, p in enumerate(k.parts)}
     links = k.rig.weights(pack.points(ob), pack.points(ob, "owner"), [p["bone"] for p in k.parts],
                           {i: names[p["follow"]] for i, p in enumerate(k.parts) if p["follow"]}, [p["soft"] for p in k.parts]) if k.rig else None
     if full:
         at_rest = pack.spread_out(ob, k)
-        maps = [m for m in pack.MAPS if metal or m != "metal"]
+        maps = [m for m in pack.MAPS if (metal or m != "metal") and (m != "glow" or pack.brightest(k))]
         pack.bake(ob, materials, out, key, pixels, maps)
         pack.place(ob, at_rest)
-        pack.finished(ob, key, out, maps)
+        pack.finished(ob, k, key, out, maps)
     cards = pack.hairy(ob, k, links)
     if cards:
         k.fringe = pack.shown_hair(cards, out, key), cards
+    if k.leaves:
+        if links:
+            return dict(failed="a plant moves with the wind, not with bones: make what has bones another model")
+        k.fringe = pack.shown_leaves(k, out, key), k.leaves
     pack.write(ob, k, key, assets, folder, how.get("SURFACE", "default"), material, links, how.get("WEARS"), cards)
     moves = k.rig.problems(pack.points(ob), links) if links else ([], [])
     if k.wearer:

@@ -25,10 +25,14 @@ LOOKS = {
     "eye": ("120b08", "120b08", 0, .10, "fine", 0),       # wet: a dull pupil looks grey
     "picture": ("7a6650", "7a6650", 0, .82, "seen", .0025),      # its colour comes from pictures of the real thing: views.py
     "fur": ("4a3a2c", "7a6650", .45, .92, "hair", .0030), "hide": ("6b5a4c", "8f7a68", .30, .75, "rough", .0008), "horn": ("cfc3a4", "e8e0c8", .30, .45, "fine", .0002),
+    "glass": ("dfe9e4", "dfe9e4", 0, .05, "fine", 0), "frosted": ("e4e9e6", "e4e9e6", 0, .60, "fine", 0),      # seen through: a material of its own, see GLASS
+    "bark": ("5d4f40", "8f7a5e", .45, .93, "bark", .006),
+    "light": ("ffdca8", "ffdca8", 0, .45, "fine", 0),            # shines: glow says how much
     "scan": ("8b8880", "8b8880", 0, .8, "fine", .0002),          # wears its own textures: scan.py
 }
 METALS = {"steel", "gunmetal"}
-RELIEFS = {"fine", "brushed", "rough", "wood", "weave", "sack", "hair", "seen"}
+GLASS = {"glass", "frosted"}
+RELIEFS = {"fine", "brushed", "rough", "wood", "weave", "sack", "hair", "seen", "bark"}
 
 
 def bright(colour):
@@ -87,8 +91,28 @@ def stamp(t, tone, marks, spots=None):
     return tone, cover
 
 
-def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reach=.1, marks=(), seen=None):
-    """seen: the views that paint the look "picture" (views.py). width: how far wear reaches from an edge, in metres (it follows the size of the model); reach: how far a recess is shaded."""
+def seen_through(tone, rough, t):
+    """Glass as the game draws it: what is behind, tinted, what is in front, mirrored, and dirt that stops the light. Returns a shader."""
+    N, L = t.nodes, t.links
+
+    def node(kind, *plugs):
+        n = N.new(kind)
+        for i, v in enumerate(plugs):
+            if hasattr(v, "node"):
+                L.new(v, n.inputs[i])
+            else:
+                n.inputs[i].default_value = v
+        return n.outputs[0]
+    pane = node("ShaderNodeMixShader", node("ShaderNodeFresnel", 1.45), node("ShaderNodeBsdfTransparent", tone), node("ShaderNodeBsdfAnisotropic", (1, 1, 1, 1), .05))
+    film = node("ShaderNodeMapRange", rough, .1, .95, 0.0, 1.0)
+    pane = node("ShaderNodeMixShader", film, pane, node("ShaderNodeBsdfDiffuse", tone))
+    back = N.new("ShaderNodeNewGeometry").outputs["Backfacing"]         # the far side of a solid is never drawn
+    return node("ShaderNodeMixShader", back, pane, node("ShaderNodeBsdfTransparent", (1, 1, 1, 1)))
+
+
+def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reach=.1, marks=(), seen=None, glow=0.0, moss=0.0, dust=0.0):
+    """glow: 0 to 1, how much it shines beside the brightest part of the model; moss, dust: 0 to 1, what settled on what faces the sky.
+    seen: the views that paint the look "picture" (views.py). width: how far wear reaches from an edge, in metres (it follows the size of the model); reach: how far a recess is shaded."""
     own, under, tone_change, rough, relief, depth = LOOKS[look]
     m = bpy.data.materials.new(name)
     m.use_nodes = True
@@ -155,6 +179,19 @@ def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reac
         tone = mix(ramp(streaks, .32, .68), tuple(c * .42 for c in base[:3]) + (1.0,), lit)
         board = node("ShaderNodeAttribute", attribute_name="piece").outputs["Fac"]
         tone = mix(maths("MULTIPLY", board, .45), tone, mix(1.0, tone, (.55, .52, .5, 1.0), "MULTIPLY"))
+    elif look == "bark":         # long plates along the branch, dark cracks between them
+        grain = node("ShaderNodeAttribute", attribute_name="grain").outputs["Vector"]
+        g = node("ShaderNodeTexVoronoi", feature="DISTANCE_TO_EDGE")
+        bent = node("ShaderNodeTexNoise")
+        L.new(grain, bent.inputs["Vector"])
+        bent.inputs["Scale"].default_value, bent.inputs["Detail"].default_value = 1.3, 5.0
+        push = node("ShaderNodeVectorMath", operation="MULTIPLY_ADD")
+        L.new(bent.outputs["Color"], push.inputs[0])
+        push.inputs[1].default_value = (.9, .9, .9)
+        L.new(grain, push.inputs[2])
+        L.new(push.outputs[0], g.inputs["Vector"])
+        streaks = maths("ADD", maths("MULTIPLY", ramp(g.outputs["Distance"], .0, .22), .7), maths("MULTIPLY", noise(.006, detail=6), .4))
+        tone = mix(streaks, tuple(c * .30 for c in base[:3]) + (1.0,), lit)
     elif relief == "hair":       # locks lying back and down, paler at their tips
         lean = node("ShaderNodeMapping")
         L.new(place, lean.inputs[0])
@@ -178,7 +215,7 @@ def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reac
         hairs = maths("POWER", lum.outputs[0], .5)
     else:
         tone = mix(ramp(noise(width * 12), .3, .7), dim, lit)
-    if relief != "seen":
+    if relief != "seen" and look not in GLASS | {"light"}:
         tone = mix(maths("MULTIPLY", ramp(noise(width * .8, detail=8), .4, .7), .18), tone, mix(1.0, tone, (1.5, 1.5, 1.5, 1.0), "MULTIPLY"))
 
     def gone(m):
@@ -244,8 +281,33 @@ def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reac
     L.new(place, foot.inputs[0])
     mud = maths("MULTIPLY", maths("SUBTRACT", 1.0, ramp(maths("ADD", foot.outputs[2], maths("MULTIPLY", blotch, width * 4)), width * 2, width * 8)), dirt * .6)
     tone = mix(mud, tone, rgb("5b4d3a"))
+    film = 0.0
+    if look in GLASS and dirt:              # on glass, dirt is what stops the light: a film of dust, thicker in the corners and where the rain ran
+        film = maths("MAXIMUM", maths("MAXIMUM", grime, mud), maths("MAXIMUM", maths("MULTIPLY", runs, .9), maths("ADD", stain, dirt * .10)))
+        tone = mix(film, mix(1.0, base, (.97, .97, .96, 1.0), "MULTIPLY"), rgb("8d8571"))
+    settled, bumps = [], None
+    if moss or dust:
+        sky = node("ShaderNodeSeparateXYZ")
+        L.new(node("ShaderNodeNewGeometry").outputs["Normal"], sky.inputs[0])
+        up = sky.outputs[2]
+        shelter = maths("SUBTRACT", 1.0, ramp(open_(width * 3), .35, .95))
+    if dust:                                # an even veil, thinner where it was touched, thick in the corners
+        veil = maths("MULTIPLY", ramp(up, .45, .92), maths("ADD", .35 + .4 * dust, maths("MULTIPLY", ramp(noise(width * 6, detail=6, shift=43), .35, .65), .35)))
+        veil = maths("MULTIPLY", maths("ADD", veil, maths("MULTIPLY", maths("MULTIPLY", shelter, ramp(up, .2, .7)), .5)), min(1.0, dust * 1.25))
+        tone = mix(veil, tone, mix(ramp(noise(.004, detail=3, shift=47), .3, .7), rgb("8c8270"), rgb("a79d88")))
+        settled.append(maths("MULTIPLY", veil, .9))
+    if moss:                                # cushions: they start in the sheltered corners, then join up on top and run a little over the edge
+        lumps = noise(width * 4, detail=9, shift=53)
+        wants = maths("ADD", lumps, maths("MULTIPLY", shelter, .16))
+        wants = maths("MULTIPLY", wants, ramp(up, .05, .75))
+        edge_ = .70 - moss * .42
+        green = ramp(wants, edge_, edge_ + .06)
+        tufts = ramp(noise(.0045, detail=3, shift=59), .34, .66)
+        tone = mix(green, tone, mix(tufts, rgb("222b12"), mix(ramp(noise(width * 9, detail=3, shift=61), .4, .6), rgb("53622b"), rgb("6d6d33"))))
+        settled.append(green)
+        bumps = maths("MULTIPLY", green, maths("ADD", .35, maths("MULTIPLY", tufts, .6)))
 
-    if relief == "wood":
+    if relief in ("wood", "bark"):
         grain_h = streaks
     elif relief in ("hair", "seen"):
         grain_h = hairs
@@ -267,15 +329,26 @@ def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reac
     put(lower.inputs[0], maths("ADD", worn, maths("MULTIPLY", core, .8) if rust else 0.0))
     lower.inputs[1].default_value = -.8
     L.new(lower.outputs[0], n.inputs[1])
+    if bumps is not None:                                # moss covers the grain under it and stands above it
+        over = node("ShaderNodeMix", data_type="FLOAT")
+        L.new(green, over.inputs[0])
+        L.new(n.outputs[0], over.inputs[2])
+        lifted = node("ShaderNodeMath", operation="MULTIPLY")
+        L.new(bumps, lifted.inputs[0])
+        lifted.inputs[1].default_value = 2.5
+        L.new(lifted.outputs[0], over.inputs[3])
+        n = over
     bump = node("ShaderNodeBump")
-    bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 1.0, max(depth, width * .02 if rust or wear else 0)
+    bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 1.0, max(depth, width * .02 if rust or wear else 0, .0016 if moss else 0)
     L.new(n.outputs[0], bump.inputs["Height"])
 
-    shiny = maths("ADD", rough - .10, maths("MULTIPLY", ramp(blotch, .3, .7), .20))
+    shiny = maths("ADD", rough, maths("MULTIPLY", ramp(blotch, .3, .7), .04)) if look in GLASS else maths("ADD", rough - .10, maths("MULTIPLY", ramp(blotch, .3, .7), .20))
     if painted:
         shiny = mix(painted, shiny, (.68,) * 3 + (1.0,))
     shiny = mix(worn, shiny, (.38,) * 3 + (1.0,)) if look in ("paint", "steel", "gunmetal") else shiny
-    shiny = mix(maths("ADD", grime, mud), shiny, (.95,) * 3 + (1.0,))
+    shiny = mix(maths("ADD", grime, mud) if look not in GLASS else film, shiny, (.95,) * 3 + (1.0,))
+    for s in settled:
+        shiny = mix(s, shiny, (.96,) * 3 + (1.0,))
     if rust:
         shiny = mix(halo, shiny, (.95,) * 3 + (1.0,))
     # what is metal: the bare sheet, less what covers it
@@ -286,11 +359,16 @@ def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reac
             cover = maths("MAXIMUM", cover, maths("MULTIPLY", painted, maths("SUBTRACT", 1.0, worn)))
         if rust:
             cover = maths("MAXIMUM", cover, maths("MAXIMUM", core, maths("MULTIPLY", halo, .8)))
+        for s in settled:
+            cover = maths("MAXIMUM", cover, s)
         shown = maths("MULTIPLY", shown, maths("SUBTRACT", 1.0, cover))
     # recesses: only what the light of the sky does not reach, so softer and wider than the dirt
     shade = maths("POWER", open_(reach), 1.2)
+    lit_by = glow                                        # what covers a lamp dims it
+    for s in [grime, mud, *settled] if glow else ():
+        lit_by = maths("MULTIPLY", lit_by, maths("SUBTRACT", 1.0, maths("MULTIPLY", s, .85)))
     out = node("ShaderNodeOutputMaterial")
-    for which, value in (("color", tone), ("rough", shiny), ("metal", shown if metal else 0.0), ("ao", shade)):
+    for which, value in (("color", tone), ("rough", shiny), ("metal", shown if metal else 0.0), ("ao", shade), ("glow", lit_by)):
         e = node("ShaderNodeEmission")
         put(e.inputs[0], (value,) * 3 + (1.0,) if isinstance(value, float) else value)
         m[which] = e.name
