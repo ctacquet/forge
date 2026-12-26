@@ -208,7 +208,8 @@ class Beasts(unittest.TestCase):
             self.assertGreater(abs(clip.pose(1)["body"][0][0]), 60, f"{name} is not on its side")
             first = beast.Said({}) if name == "death" else self.rig.clips["run"]
             trunk = [self.rig.index(n) for n in ("body", "hips", "chest", "neck", "head", "tail")]           # the legs start folded, see below
-            np.testing.assert_allclose(places[0][trunk, :2], self.rig.world(first, .45)[0][trunk, :2], atol=1e-6)
+            was = self.rig.world(first, .45)[0]
+            np.testing.assert_allclose((places[0] - places[0][trunk[0]])[trunk, :2], (was - was[trunk[0]])[trunk, :2], atol=1e-6)
             for f in range(clip.frames):
                 for bone, (turn, _) in clip.pose(f / (clip.frames - 1)).items():
                     low, high = fall.STOPS.get(bone[:-2] if bone[-2:] in ("_l", "_r") else bone, ((-181,) * 3, (181,) * 3))[1] if bone != "body" else (-181, 181)
@@ -245,6 +246,17 @@ class Beasts(unittest.TestCase):
             places, turns = self.rig.world(beast.Said(half))
             deep.append(min((places[k] + turns[k] @ (p[3] - self.rig.at[k]))[2] for names, _, p in self.b.legs.values() for k in [self.rig.index(names[2])]))
         self.assertGreater(np.mean(deep), -.04)
+
+    def test_a_run_goes_on_into_its_fall(self):
+        """The game mixes the run, which stays in place, with the fall, which goes forward: the body neither stops nor leaps."""
+        self.b.run(.60, .5)
+        self.b.death()
+        falls, pace = self.rig.clips["death_run"], self.b.speeds["run"]
+        t = np.arange(0, .2, 1 / rig.RATE)
+        ahead = np.array([falls.pose(x / falls.seconds)["body"][1][0] * min(1, x / fall.JOIN) for x in t])
+        going = np.diff(ahead) * rig.RATE
+        self.assertGreater(going.min(), .4 * pace)
+        self.assertLess(going.max(), 1.2 * pace)
 
     def test_of_two_falls_the_one_that_does_not_throw_its_legs_up(self):
         class Lying:

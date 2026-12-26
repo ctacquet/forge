@@ -199,6 +199,12 @@ class Beast:
         poses = [after(p) for p in poses] if after else poses
         if tuck:
             poses = [self.tucked(p, i / rig.RATE / math.sqrt(tall / fall.TALL), *tuck) for i, p in enumerate(poses)]
+        if speed and tuck:                               # the run stays in place and the fall goes forward: mixed as they are, the body would stop, then leap
+            going = [p["body"][1][0] / max(i / rig.RATE, 1e-9) for i, p in enumerate(poses)]
+            going[0] = going[1]
+            for i in range(math.ceil(fall.JOIN * rig.RATE)):
+                turn, (_, y, z) = poses[i]["body"]
+                poses[i]["body"] = (turn, (going[i] * fall.JOIN, y, z))
         self.add(name, seconds, lambda t: poses[round(t * (shots - 1))])
 
     @staticmethod
