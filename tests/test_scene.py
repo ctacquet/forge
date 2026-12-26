@@ -71,6 +71,26 @@ class Scenes(unittest.TestCase):
         to = np.array([1, 1, .5]) - (-4, 2, 2)
         np.testing.assert_allclose(way, to / np.linalg.norm(to), atol=1e-4)
 
+    def test_a_building_from_its_plan(self):
+        """Each piece is where the plan says, the outside of the walls away from the floor, on one level."""
+        kit = types.SimpleNamespace(GRID=2.0, VARIANTS=dict.fromkeys(("door", "post", "floor", "roof", "rim", "cap")))
+        self.project.recipe = lambda name: (None, kit)
+        self.s.ground(size=40, flat=[(3, 1, 6)])
+        house = self.s.build("hut", ["+-+-+", "D. ,|", "+-+ +"], x=3, y=1, turn=90)
+        np.testing.assert_allclose(place(house["Position"]), (3, 1, self.s.height(3, 1)), atol=1e-4)
+        made = {}
+        for c in house["Children"]:
+            made.setdefault(c["Name"], []).append((tuple(place(c["Position"]).round(3).tolist()), tuple((matrix([float(v) for v in c["Rotation"].split(",")]) @ (1, 0, 0)).round(3).tolist())))
+        self.assertEqual({k: len(v) for k, v in made.items()}, dict(hut_post=6, hut=4, hut_door=1, hut_floor=2, hut_roof=1, hut_rim=4, hut_cap=4))
+        self.assertEqual(made["hut_door"], [((0, 2, 0), (0, 1, 0))])                 # on the left, it opens to the left
+        self.assertEqual(sorted(made["hut"]), [((-1, 1, 0), (-1, 0, 0)), ((0, -2, 0), (0, -1, 0)), ((1, -1, 0), (1, 0, 0)), ((1, 1, 0), (1, 0, 0))])
+        self.assertIn(((0, 0, 0), (0, -1, 0)), made["hut_rim"])                      # between the roof and the open floor
+        for bad in (["+-+", "|.|"], ["+-+", "|x|", "+-+"], ["+W+", "|.|", "+-+"]):
+            with self.assertRaises(scene.SceneError):
+                self.s.build("hut", bad)
+        with self.assertRaises(scene.SceneError):
+            self.s.build("hut", ["+-+", "|.|", "+-+"], x=17, y=0)                    # on a slope
+
     def test_what_is_written(self):
         s = self.s
         s.ground(size=20)

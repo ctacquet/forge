@@ -437,7 +437,7 @@ def slab(sketch, near, far, name):
 class Kit:
     math = math                  # for recipes: f.math.sin
     def __init__(self, seed=0, folder=".", game=None):
-        self.hairs, self.fringe, self.lights, self.leaves = [], None, [], None
+        self.hairs, self.fringe, self.lights, self.leaves, self.joints = [], None, [], None, []
         self.parts, self.hulls, self.marks, self.random, self.folder = [], [], [], random.Random(seed), folder
         self.rig, self.hull_bones, self.game, self.wearer = rig.Rig(), [], game, None
 
@@ -1029,6 +1029,14 @@ class Kit:
         """What the model throws on the things around it: a part that glows only looks bright. at: its place; radius: how far it reaches, in metres.
         It comes with NAME.prefab: put that in a scene, not the bare model."""
         self.lights.append(dict(at=tuple(at), colour=colour, radius=radius, strength=strength))
+
+    def joint(self, name, at, way, wider=False):
+        """Where this piece stops against another one of a kit (walls, floors): a plane through `at`, facing `way`, along the ground. The piece must reach it
+        to the millimetre and not pass it, and its section there must be that of every other joint of the same name, in the recipes made before.
+        wider: anything that fits inside its section may come against it, as a wall against a post."""
+        if abs(way[2]) > 1e-6 or not any(way):
+            raise RecipeError(f"joint {name}: way is along the ground, (1, 0, 0) for the front")
+        self.joints.append(dict(name=name, at=[float(v) for v in at], way=[float(v) for v in way], wider=bool(wider)))
 
     # ---- what moves: rig.py
     def bone(self, name, at, parent="root", tip=None, apart=False, girth=0.0):

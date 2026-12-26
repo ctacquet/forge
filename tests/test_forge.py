@@ -17,6 +17,7 @@ from PIL import Image, ImageDraw  # noqa: E402
 import audit  # noqa: E402
 import common  # noqa: E402
 import compare  # noqa: E402
+import joints  # noqa: E402
 import page  # noqa: E402
 import slivers  # noqa: E402
 import words  # noqa: E402
@@ -296,6 +297,27 @@ class Forge(unittest.TestCase):
         self.assertIn(int(.61 * 64) * 64 + int(.75 * 64), to)
         self.assertEqual(set(to // 64), {38, 39})
         self.assertEqual(len(slivers.lent(uv[[0, 2]], points, corner[[0, 2]], [[0], [1]], 64)[0]), 0)
+
+    def test_joints(self):
+        """Two walls meet when their ends are the same, or against a wider post; the check says which piece, and where."""
+        def triangles(*b):
+            points, faces = box(*b[:3], *(hi - lo for lo, hi in zip(b[:3], b[3:])))
+            return np.array(points)[np.array([(f[0], f[i], f[i + 1]) for f in faces for i in (1, 2)])]
+        end = lambda y, wider=False: [dict(name="end", at=(0, s * y, 0), way=(0, s, 0), wider=wider) for s in (-1, 1)]
+        folder, known = Path(self.folder.name) / "joints", ["kit"]
+        wall = [triangles(-.05, -1, 0, .05, 1, 2)]
+        square = joints.section(wall, (0, 1, 0), (0, 1, 0))
+        self.assertEqual(len(square), 20 * 400)
+        say = lambda key, j, *solids: joints.review(folder, key, "kit", j, solids, known)
+        self.assertEqual(say("kit", end(1), *wall), ([], []))
+        self.assertEqual(say("kit_window", end(1), *wall, triangles(-.05, -.2, 1, .09, .2, 1.1)), ([], []))
+        self.assertEqual(say("kit_post", end(.1, True), triangles(-.1, -.1, 0, .1, .1, 2)), ([], []))
+        self.assertIn("4.0 mm short of", say("kit_short", end(1.004), *wall)[0][0])
+        self.assertIn("20.0 mm past", say("kit_long", end(.98), *wall)[0][0])
+        errors, warnings = say("kit_low", end(1), triangles(-.05, -1, 0, .05, 1, 1.8))
+        self.assertEqual((errors, len(warnings)), ([], 2))                          # with the wall and the window; the post is wider
+        self.assertIn("190 cm up", warnings[0])
+        self.assertEqual(joints.review(folder, "other", "other", end(1), [triangles(-.05, -1, 0, .05, 1, 1.8)], ["other"]), ([], []))
 
     def test_templates(self):
         """Every blank of a template is one that pack.write fills."""

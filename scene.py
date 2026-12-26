@@ -213,6 +213,63 @@ class Scene:
         self.placed.append((name or model, x, y))
         return self.objects[-1]
 
+    def build(self, kit, plan, x=0.0, y=0.0, turn=0.0, name=None):
+        """A building from the pieces of one recipe (recipes/cabin.py), drawn from above, the front (+x) at the top: a list of lines, one letter for each corner,
+        each side and each square: ["+-+W+", "|. .|", "+-+D+"] is two squares side by side.
+        "+" a post; "-" or "|" a wall, "W" a window, "D" a door; "." a floor under a roof, "," a floor in the open; a space: nothing."""
+        module = self.project.recipe(kit)[1]
+        grid, pieces = getattr(module, "GRID", None), set(getattr(module, "VARIANTS", {}))
+        if not grid:
+            raise SceneError(f"{kit} has no GRID: the metres from one post to the next")
+        wide = max(len(line) for line in plan)
+        rows = [line.ljust(wide) for line in plan]
+        if len(rows) % 2 == 0 or wide % 2 == 0:
+            raise SceneError(f"the plan of {kit} has {len(rows)} lines of {wide} letters: both are odd, corner, side, corner")
+        fits = {(0, 0): "+ ", (0, 1): "-WD ", (1, 0): "|WD ", (1, 1): "., "}
+        for i, line in enumerate(rows):
+            for j, c in enumerate(line):
+                if c not in fits[i % 2, j % 2]:
+                    raise SceneError(f"the plan of {kit}, line {i + 1}, letter {j + 1}: {c!r}, where one of {' '.join(fits[i % 2, j % 2])!r} goes")
+        at = lambda i, j: rows[i][j] if 0 <= i < len(rows) and 0 <= j < wide else " "
+        c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+        todo, squares = [], []                               # (piece, forward, left, turn)
+        for i in range(len(rows)):
+            for j in range(wide):
+                a, b, what = (len(rows) - 1) / 4 * grid - i * grid / 2, (wide - 1) / 4 * grid - j * grid / 2, at(i, j)
+                if i % 2 and j % 2:
+                    if what != " ":
+                        todo.append(("floor", a, b, 0))
+                        squares.append((x + a * c - b * s, y + a * s + b * c))
+                    if what == ".":
+                        todo.append(("roof", a, b, 0))
+                elif i % 2 == j % 2:
+                    if what == "+":
+                        todo.append(("post", a, b, 0))
+                    if {at(i + p, j + q) for p in (-1, 1) for q in (-1, 1)} > {"."}:             # some of the squares round it have a roof, not all
+                        todo.append(("cap", a, b, 0))
+                else:
+                    front, back = (at(i - 1, j), at(i + 1, j)) if j % 2 else (at(i, j - 1), at(i, j + 1))
+                    side = 0 if j % 2 else 90                # the outside of a wall is where there is no floor
+                    if what != " ":
+                        todo.append(({"W": "window", "D": "door"}.get(what, "wall"), a, b, side + 180 * (front != " " and back == " ")))
+                    if (front == ".") != (back == "."):
+                        todo.append(("rim", a, b, side + 180 * (front == ".")))
+        lows = [self.height(p + i * grid / 2, q + j * grid / 2) for p, q in squares for i in (-1, 1) for j in (-1, 1)] or [self.height(x, y)]
+        if max(lows) - min(lows) > .06:
+            raise SceneError(f"the ground is not level under {name or kit}: ground(flat=[({x:g}, {y:g}, {math.hypot(len(rows), wide) * grid / 4 + 1:.0f})])")
+        self.cleared += [(p, q, turn, grid, grid) for p, q in squares]
+        first, base = len(self.objects), max(lows)
+        for piece, a, b, more in todo:
+            if piece != "wall" and piece not in pieces:
+                if piece in ("window", "door"):
+                    raise SceneError(f"{kit} has no {piece}: {', '.join(sorted(pieces))}")
+                continue
+            made = self.put(kit if piece == "wall" else f"{kit}_{piece}", x + a * c - b * s, y + a * s + b * c)
+            made.update(Position=said((a * INCH, b * INCH, 0)), Rotation=said(spin(more)))
+        inside = self.objects[first:]
+        del self.objects[first:]
+        return self.add(name or kit, (x, y, base), turn=spin(turn), children=inside)
+
     def renewed(self, root):
         """An object of a prefab, with identifiers of its own: two of them in one scene must not share any."""
         text = json.dumps(root)

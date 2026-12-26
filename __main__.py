@@ -75,6 +75,7 @@ def build(project, name, full, assets, fresh=False, draw=False, page=False):
 
     import audit
     import compare
+    import joints
     name, _, which = name.partition(":")
     source, module = project.recipe(name)
     values, how = common.variant(module, name, which or None)
@@ -118,10 +119,11 @@ def build(project, name, full, assets, fresh=False, draw=False, page=False):
         info, errors, warnings = audit.audit(out / f"{key}.obj", out / f"{key}_col.obj", how.get("TRIS"), how.get("SIZE"), not how.get("HANGS", False))
         loose, near = audit.attachments(solids)
         forgotten, unlike = audit.planned(how.get("PARTS"), did["solids"], [t for *_, t in solids], colours=not values)
+        apart, uneven = joints.review(project.work / "joints", key, source.stem, did["joints"], triangles, project.recipes())
         lost, faint = audit.markings(did["marks"])
         if did["used"] < .25:
             faint.append(f"the model covers only {did['used']:.0%} of its texture, the rest is lost and details are blurred")
-        bad = report(key, info, errors + loose + forgotten + lost + did["moves"][0], warnings + near + unlike + faint + did["moves"][1])
+        bad = report(key, info, errors + loose + apart + forgotten + lost + did["moves"][0], warnings + near + uneven + unlike + faint + did["moves"][1])
         films = moving(project, key, did["clips"], Path(views))
         renders = {v: Path(views) / f"flat_{v}.png" for v in flats}
         for line in compare.review(project, key, stem, out / f"{key}.obj", renders, picture, full, fresh):
