@@ -1,0 +1,97 @@
+{
+ "weapon_crate": {
+  "tris": 3862,
+  "size": "130 × 52 × 35",
+  "lines": 57
+ },
+ "jerrycan": {
+  "tris": 4312,
+  "size": "35 × 17 × 47",
+  "lines": 70
+ },
+ "jerrycan_rusty": {
+  "tris": 4312,
+  "size": "35 × 17 × 47",
+  "lines": 70
+ },
+ "barrel": {
+  "tris": 7336,
+  "size": "64 × 64 × 88",
+  "lines": 18
+ },
+ "barrel_old": {
+  "tris": 7336,
+  "size": "64 × 64 × 88",
+  "lines": 18
+ },
+ "sandbag_wall": {
+  "tris": 15902,
+  "size": "264 × 49 × 50",
+  "lines": 18
+ },
+ "basket": {
+  "tris": 14956,
+  "size": "43 × 42 × 25",
+  "lines": 9
+ },
+ "covered_crate": {
+  "tris": 6720,
+  "size": "109 × 78 × 56",
+  "lines": 7
+ },
+ "jerrycan_sand": {
+  "tris": 4312,
+  "size": "35 × 17 × 47",
+  "lines": 70
+ },
+ "jerrycan_red": {
+  "tris": 4312,
+  "size": "35 × 17 × 47",
+  "lines": 70
+ },
+ "ammo_box": {
+  "tris": 204,
+  "size": "30 × 15 × 19",
+  "lines": 16
+ },
+ "water_pump": {
+  "tris": 6056,
+  "size": "76 × 50 × 124",
+  "lines": 33
+ },
+ "jerrycan_years_0": {
+  "tris": 4312,
+  "size": "35 × 17 × 47",
+  "lines": 6
+ },
+ "jerrycan_years_1": {
+  "tris": 4312,
+  "size": "35 × 17 × 47",
+  "lines": 6
+ },
+ "jerrycan_years_2": {
+  "tris": 4312,
+  "size": "35 × 17 × 47",
+  "lines": 6
+ },
+ "jerrycan_years_3": {
+  "tris": 4312,
+  "size": "35 × 17 × 47",
+  "lines": 6
+ },
+ "water_pump_green": {
+  "tris": 6056,
+  "size": "76 × 50 × 124",
+  "lines": 33
+ },
+ "chest": {
+  "tris": 4070,
+  "size": "60 × 95 × 54",
+  "lines": 78
+ },
+ "boar": {
+  "tris": 14436,
+  "size": "154 × 45 × 94",
+  "lines": 92
+ }
+}

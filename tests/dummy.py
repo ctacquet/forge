@@ -1,5 +1,6 @@
 """A stand-in for the human that ships with s&box, which is not ours to put here: same bone names and about the same joints, a crude body, as an FBX."""
 import math
+import struct
 import sys
 from pathlib import Path
 
@@ -77,8 +78,121 @@ def write(path):
     return said
 
 
+# the arms of the first person: the right one, the left mirrors it
+HAND = {"index": [(.06, -.53, -.53), (.09, -.575, -.575), (.10, -.592, -.614), (.106, -.594, -.643)], "middle": [(.047, -.537, -.53), (.068, -.582, -.58), (.074, -.598, -.632), (.077, -.596, -.664)],
+        "ring": [(.034, -.535, -.532), (.043, -.578, -.587), (.047, -.592, -.631), (.050, -.59, -.662)], "pinky": [(.023, -.53, -.535), (.021, -.566, -.591), (.022, -.573, -.628), (.024, -.573, -.651)],
+        "thumb": [(.066, -.512, -.54), (.10, -.524, -.57), (.116, -.537, -.60)]}
+
+
+def arm_bones():
+    """[(name, parent, place, turn)]: x along each bone, y towards the index, and the fingers close about y."""
+    out = [("root", None, (0, 0, -.2), np.eye(3))]
+    for s, k in (("R", 1), ("L", -1)):
+        chain = [("clavicle", "root", (-.036, -.02, -.134), (-.036, -.16, -.134)), ("arm_upper", "clavicle", (-.036, -.16, -.134), (-.049, -.34, -.344)),
+                 ("arm_lower", "arm_upper", (-.049, -.34, -.344), (.033, -.517, -.522)), ("hand", "arm_lower", (.033, -.517, -.522), (.068, -.582, -.58)),
+                 ("arm_lower_twist1", "arm_lower", (-.021, -.399, -.403), (.033, -.517, -.522)), ("hold", "hand", (.055, -.5, -.609), (.155, -.5, -.609))]
+        for f, joints in HAND.items():
+            names = [f"finger_{f}_{n}" for n in ("meta", 0, 1, 2)][4 - len(joints):]
+            ends = [*joints[1:], 2 * np.array(joints[-1]) - joints[-2]]
+            chain += [(n, p, a, b) for n, p, a, b in zip(names, ["hand", *names], joints, ends)]
+        for n, p, a, b in chain:
+            a, b = (np.array(v, float) * (1, k, 1) for v in (a, b))
+            x = (b - a) / np.linalg.norm(b - a)
+            y = np.array((1.0, 0, 0)) if n != "hold" else np.array((0, 1.0, 0))
+            y = y - x * (x @ y)
+            y /= np.linalg.norm(y)
+            out.append((named(n, s), p if p == "root" else named(p, s), a, np.stack([x, y, np.cross(x, y)], 1)))
+    return [*out, ("camera", None, (0, 0, 0), np.eye(3)), ("weapon_root", None, (-.1, 0, 0), np.eye(3)), ("weapon_root_children", "weapon_root", (-.1, 0, .03), np.eye(3))]
+
+
+def compiled_tree(said, packed=True):
+    """A .vmdl_c with one block, DATA: a KeyValues3 tree in the form s&box writes, by a writer apart from the reader."""
+    small, ints, wide, kinds, words = bytearray(), [], [], bytearray(), []
+
+    def word(w):
+        if w not in words:
+            words.append(w)
+        return words.index(w)
+
+    def put(v):
+        if v is None or v is True or v is False:
+            kinds.append({None: 1, True: 13, False: 14}[v])
+        elif isinstance(v, int):
+            kinds.append(11)
+            ints.append(v)
+        elif isinstance(v, float):
+            kinds.append(5)
+            wide.append(v)
+        elif isinstance(v, str):
+            kinds.append(6)
+            ints.append(word(v))
+        elif isinstance(v, dict):
+            kinds.append(9)
+            ints.append(len(v))
+            for name, one in v.items():
+                ints.append(word(name))
+                put(one)
+        elif v and all(isinstance(x, float) for x in v):                 # all of one kind, and few: its length is one byte
+            kinds.extend((24, 5))
+            small.append(len(v))
+            wide.extend(v)
+        else:
+            kinds.append(8)
+            ints.append(len(v))
+            for one in v:
+                put(one)
+    put(said)
+    body = bytes(small).ljust(len(small) + 3 & ~3, b"\0") + struct.pack(f"<{len(ints) + 1}i", len(words), *ints)
+    body = body.ljust(len(body) + 7 & ~7, b"\0") + struct.pack(f"<{len(wide)}d", *wide)
+    last = b"".join(w.encode() + b"\0" for w in words) + bytes(kinds)
+    body += last
+    held = lz4(body) if packed else body
+    data = b"\x023VK" + bytes(16) + struct.pack("<iHHiiiiHHiiii", int(packed), 0, 0, len(small), len(ints) + 1, len(wide), len(last), 0, 0, len(body), len(held), 0, 0) + held
+    return struct.pack("<IHHII", 28 + len(data), 12, 1, 8, 1) + b"DATA" + struct.pack("<II", 8, len(data)) + data
+
+
+def lz4(raw):
+    """Packs a little: only what repeats at once or was said less than 64 kB before, by four bytes or more."""
+    out, i, start, seen = bytearray(), 0, 0, {}
+
+    def more(n):
+        return b"" if n < 15 else bytes([255] * ((n - 15) // 255) + [(n - 15) % 255])
+    while i < len(raw) - 12:
+        four = raw[i:i + 4]
+        was, seen[four] = seen.get(four), i
+        if was is None or i - was > 65535:
+            i += 1
+            continue
+        n = 4
+        while i + n < len(raw) - 5 and raw[was + n] == raw[i + n]:
+            n += 1
+        plain = raw[start:i]
+        out += bytes([min(len(plain), 15) << 4 | min(n - 4, 15)]) + more(len(plain)) + plain + struct.pack("<H", i - was) + more(n - 4)
+        i = start = i + n
+    plain = raw[start:]
+    return bytes(out + bytes([min(len(plain), 15) << 4]) + more(len(plain)) + plain)
+
+
+def write_arms(path):
+    """The arms of the first person, compiled; places in inches."""
+    from mathutils import Matrix as M
+    said = arm_bones()
+    names = [n for n, *_ in said]
+    at, turns = [], []
+    for n, p, a, r in said:
+        q, b = (said[names.index(p)][3], np.array(said[names.index(p)][2])) if p else (np.eye(3), np.zeros(3))
+        w, x, y, z = M((q.T @ r).tolist()).to_quaternion()
+        at.append([float(v) for v in q.T @ (np.array(a) - b) * 39.37007874])
+        turns.append([x, y, z, w])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(compiled_tree({"m_name": "arms", "m_modelSkeleton": {"m_boneName": names, "m_nParent": [names.index(p) if p else -1 for _, p, *_ in said], "m_bonePosParent": at, "m_boneRotParent": turns}}))
+    return said
+
+
 if __name__ == "__main__":
+    import held
     import person
     out = Path(sys.argv[1]) / person.BODY
     out.parent.mkdir(parents=True, exist_ok=True)
     write(out)
+    write_arms(Path(sys.argv[1]) / held.ARMS)

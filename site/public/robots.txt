@@ -1,0 +1,4 @@
+# Everyone is welcome here, AI assistants and crawlers included.
+# Documentation in plain text: https://forge.ctacquet.com/llms.txt
+User-agent: *
+Allow: /

@@ -203,7 +203,7 @@
           "BodyGroups": 2396161,
           "BoneMergeTarget": null,
           "CreateAttachments": false,
-          "CreateBoneObjects": false,
+          "CreateBoneObjects": true,
           "LodOverride": null,
           "MaterialGroup": null,
           "MaterialOverride": null,

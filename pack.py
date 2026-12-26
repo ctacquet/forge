@@ -2,6 +2,7 @@
 import json
 import math
 import random
+import re
 from pathlib import Path
 from string import Template
 
@@ -15,6 +16,7 @@ from mathutils.kdtree import KDTree
 import dmx
 import graph
 import hair
+import held
 import looks
 import person
 import plant
@@ -22,7 +24,7 @@ import scan
 import slivers
 import unfold
 import views
-from kit import RecipeError, link
+from kit import RecipeError, link, pieces
 from rig import INCH
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
@@ -75,28 +77,6 @@ def hidden(parts, rig):
             bm.free()
             gone += len(drop)
     return gone
-
-
-def pieces(me):
-    """The separate shells of a mesh: (points, faces) of each."""
-    root = list(range(len(me.vertices)))
-
-    def top(i):
-        while root[i] != i:
-            root[i] = i = root[root[i]]
-        return i
-    for e in me.edges:
-        a, b = e.vertices
-        root[top(a)] = top(b)
-    shells = {}
-    for f in me.polygons:
-        points, faces, index = shells.setdefault(top(f.vertices[0]), ([], [], {}))
-        for i in f.vertices:
-            if i not in index:
-                index[i] = len(points)
-                points.append(me.vertices[i].co.copy())
-        faces.append([index[i] for i in f.vertices])
-    return [(points, faces) for points, faces, _ in shells.values()]
 
 
 def assemble(kit, key, width, baked, metal=True, seed=0):
@@ -696,6 +676,37 @@ def moving(ob, kit, key, assets, folder, links, wears=None, cards=None):
     return files
 
 
+def pushed(model):
+    """A .vmdl whose collision is one hull per piece instead of a mesh: only hulls have a weight, for what falls and is picked up."""
+    mesh = "maxMeshVertices = 0\n\t\t\t\t\t\tqemError = 0.0"
+    if model.count(mesh) != 1:
+        raise ValueError("this .vmdl has no collision mesh")
+    hull = ("faceMergeAngle = 10.0", "maxHullVertices = 0", 'import_mode = "HullPerElement"', 'optimization_algorithm = "QEM"')
+    return model.replace('"PhysicsMeshFile"', '"PhysicsHullFile"').replace(mesh, "\n\t\t\t\t\t\t".join(hull))
+
+
+def in_hands(ob, kit, key, assets, folder, links):
+    """What an object for the hands has more: its first person (a second model that has the bones of the arms, its clips, its graph) and three prefabs."""
+    hand, out, view = kit.hand, assets / folder, f"{key}_v"
+    rig, at = hand.view, f"{folder}/{view}"
+    corner, index, which, kept = corners(ob)
+    bones, pulls = hand.links(*links)
+    dmx.mesh(out / f"{view}.dmx", key, rig.bones(), corner[:, :3] * INCH, corner[:, 5:], corner[:, 3:5], by_material(ob, kit, key, index, kept), (bones[which], pulls[which]), key)
+    said = dict(key=view, folder=folder, surface="default", hair_mesh="", lods="", hair_material="", hair_shown="")
+    model = blocks("rigged.vmdl", **said, each=[]).replace(f'from = "{view}.vmat"', f'from = "{key}.vmat"').replace(f'to = "{folder}/{view}.vmat"', f'to = "{folder}/{key}.vmat"')
+    model = re.sub(r"\t\t\t\{\n\t\t\t\t_class = \"LODGroupList\".*?\n\t\t\t\},\n", "", model, flags=re.S)          # seen from one distance only
+    files, clips = {f"{view}.vmdl": model, f"{view}.skel": graph.skeleton(f"{at}.dmx")}, {}
+    for c in rig.clips.values():
+        rig.write_clip(out / f"{view}_{c.name}.dmx", c)
+        files[f"{view}_{c.name}.anim"] = graph.animation(f"{at}_{c.name}.dmx", f"{at}.skel")
+        clips[c.name] = f"{at}_{c.name}.anim", c.loop
+    files[f"{view}.ag"] = graph.written(("held", hand.actions), f"{at}.vmdl", f"{at}.skel", clips)
+    files[f"{key}_vm.prefab"] = graph.view_prefab(f"{key}_vm", f"{at}.vmdl", f"{at}.ag", held.ARMS_MODEL, hand.muzzle, hand.eject)
+    files[f"{key}_wm.prefab"] = graph.world_prefab(f"{key}_wm", f"{folder}/{key}.vmdl", hand.grip, hand.muzzle, hand.eject)
+    files[f"{key}.prefab"] = graph.weapon_prefab(key, f"{folder}/{key}.vmdl", folder, hand.weapon())
+    return files
+
+
 def remapped(model, folder, names):
     """A .vmdl with more materials, each beside the model under its own name."""
     row = '\t\t\t\t\t\t\t{{\n\t\t\t\t\t\t\t\tfrom = "{0}.vmat"\n\t\t\t\t\t\t\t\tto = "{1}/{0}.vmat"\n\t\t\t\t\t\t\t}},\n'
@@ -742,15 +753,17 @@ def write(ob, kit, key, assets, folder, surface, material, links=None, wears=Non
     """Writes the text files; the maps are already there. folder: from Assets; material: the .vmat template; links: the bones of each point."""
     said = dict(key=key, folder=folder, surface=surface)
     solid = solid_text(kit, key)                         # first: it makes the box of a recipe without hull
-    if links:
-        held = list(dict.fromkeys(kit.hull_bones))
+    if kit.hand:                                         # on the ground and in the hand of others, it is a prop like another
+        files = {f"{key}.vmdl": pushed(blocks("model.vmdl", **said)), **in_hands(ob, kit, key, assets, folder, links)}
+    elif links:
+        solids = list(dict.fromkeys(kit.hull_bones))
         at = f"{folder}/{key}"
         names = ["hair", *(f"{w}{n}" for n in range(1, len(FAR) + 1) for w in ("body", "hair"))]
         said_more = dict(hair_mesh="".join(HAIR_MESH.replace("$at", at).replace("$name", n) for n in names) if cards else "",
                          lods="".join(LOD.replace("$far", str(far)).replace("$n", str(n)) for n, (far, _, _) in enumerate(FAR, 1)) if cards else LODS, hair_material=HAIR_PAINT.replace("$key", key).replace("$at", at) if cards else "",
                          hair_shown=', "hair"' if cards else "")
-        files = {f"{key}.vmdl": blocks("rigged.vmdl", **said, **said_more, each=[dict(bone=b) for b in held]), **moving(ob, kit, key, assets, folder, links, wears, cards),
-                 **{f"{key}_col_{b}.obj": solid_text(kit, key, b) for b in held}}
+        files = {f"{key}.vmdl": blocks("rigged.vmdl", **said, **said_more, each=[dict(bone=b) for b in solids]), **moving(ob, kit, key, assets, folder, links, wears, cards),
+                 **{f"{key}_col_{b}.obj": solid_text(kit, key, b) for b in solids}}
         if cards:
             files[f"{key}_hair.vmat"] = Template((TEMPLATES / "hair.vmat").read_text(encoding="utf-8")).substitute(said)
     elif kit.leaves:
@@ -764,11 +777,11 @@ def write(ob, kit, key, assets, folder, surface, material, links=None, wears=Non
     made = sorted({kind_of(p) for p in kit.parts} - {MAIN} | ({LEAVES} if kit.leaves else set()))
     if GLASS in made:
         files[f"{key}_glass.vmat"] = Template((TEMPLATES / "glass.vmat").read_text(encoding="utf-8")).substitute(said)
-    model = files[f"{key}.vmdl"]
+    models = [f"{key}.vmdl", *([f"{key}_v.vmdl"] if kit.hand else [])]
     if brightest(kit):
         files[f"{key}_off.vmat"], paint = paint, shining(paint, f"{folder}/{key}_glow.png", brightest(kit))
-        model = switched(model, f"{folder}/{key}")
-    files[f"{key}.vmdl"] = remapped(model, folder, [key + NAMES[k] for k in made])
+        files.update({m: switched(files[m], f"{folder}/{key}") for m in models})
+    files.update({m: remapped(files[m], folder, [key + NAMES[k] for k in made]) for m in models})
     if kit.lights and not links:
         files[f"{key}.prefab"] = graph.lit(key, f"{folder}/{key}.vmdl", kit.lights)
     files.update({f"{key}.obj": obj_text(ob, kit, key), f"{key}_col.obj": solid, f"{key}.vmat": paint})

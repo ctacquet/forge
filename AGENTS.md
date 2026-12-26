@@ -10,6 +10,7 @@ This page is enough for an object built from parts (crate, can, barrel, furnitur
 | `scan` | a statue, a rock, a trophy: a finished model from elsewhere made into a prop, Tripo (optional, paid) to generate it, SkinTokens (optional, free) to find the joints of one that moves |
 | `characters` | a robot or a creature with its own skeleton: any number of legs, arms, wheels; walks, runs, falls, playable |
 | `clothes` | a garment or a gesture for the s&box human |
+| `held` | a weapon, a tool, a flask: what a player holds, with both hands and its movements |
 | `building` | walls, windows, doors, floors that fit together on a grid, and a building from its plan |
 | `plants` | a tree, a fir, a bush, moved by the wind |
 | `scenes` | a whole place to walk in |
@@ -17,7 +18,7 @@ This page is enough for an object built from parts (crate, can, barrel, furnitur
 | `settings` | `forge.json`: folder, prefix, your own shader |
 | `bevel`, `sweep`, `mark`... | one function: its arguments and what it does. Ask this rather than reading the code |
 
-It does not make human bodies (only clothes and gestures for the one of s&box) or held weapons: say so rather than trying. `README.md` is the same in French, for people: no need to read it.
+It does not make human bodies (only clothes and gestures for the one of s&box): say so rather than trying. `README.md` is the same in French, for people: no need to read it.
 
 ## Install
 

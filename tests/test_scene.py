@@ -52,6 +52,14 @@ class Scenes(unittest.TestCase):
         self.assertIn("robot.vmdl", said)
         self.assertNotIn(root["__guid"], said)           # a second one in the scene is another object
 
+    def test_in_the_hands(self):
+        """A player is given what it holds by its prefab; what is not made yet is said."""
+        root = self.s.player(0, 0, third=False, holds=("lamp", "axe"))
+        given = next(c for c in root["Components"] if c["__type"] == "Sandbox.BaseInventoryComponent")
+        self.assertEqual([i["prefab"].rsplit("/", 1)[1] for i in given["StartingItems"]], ["lamp.prefab", "axe.prefab"])
+        self.assertTrue(given["UsesLoadout"])
+        self.assertLessEqual({"lamp", "axe"}, set(self.s.missing) | ({"lamp", "axe"} if not self.s.project.assets else set()))
+
     def test_flat_places_are_level(self):
         land = scene.Ground(60, 1.5, 5, [(5, 5, 3)], 1)
         x, y = 5 + 2.9 * np.cos(np.arange(8)), 5 + 2.9 * np.sin(np.arange(8))
