@@ -1,7 +1,7 @@
 # Le site de Forge sbox
 
 `public/` est le site, en fichiers simples : pas de construction. Pour le voir : `python -m http.server -d site/public`, puis http://localhost:8000.
-En ligne : https://forge.ctacquet.com (Cloudflare Pages, projet `forge-sbox`). Chaque envoi sur la branche `site` met le site à jour ; dossier de sortie `site/public`, aucune commande de construction.
+En ligne : https://forge.ctacquet.com (Cloudflare Pages, projet `forge-sbox`). Chaque envoi sur `main` met le site à jour ; dossier de sortie `site/public`, aucune commande de construction.
 
 - `public/index.html` : la page, en anglais ; `public/fr.js` : la même en français, une entrée par `data-t` ou `data-tl`. Les textes des boutons et des étapes sont par paires [anglais, français] dans `app.js` et `glyphs.js`.
 - `public/story.js` : la pompe qui se construit, entièrement calculée à partir d'un temps en secondes.
