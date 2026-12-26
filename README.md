@@ -88,7 +88,7 @@ f.part(f.scan("lion.glb", 1.30, tris=4500, turn=90), "scan", name="lion", on="gr
 
 - **L'installer** : `skintokens install D:/skintokens`, hors du projet. Il faut une carte NVIDIA (essayé avec 16 Go de mémoire, il en prend environ 5), 25 Go libres pendant l'installation, 10 ensuite, et les programmes `git` et [`uv`](https://docs.astral.sh/uv/). Tout reste dans ce dossier : l'effacer désinstalle. Relancer la commande après une coupure reprend où elle en était. `skintokens no` : l'IA n'en parle plus.
 - **S'en servir** : `bones boar.glb 1.54 90`, avec le même fichier, la même taille et le même `turn` que dans `f.scan`. Le programme tire au hasard : quatre squelettes sont faits, le meilleur est gardé, en cinq à dix minutes. Il affiche les lignes de la recette (`quadruped` pour un quadrupède, sinon `creature`) et une image, `.forge/boar_bones.png`, où vérifier que chaque articulation est bien dans son membre.
-- **Ce qu'il ne fait pas** : le squelette, les poids et les animations restent ceux de Forge sbox. Essayé sur un sanglier, une girafe, une machine à six pattes et un robot : bon pour les animaux ; une machine construite en pièces a déjà ses axes exacts dans sa recette.
+- **Ce qu'il ne fait pas** : le squelette, les poids et les animations restent ceux de Forge sbox. Essayé sur deux sangliers, une girafe (à relancer une fois sur deux), une machine à six pattes et un robot : bon pour les animaux ; une machine construite en pièces a déjà ses axes exacts dans sa recette.
 
 ## Règles apprises
 

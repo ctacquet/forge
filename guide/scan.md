@@ -52,6 +52,6 @@ Measure the joints on the scan itself (or let SkinTokens propose them, below), f
 3. It prints the lines of the recipe: `f.quadruped` for four legs and a head, else `f.creature` with its legs and arms (`help characters`). **Open the picture it names**: every joint must be inside its limb, the hips over the hind legs, the nose at the tip of the snout. It is a proposal: correct what is off.
 4. `look`, and the clips from the side.
 
-Tried on a boar, a giraffe, a six-legged machine and a robot. Good for animals; for a machine, the joints of a recipe built from parts are exact and better. It finds ears and jaws too, but Forge sbox does not move them. A model with a skeleton already, or that does not stand on separate legs, is not for it.
+Tried on two boars (nearly every skeleton drawn is good), a giraffe (one in two: run it again if the picture is wrong), a six-legged machine and a robot. The head's joint may be a few centimetres too far back: compare it with the base of the ears. Good for animals; for a machine, the joints of a recipe built from parts are exact and better. It finds ears and jaws too, but Forge sbox does not move them. A model with a skeleton already, or that does not stand on separate legs, is not for it.
 
 Before a model goes in a published game, the person checks that their Tripo plan allows commercial use. The same goes for the licence of any other downloaded model.

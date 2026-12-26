@@ -18,7 +18,8 @@ CHANGES = [("src/model/tokenrig.py", 'attn_implementation="flash_attention_2"', 
            ("src/server/spec.py", '_attn_implementation="flash_attention_2"', '_attn_implementation="sdpa"'),
            ("src/server/spec.py", 'BPY_SERVER = f"http://localhost:', 'BPY_SERVER = f"http://127.0.0.1:'),
            ("src/server/bpy_server.py", "host='0.0.0.0'", "host='127.0.0.1'"),
-           ("demo.py", "num_workers=1", "num_workers=0")]
+           ("demo.py", "num_workers=1", "num_workers=0"),
+           ("demo.py", "def wait_for_bpy_server(timeout=30)", "def wait_for_bpy_server(timeout=180)")]      # half a minute is short for a busy disk
 ATTENTION = '''"""Stands in for flash-attn: same call, done by PyTorch."""
 from torch.nn.functional import scaled_dot_product_attention
 
