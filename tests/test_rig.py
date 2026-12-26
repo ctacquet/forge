@@ -253,6 +253,7 @@ class Beasts(unittest.TestCase):
         self.b.death()
         falls, pace = self.rig.clips["death_run"], self.b.speeds["run"]
         t = np.arange(0, .2, 1 / rig.RATE)
+        self.assertAlmostEqual(fall.JOIN * rig.RATE % 1, 0, msg="between two frames of the fall, the body leaps at the end of the mix")
         ahead = np.array([falls.pose(x / falls.seconds)["body"][1][0] * min(1, x / fall.JOIN) for x in t])
         going = np.diff(ahead) * rig.RATE
         self.assertGreater(going.min(), .4 * pace)

@@ -28,7 +28,7 @@ RUNNING = dict(
           ("thigh", .2, .6, (0, -45, 0), 90), ("shin", .2, .6, (0, 70, 0), 70), ("foot", .2, .6, (0, -45, 0), 30),
           ("thigh_l", 1.15, 1.5, (0, 4, 0), 22), ("shin_l", 1.15, 1.5, (0, 22, 0), 14), ("thigh_l", 1.45, 1.9, (0, -20, 0), 22), ("shin_l", 1.45, 1.9, (0, 45, 0), 14)],
     pushes=[("chest", 0, .07, (0, -800, -500)), ("hips", .05, .15, (0, -480, 0))] + [(b, .03, .15, (0, 110, 0)) for b in HOOVES])
-JOIN = .12                      # seconds the game takes to go from the run to the fall
+JOIN = 4 / 30                    # seconds the game takes to go from the run to the fall
 EASE = .15                      # the last part of a fall, over which it comes to a stop
 # which way each joint bends, in degrees from standing still about x (sideways), y (a leg: back; the head: down) and z; the muscles that hold it, in Nm per radian
 STOPS = {"hips": ((-9, 9), (-10, 14), (-12, 12)), "chest": ((-9, 9), (-12, 12), (-12, 12)), "neck": ((-16, 16), (-28, 30), (-26, 26)), "head": ((-16, 16), (-24, 30), (-24, 24)),
