@@ -291,7 +291,7 @@ def bones(project, words):
         wrong = skeleton.ready(home)
         if wrong:
             raise skeleton.SkeletonError(f"{wrong}: `skintokens install {home}` repairs it")
-        print("SkinTokens looks for the joints: 1 to 6 minutes", flush=True)
+        print("SkinTokens draws four skeletons, the best is kept: 5 to 10 minutes", flush=True)
         many, lines, notes = skeleton.propose(home, blender(), source, size, turn, picture)
     except skeleton.SkeletonError as e:
         print(f"FAIL {source.stem}: {e}")

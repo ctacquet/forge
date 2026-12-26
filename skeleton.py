@@ -106,15 +106,23 @@ def install(home):
     return home
 
 
-def find(home, model, out):
-    """Runs SkinTokens on a plain glb: 1 to 6 minutes."""
+def find(home, model, into, draws):
+    """Runs SkinTokens on a plain glb, several times in one go: it draws at random, and one skeleton in a few is poor. The files it wrote in `into`."""
+    models = Path(into) / "asked"
+    models.mkdir(parents=True)
+    for k in range(draws):
+        shutil.copy(model, models / f"{k + 1}.glb")
+    out = Path(into) / "found"
     try:
-        run = subprocess.run([str(python(home)), "demo.py", "--input", str(model), "--output", str(out), "--use_transfer"], cwd=Path(home) / "repo", env=around(home),
-                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1200)
+        run = subprocess.run([str(python(home)), "demo.py", "--input", str(models), "--output", str(out), "--use_transfer"], cwd=Path(home) / "repo", env=around(home),
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600 + 600 * draws)
+        said = run.stdout + run.stderr
     except subprocess.TimeoutExpired:
-        raise SkeletonError("SkinTokens has not finished after 20 minutes: is the graphics card busy with a game or the editor?") from None
-    if not Path(out).exists():
-        raise SkeletonError(f"SkinTokens stopped\n{(run.stdout + run.stderr)[-2500:]}")
+        said = "it had not finished: is the graphics card busy with a game or the editor?"
+    files = sorted(out.rglob("*.glb"))
+    if not files:
+        raise SkeletonError(f"SkinTokens stopped\n{said[-2500:]}")
+    return files
 
 
 # ---- what it found
@@ -173,15 +181,13 @@ class Limb:
         self.tip = self.at[-1]
         self.y = float(self.at[:, 1].mean())
 
-    def leg(self):
-        """(top, middle, ankle, sole), or more joints between; and whether it ends flat."""
-        at, tall = self.at, self.at[-3:, 2].max()
-        foot = self.found.skin(self.bones[-2:])
-        low = foot[foot[:, 2] < foot[:, 2].min() + .03 * tall]
-        sole = np.array([*(low[:, :2].min(0) + low[:, :2].max(0)) / 2, 0])
-        ends = at[-1, 2] < .2 * self.found.at[self.bones[0], 2]                  # its last bone is the foot itself, else the ankle
-        up = at[:-1] if ends else at
-        return [*up[-3:], sole]
+    def leg(self, front=False):
+        """[top, middle, ankle, sole]: hip, knee and hock, or, for a front leg, shoulder, elbow and wrist. The bones of the foot are left to its sole."""
+        at = self.at[:-1] if len(self.at) > 3 and self.at[-1, 2] < .2 * self.at[0, 2] else self.at
+        at = at[1:4] if front and len(at) > 3 else at[:3]                       # before the shoulder comes its blade
+        foot = self.found.skin(self.found.under(self.bones[-2]))
+        low = foot[foot[:, 2] < foot[:, 2].min() + .03 * at[:, 2].max()]
+        return [*at, np.array([*(low[:, :2].min(0) + low[:, :2].max(0)) / 2, 0])]
 
 
 def limbs(found):
@@ -210,14 +216,47 @@ def limbs(found):
             break
     out = []
     for i in trunk:
-        for j in found.kids[i]:
-            if j in trunk:
-                continue
+        grow = [j for j in found.kids[i] if j not in trunk]
+        for j in grow:
             chain = [j]
-            while len(found.kids[chain[-1]]) == 1:
+            while len(found.kids[chain[-1]]) == 1 and (abs(found.at[j, 1]) > wide or abs(found.at[found.kids[chain[-1]][0], 1]) < wide):
                 chain.append(found.kids[chain[-1]][0])
-            out.append((i, Limb(found, chain)))
+            if abs(found.at[j, 1]) < wide and any(abs(found.at[k, 1]) > wide for k in whole[j]):
+                grow += found.kids[chain[-1]]                                   # a pelvis: what it carries counts, not the bone itself
+            else:
+                out.append((i, Limb(found, chain)))
     return trunk, out
+
+
+def spine(found, front, rump):
+    """From the tail to the head, along the middle: (the bones behind the front legs, those ahead of them, the tail). front: the bone these legs grow on; rump: x that the tail is behind.
+    The skeleton may start anywhere, and hang the hind legs on a bone of its own."""
+    tall = found.points[:, 2].max()
+    middle = {i for i in range(len(found.up)) if abs(found.at[i, 1]) < .02 * tall}
+    way, line = {front: []}, [front]                                            # each one's way back to the front legs
+    for i in line:
+        for j in [*found.kids[i], found.up[i]]:
+            if j in middle and j not in way:
+                way[j] = [*way[i], j]
+                line.append(j)
+    ends = [i for i in line if i != front]
+    share = np.bincount(found.lead, minlength=len(found.up)) / len(found.lead)
+    x = found.at[:, 0]
+    before = [i for i in ends if x[way[i][0]] > x[front] and x[i] > x[front]]
+    if not before:
+        return [], [], []
+    ears = [i for i in before if any(k not in middle for k in found.kids[i])]
+    heads = ears or [i for i in before if share[i] > .02] or before
+    ahead = way[max(heads, key=lambda i: (len(way[i]), x[i]))]
+    behind = [i for i in ends if x[i] < x[front]]
+    last = way[min(behind, key=lambda i: x[i])] if behind else []
+
+    def thin(i):
+        """A tail, not a rump: what it leads is narrow."""
+        skin = found.skin([i])
+        return not len(skin) or np.quantile(np.abs(skin[:, 1]), .8) < .065 * tall
+    n = next((k for k, i in enumerate(last) if x[i] < rump and thin(i)), len(last))
+    return [front, *last[:n]][::-1], ahead, last[n:]
 
 
 def pairs(some, tall):
@@ -263,35 +302,36 @@ def suggest(found):
     notes = [f"a leg without its mirror, near {said(l.at[0])}: left out" for _, l in lone]
     if not legs:
         raise SkeletonError("no pair of legs in what SkinTokens found: is the front of the model at +x (turn), and does it stand on its feet?")
-    head = trunk[-1]
-    if len(legs) == 2 and long > .8 * tall * .7 and legs[0][0][1].at[-1][0] - legs[1][0][1].at[-1][0] > .2 * long and trunk.index(legs[0][0][0]) < len(trunk) - 1:
-        return four(found, trunk, legs, rest, head, tall, long, notes)
-    return other(found, trunk, legs, rest, head, tall, notes)
+    if len(legs) == 2 and legs[0][0][1].at[-1][0] - legs[1][0][1].at[-1][0] > .2 * long:
+        on = found.up[legs[0][0][1].bones[0]]
+        behind, ahead, tail = spine(found, on, np.mean([l.at[0][0] for _, l in legs[1]]) - .03 * long)
+        if ahead:
+            return four(found, behind, ahead, tail, legs, tall, long, notes)
+    return other(found, trunk, legs, rest, trunk[-1], tall, notes)
 
 
-def four(found, trunk, legs, rest, head, tall, long, notes):
+def four(found, behind, ahead, tail, legs, tall, long, notes):
     """The joints of f.quadruped."""
-    (_, fl), (_, fr) = legs[0]
-    (_, hl), (_, hr) = legs[1]
-    front, hind = (fl.leg(), fr.leg()), (hl.leg(), hr.leg())
-    after = trunk[trunk.index(legs[0][0][0]) + 1:]
-    neck, head = flat(found.at[after[0]]), flat(found.at[head])
-    if len(after) < 2:
-        neck = (flat(found.at[trunk[trunk.index(after[0]) - 1]]) + head) / 2
+    front, hind = (tuple(l.leg(k == 0) for _, l in pair) for k, pair in enumerate(legs))
+    if any(len(p) < 4 for p in (*front, *hind)):
+        raise SkeletonError("a leg with fewer than three joints in what SkinTokens found")
+    neck, head = flat(found.at[ahead[0]]), flat(found.at[ahead[-1]])
+    if len(ahead) < 2:
+        neck = (flat(found.at[behind[-1]]) + head) / 2
         notes.append("the neck is a guess: no joint of its own was found")
     over = float(np.mean([p[1][0] for p in front]))                             # the elbow is under the end of the spine
     chest = np.array([min(over, neck[0] - .05 * long), 0, 0])
     hips = np.array([np.mean([p[0][0] for p in hind]), 0, 0])
-    x, z = zip(*sorted((found.at[i][0], found.at[i][2]) for i in trunk))
+    x, z = zip(*sorted((found.at[i][0], found.at[i][2]) for i in behind + ahead))
     chest[2], hips[2] = np.interp(chest[0], x, z), np.interp(hips[0], x, z)
-    face = found.skin(found.under(trunk[-1]))
+    face = found.points[found.points[:, 0] > chest[0]]
     tip = face[face[:, 0] > face[:, 0].max() - .02 * long]
     nose = np.array([tip[:, 0].mean(), 0, tip[:, 2].mean()])
-    behind = [l for i, l in rest if abs(l.y) <= .02 * tall and l.at[-1][0] < hips[0] and len(l.bones) > 1]
-    if behind:
-        tail = max(behind, key=lambda l: len(l.bones))
-        ends = found.skin(tail.bones[-2:])
-        tail = (flat(tail.at[0]), flat(ends[ends[:, 2].argmin()]) if len(ends) else flat(tail.at[-1]))
+    if tail:
+        base = flat(found.at[tail[0]])
+        ends = found.skin(tail)
+        ends = ends[np.abs(ends[:, 1]) < .05 * tall]                            # not what it took of a leg
+        tail = (base, flat(ends[np.linalg.norm(ends - base, axis=1).argmax()] if len(ends) else found.at[tail[-1]]))
     else:
         back = float(found.points[:, 0].min())
         tail = (np.array([back, 0, hips[2]]), np.array([back - .01, 0, hips[2] - .1 * tall]))
@@ -395,17 +435,43 @@ def picture(found, joints, file, size=620):
     whole.save(file)
 
 
-def propose(home, blender, source, size, turn, picture_at):
+def agreed(tries):
+    """Which of several proposals to keep: a four-legged animal first, then the most legs, then the most usual joints, and among those that have them the one nearest
+    to all the others. tries: [(lines, joints, notes)]."""
+    def kind(t):
+        return tuple((n, len(p)) for n, p in sorted(t[1].items()))
+    kinds = [kind(t) for t in tries]
+
+    def worth(i):
+        legs = sum(n.endswith(("left", "right")) and not n.startswith("arm") for n in tries[i][1])
+        return "f.quadruped" in tries[i][0][0], legs, kinds.count(kinds[i])
+    best = max(range(len(tries)), key=worth)
+    same = [i for i, k in enumerate(kinds) if k == kinds[best]]
+    at = np.array([np.concatenate([np.array(tries[i][1][n]) for n, _ in kinds[best]]) for i in same])
+    return same[int(np.linalg.norm(at - np.median(at, axis=0), axis=2).sum(1).argmin())], len(same)
+
+
+def propose(home, blender, source, size, turn, picture_at, draws=4):
     """What `bones` prints for a model."""
     with tempfile.TemporaryDirectory() as folder:
-        plain, out = Path(folder) / "model.glb", Path(folder) / "found.glb"
+        plain = Path(folder) / "model.glb"
         job = json.dumps(dict(source=str(source), size=size, turn=turn, out=str(plain)))
         run = subprocess.run([*blender, str(Path(__file__).with_name("plain.py")), "--", job], capture_output=True, text=True, encoding="utf-8", errors="replace")
         if not plain.exists():
             raise SkeletonError(f"Blender could not read it\n{(run.stdout + run.stderr)[-1500:]}")
-        find(home, plain, out)
-        found = read(out)
-    lines, joints, notes = suggest(found)
+        skeletons = [read(p) for p in find(home, plain, folder, draws)]
+    tries, wrong = [], None
+    for f in skeletons:
+        try:
+            tries.append((f, suggest(f)))
+        except SkeletonError as e:
+            wrong = e
+    if not tries:
+        raise wrong
+    kept, alike = agreed([t for _, t in tries])
+    found, (lines, joints, notes) = tries[kept]
+    if alike * 2 <= len(skeletons):
+        notes = [f"only {alike} of the {len(skeletons)} skeletons drawn give these joints: look twice", *notes]
     lines = [line.replace("SCAN", f'f.scan("{Path(source).name}", {size:g}' + (f", turn={turn:g})" if turn else ")")) for line in lines]
     picture(found, joints, picture_at)
     return len(found.up), lines, notes

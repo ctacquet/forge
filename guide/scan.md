@@ -48,7 +48,7 @@ Measure the joints on the scan itself (or let SkinTokens propose them, below), f
 **Finding the joints: SkinTokens is optional.** It is a free program (MIT) that looks at a finished model and says where its joints are. It runs on the person's own computer, sends nothing, and only saves the measuring: the skeleton, the weights and the movements stay those of Forge sbox.
 
 1. Run `skintokens`. "Not asked yet": the first time a finished model has to move, ask the person once, saying what it takes: an NVIDIA card (tried with 16 GB of memory, it uses about 5), 25 GB free to install, 10 GB kept, all in one folder that can be deleted. Then `skintokens install FOLDER` (outside the project; it needs `git` and `uv`, downloads several gigabytes, and goes on where it stopped if started again), or `skintokens no`: do not mention it again, and measure by hand.
-2. `bones boar.glb 1.54 90`: the file in `forge/ref/`, its longest side and its turn, as in `f.scan`. One to six minutes, with the card free: neither a game nor the s&box editor at the same time if it is short of memory.
+2. `bones boar.glb 1.54 90`: the file in `forge/ref/`, its longest side and its turn, as in `f.scan`. It draws at random: four skeletons are made, and the best is kept. Five to ten minutes, with the card free: neither a game nor the s&box editor at the same time if it is short of memory.
 3. It prints the lines of the recipe: `f.quadruped` for four legs and a head, else `f.creature` with its legs and arms (`help characters`). **Open the picture it names**: every joint must be inside its limb, the hips over the hind legs, the nose at the tip of the snout. It is a proposal: correct what is off.
 4. `look`, and the clips from the side.
 

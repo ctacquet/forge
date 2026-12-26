@@ -62,6 +62,30 @@ class Skeleton(unittest.TestCase):
         exec("\n".join(lines[:-1]), {"f": Kit()}, made)
         self.assertIn("thigh_l", made["b"].bones)
 
+    def test_four_legs_otherwise(self):
+        """What it drew other times on the same boar: a pelvis that carries the hind legs, a foot of several bones, the skeleton started elsewhere, the head carried low."""
+        plain = skeleton.suggest(found(BOAR, [(5, (.75, 0, .47))]))[1]
+        pelvis = [*BOAR, (0, (-.46, 0, .64))]
+        pelvis[20], pelvis[24], pelvis[28] = (32, BOAR[20][1]), (32, BOAR[24][1]), (32, BOAR[28][1])
+        toes = [*BOAR, (14, (.16, .12, .03)), (19, (.16, -.12, .03)), (23, (-.57, .14, .03)), (27, (-.48, -.14, .03))]
+        low = [*BOAR]
+        low[5:10] = [(4, (.42, 0, .55)), (5, (.44, .09, .66)), (6, (.42, .14, .70)), (5, (.44, -.09, .66)), (8, (.42, -.14, .70))]
+        again = [(1, p) if i == 0 else (2, p) if i == 1 else (-1, p) if i == 2 else (u, p) for i, (u, p) in enumerate(BOAR)]
+        for name, bones in dict(pelvis=pelvis, toes=toes, low=low, again=again).items():
+            with self.subTest(name):
+                lines, joints, _ = skeleton.suggest(found(bones, [(5, (.75, 0, .47))]))
+                self.assertIn("f.quadruped", lines[0])
+                for part in ("hind left", "hind right", "front left", "front right", "tail"):
+                    np.testing.assert_allclose(joints[part], plain[part], atol=.05, err_msg=part)
+
+    def test_agreed(self):
+        """Among several draws: four legs before anything else, then the one in the middle of those that agree."""
+        def four(x):
+            return ["b = f.quadruped("], {"head": [np.array([x, 0, 1])], "hind left": [np.zeros(3)] * 4}, []
+        other = ["c = f.creature("], {"head": [np.zeros(3)], "leg left": [np.zeros(3)] * 4, "leg right": [np.zeros(3)] * 4}, []
+        self.assertEqual(skeleton.agreed([other, four(.9), other, four(.5), other, four(.52)]), (5, 3))
+        self.assertEqual(skeleton.agreed([other]), (0, 1))
+
     def test_two_legs(self):
         """Two legs and two arms are a creature; the head that carries nothing is found above the shoulders."""
         lines, joints, notes = skeleton.suggest(found(WALKER))
