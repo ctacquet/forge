@@ -188,7 +188,7 @@ class Limb:
         at = at[1:4] if front and len(at) > 3 else at[:3]                       # before the shoulder comes its blade
         foot = self.found.skin(self.found.under(self.bones[-2]))
         near = np.min([np.linalg.norm(foot[:, :2] - p[:2], axis=1) for p in self.at[-2:]], axis=0) < .12 * self.found.points[:, 2].max()
-        # not what it took of another foot
+        near &= foot[:, 1] * self.y > 0                                         # not what it took of another foot
         foot = foot[near] if near.any() else foot
         low = foot[foot[:, 2] < foot[:, 2].min() + .03 * at[:, 2].max()]
         return [*at, np.array([*(low[:, :2].min(0) + low[:, :2].max(0)) / 2, 0])]
