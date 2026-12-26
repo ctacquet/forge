@@ -54,7 +54,7 @@ class Clip:
 
 class Rig:
     def __init__(self):
-        self.names, self.up, self.at, self.tip, self.apart, self.girth = ["root"], [-1], [np.zeros(3)], [None], [False], [0.0]
+        self.names, self.up, self.at, self.tip, self.apart, self.girth, self.reach = ["root"], [-1], [np.zeros(3)], [None], [False], [0.0], [None]
         self.clips, self.graph, self.masks = {}, None, {}       # masks: name -> the bones that a movement played over another one takes
         self.rest, self.unit, self.body = None, INCH, None      # a skeleton of somebody else's (person.py): how its bones are turned at rest, and its skin
 
@@ -62,7 +62,7 @@ class Rig:
         """Takes the bones of a skeleton that exists instead of its own. body: (points, bone numbers, weights) of its skin, which clothes follow;
         unit: how many of its files' lengths make a metre."""
         n = len(names)
-        self.names, self.up, self.at, self.tip, self.apart, self.girth = list(names), list(up), list(np.array(at, float)), [None] * n, [False] * n, [0.0] * n
+        self.names, self.up, self.at, self.tip, self.apart, self.girth, self.reach = list(names), list(up), list(np.array(at, float)), [None] * n, [False] * n, [0.0] * n, [None] * n
         self.rest, self.unit, self.body = np.array(rest, float), unit, body
 
     def __bool__(self):
@@ -73,8 +73,9 @@ class Rig:
             raise RigError(f"no bone {name}: {', '.join(self.names)}")
         return self.names.index(name)
 
-    def bone(self, name, at, parent="root", tip=None, apart=False, girth=0.0):
-        """girth: the thickness of what is round it, in metres: a point within it is its own, however near another bone passes."""
+    def bone(self, name, at, parent="root", tip=None, apart=False, girth=0.0, reach=None):
+        """girth: the thickness of what is round it, in metres: a point within it is its own, however near another bone passes.
+        reach: how far it holds, in metres: past that, distance counts three times, so that a leg does not carry the belly along."""
         if name in self.names:
             raise RigError(f"two bones are called {name}")
         self.up.append(self.index(parent))
@@ -83,6 +84,7 @@ class Rig:
         self.tip.append(None if tip is None else np.array(tip, float))
         self.apart.append(apart)
         self.girth.append(girth)
+        self.reach.append(reach)
 
     def clip(self, name, seconds, moves, loop=False, ease="smooth"):
         if name in self.clips:
@@ -146,7 +148,10 @@ class Rig:
             for i in some:
                 a, b = self.segment(i)
                 along = np.clip(((p - a) @ (b - a)) / max((b - a) @ (b - a), 1e-12), 0, 1)
-                far.append(np.maximum(np.linalg.norm(p - a - along[:, None] * (b - a), axis=1) - self.girth[i], .02 if self.girth[i] else 0))
+                away = np.linalg.norm(p - a - along[:, None] * (b - a), axis=1)
+                if self.reach[i] is not None:
+                    away += 2 * np.maximum(away - self.reach[i], 0)
+                far.append(np.maximum(away - self.girth[i], .02 if self.girth[i] else 0))
             far = np.array(far).T
             near = np.argsort(far, axis=1, kind="stable")[:, :MOST]
             d = np.take_along_axis(far, near, 1)
