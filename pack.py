@@ -599,8 +599,8 @@ def growing(ob, kit, key, assets, folder):
     return {f"{key}_{w}.vmat": Template((TEMPLATES / f"{w}.vmat").read_text(encoding="utf-8")).substitute(said) for w in ("wood", "leaves")}
 
 
-# share of the triangles of the wood, one sprig in how many, how much larger: the root of that number, so that as much is covered
-PLANT = ((.5, 2, 1.41), (.25, 3, 1.73))
+# share of the triangles of the wood, one sprig in how many, how much larger: measured in s&box, so that as much is covered
+PLANT = ((.5, 2, 1.41), (.25, 3, 1.6))
 PLANT_MESH = HAIR_MESH.replace("$at_$name.dmx", "$at$n.dmx").replace("$name", "lod$n")
 
 
