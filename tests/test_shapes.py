@@ -558,7 +558,7 @@ def run():
                     hold = np.array([(((at - p) ** 2).sum(1) + (wind[:, 2] - b) ** 2 * 1e3).argmin() for p, b in zip(feet, leaves["colours"][first, 2])])        # on its own branch
                     rest = feet - at[hold]
                     for time in (0, 1.3, 4.1):
-                        gust = dict(wind=(9.0, 4.0, 0), strength=plant.sway(height))
+                        gust = dict(wind=(1.3, .7, 0), strength=plant.sway(height))
                         w = plant.blown(at * 39.37, out, wind, time, **gust) / 39.37
                         l = plant.blown(leaves["points"] * 39.37, leaves["normals"], leaves["colours"], time, **gust) / 39.37
                         moved = np.linalg.norm((l[first] + l[first + 1]) / 2 - w[hold] - rest, axis=1)

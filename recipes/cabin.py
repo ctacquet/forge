@@ -81,7 +81,7 @@ def window(f):
     wide, low, high = 1.00, .98, 2.02
     clad(f, (wide, low, high))
     paint = cased(f, wide, low, high)
-    f.part(f.box(.176, wide + .26, .034, at=(.040, 0, low - .022), name="sill").bevel(.005), **paint, dust=.5, moss=.25, name="sill", on="frame")
+    f.part(f.box(.176, wide + .26, .034, at=(.040, 0, low - .022), name="sill").bevel(.005), **paint, dust=.9, moss=.25, name="sill", on="frame")
     w, h, z = wide - .05, high - low - .038, low + .013
     for s in (-1, 1):
         f.part(f.box(.036, .05, h, at=(0, s * (w / 2 - .025), z), name="stile").bevel(.003, 1), **paint, name="stile", on="sill")
@@ -93,7 +93,7 @@ def window(f):
 
 
 def door(f):
-    wide, low, high = 1.02, FLOOR + .004, 2.17
+    wide, low, high = 1.02, FLOOR + .004, 2.36         # s&box lifts a player 46 cm to climb a step: less than 2.32 and the head stops them
     clad(f, (wide, low, high))
     paint = cased(f, wide, low, high, bottom=False)
     f.part(f.box(.150, wide - .046, .022, at=(.015, 0, low - .002), name="threshold").bevel(.003, 1), "wood", DARK, wear=.9, name="threshold", on="frame")
@@ -138,7 +138,7 @@ def floor(f):
         f.part(f.box(.08, GRID, FLOOR - .028, at=(x, 0, 0), name="joist").bevel(.003, 1), "wood", DARK, name="joist", on="ground")
     for i in range(n):
         s = f.box(GRID, GRID / n, .030, at=(0, -GRID / 2 + (i + .5) * GRID / n, FLOOR - .030 - r.uniform(0, .0015)), name="board").bevel(.0025, 1)
-        f.part(s, "wood", tone(f, "86694a", .14), wear=.9, dirt=.6, dust=.35, name="board", on="joist")
+        f.part(s, "wood", tone(f, "86694a", .14), wear=.9, dirt=.6, dust=.55, name="board", on="joist")
     f.hull(f.box(GRID, GRID, FLOOR))
     edges(f, "floor")
 
@@ -152,7 +152,7 @@ def roof(f):
     for i in range(3):                                       # three strips of tarred felt, each one over the edge of the next
         y = GRID / 3
         s = f.outline([(-GRID / 2 + i * y, TALL + .022), (-GRID / 2 + (i + 1) * y, TALL + .022), (-GRID / 2 + (i + 1) * y, TALL + .042), (-GRID / 2 + i * y, TALL + .034)], GRID, plane="yz", name="felt")
-        f.part(s.bevel(.002, 1), "rubber", "2f302e", dirt=.7, moss=.55, name="felt", on="deck")
+        f.part(s.bevel(.002, 1), "rubber", "2f302e", dirt=.7, moss=.4, name="felt", on="deck")
     f.hull(f.box(GRID, GRID, .04, at=(0, 0, TALL)))
     edges(f, "roof")
 

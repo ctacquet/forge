@@ -913,10 +913,11 @@ class Kit:
             raise RecipeError(f"scatter: only {len(out)} of {count} {solid.name} fit {gap} m apart")
         return out
 
-    def plant(self, height, width, kind="tree", leaf=None, colour="4a6a2a", tip="8a9a45", bark="5d4f40", trunk=None, size=None, count=None, droop=None, seed=1, moss=0.0, at=(0, 0, 0)):
+    def plant(self, height, width, kind="tree", leaf=None, colour="4a6a2a", tip="8a9a45", bark="5d4f40", trunk=None, size=None, count=None, droop=None, seed=1, moss=0.0, wind=1.0, at=(0, 0, 0)):
         """A whole plant, its leaves moved by the wind of the game; it adds its parts and its collision (the foot of the trunk) by itself.
         kind: tree, fir or bush; leaf: broad, long or needle; colour, tip: the darkest and the palest leaves; trunk: its radius, in metres;
-        size, count: how long a sprig of leaves is, and how many; droop: how much they hang."""
+        size, count: how long a sprig of leaves is, and how many; droop: how much they hang;
+        wind: how easily it moves, 2 twice as much, 0 still."""
         if kind not in plant.HABITS:
             raise RecipeError(f"plant: kind is {', '.join(plant.HABITS)}, not {kind}")
         leaf = leaf or ("needle" if kind == "fir" else "broad")
@@ -940,7 +941,7 @@ class Kit:
         self.parts[-1]["sways"] = True
         for k in ("points", "roots"):
             cards[k] = cards[k] + off
-        self.leaves = dict(cards, picture=plant.picture(leaf, colour, tip, seed), pale=tip, height=height)
+        self.leaves = dict(cards, picture=plant.picture(leaf, colour, tip, seed), pale=tip, height=height, wind=wind)
         self.hull(self.cyl(trunk * (1.25 if kind != "bush" else 1.6), min(height * (.45 if kind != "bush" else .30), 3.0), at=at, segs=8))
         return s
 
