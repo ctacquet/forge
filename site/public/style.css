@@ -4,6 +4,7 @@
 @font-face{font-family:Stencil;src:url(/fonts/stencil.woff2) format("woff2");font-display:swap}
 @property --field{syntax:"<color>";inherits:true;initial-value:#ff5a26}
 :root{color-scheme:light;--orange:#ff5a26;--ink:#150f1b;--ink2:#241a2e;--ink3:#372a45;--lilac:#bcaaff;--paper:#f4f1f8;--lime:#d8ff4a;--pink:#ffb8d2;--peach:#ff9466;--side:max(5vw,18px,50% - 700px);--ease:cubic-bezier(.2,.8,.2,1);--r:28px;--line:#150f1b2e}
+[hidden]{display:none!important}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:150px;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--ink);color:var(--ink);font:18px/1.6 Instrument,system-ui,sans-serif;overflow-x:clip}
