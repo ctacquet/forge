@@ -58,6 +58,9 @@ class Mesh:
         used, self.piece = np.unique(label[w[:, 0]], return_inverse=True) if len(w) else ([], np.zeros(0, int))
         self.pieces = len(used)
 
+    def size(self):
+        return np.ptp(self.v, axis=0).tolist() if len(self.v) else [0.0] * 3
+
     def samples(self, step, most=120000):
         """Points spread over the surface, about one per step x step, corners included, and the triangle of each."""
         n = np.maximum(1, np.ceil(self.area / step ** 2)).astype(int)

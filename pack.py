@@ -17,6 +17,7 @@ import dmx
 import graph
 import hair
 import held
+import lod
 import looks
 import person
 import plant
@@ -405,39 +406,14 @@ def blocks(name, **said):
     return Template(text).substitute(said)
 
 
-LODS = '''					{
-						_class = "LODGroup"
-						switch_threshold = 0.0
-						auto_simplify_mode = 1
-						auto_reduction = 0.5
-						auto_max_error = 0.02
-						auto_lock_border_vertices = false
-						auto_permissive_simplification = true
-						auto_protect_uv_seams = true
-						auto_prune_isolated_components = false
-						meshes = [  ]
-					},
-					{
-						_class = "LODGroup"
-						switch_threshold = 0.0
-						auto_simplify_mode = 1
-						auto_reduction = 0.5
-						auto_max_error = 0.08
-						auto_lock_border_vertices = false
-						auto_permissive_simplification = true
-						auto_protect_uv_seams = true
-						auto_prune_isolated_components = true
-						meshes = [  ]
-					},
-'''
 LOD = '''					{
 						_class = "LODGroup"
-						switch_threshold = $far
+						switch_threshold = 0.0
 						meshes = [ "body$n", "hair$n" ]
 					},
 '''
-# with hair, s&box must not simplify by itself: it would cut the locks to crumbs. (from which size on screen, share of the triangles, one lock in how many)
-FAR = ((12.0, .45, 3), (30.0, .16, 9))
+# with hair, s&box must not simplify by itself: it would cut the locks to crumbs. lod.py says where each starts. (share of the triangles, one lock in how many)
+FAR = ((.45, 3), (.16, 9))
 HAIR_MESH = '''					{
 						_class = "RenderMeshFile"
 						name = "$name"
@@ -606,7 +582,7 @@ def growing(ob, kit, key, assets, folder):
     out, wind = assets / folder, points(ob, "wind")
     blow = kit.leaves["wind"]
     sway = min(25.0, plant.sway(kit.leaves["height"]) * blow ** .5)
-    for n, (share, one, larger) in enumerate(((1, 1, 1), *((s, o, w) for _, s, o, w in PLANT))):
+    for n, (share, one, larger) in enumerate(((1, 1, 1), *PLANT)):
         if n:
             c, f, near, kept, less = lesser(ob, share)
             sets = by_material(less, kit, key, f, kept)
@@ -623,8 +599,8 @@ def growing(ob, kit, key, assets, folder):
     return {f"{key}_{w}.vmat": Template((TEMPLATES / f"{w}.vmat").read_text(encoding="utf-8")).substitute(said) for w in ("wood", "leaves")}
 
 
-# from which size on screen, share of the triangles of the wood, one sprig in how many, how much larger
-PLANT = ((35.0, .5, 2, 1.3), (80.0, .25, 3, 1.65))
+# share of the triangles of the wood, one sprig in how many, how much larger
+PLANT = ((.5, 2, 1.3), (.25, 3, 1.65))
 PLANT_MESH = HAIR_MESH.replace("$at_$name.dmx", "$at$n.dmx").replace("$name", "lod$n")
 
 
@@ -650,7 +626,7 @@ def moving(ob, kit, key, assets, folder, links, wears=None, cards=None):
     dmx.mesh(out / f"{key}.dmx", key, rig.bones(), corner[:, :3] * INCH, corner[:, 5:], corner[:, 3:5], by_material(ob, kit, key, index, kept), (links[0][which], links[1][which]), key)
     if cards:
         dmx.mesh(out / f"{key}_hair.dmx", f"{key}_hair", rig.bones(), cards["points"] * INCH, cards["normals"], cards["uv"], cards["triangles"], cards["links"], f"{key}_hair")
-        for n, (_, share, one) in enumerate(FAR, 1):
+        for n, (share, one) in enumerate(FAR, 1):
             c, f, near, _, less = lesser(ob, share)
             bpy.data.objects.remove(less)
             dmx.mesh(out / f"{key}_body{n}.dmx", key, rig.bones(), c[:, :3] * INCH, c[:, 5:], c[:, 3:5], f, (links[0][near], links[1][near]), key)
@@ -755,13 +731,13 @@ def write(ob, kit, key, assets, folder, surface, material, links=None, wears=Non
     said = dict(key=key, folder=folder, surface=surface)
     solid = solid_text(kit, key)                         # first: it makes the box of a recipe without hull
     if kit.hand:                                         # on the ground and in the hand of others, it is a prop like another
-        files = {f"{key}.vmdl": pushed(blocks("model.vmdl", **said)), **in_hands(ob, kit, key, assets, folder, links)}
+        files = {f"{key}.vmdl": pushed(blocks("model.vmdl", **said, lods=lod.auto())), **in_hands(ob, kit, key, assets, folder, links)}
     elif links:
         solids = list(dict.fromkeys(kit.hull_bones))
         at = f"{folder}/{key}"
         names = ["hair", *(f"{w}{n}" for n in range(1, len(FAR) + 1) for w in ("body", "hair"))]
         said_more = dict(hair_mesh="".join(HAIR_MESH.replace("$at", at).replace("$name", n) for n in names) if cards else "",
-                         lods="".join(LOD.replace("$far", str(far)).replace("$n", str(n)) for n, (far, _, _) in enumerate(FAR, 1)) if cards else LODS, hair_material=HAIR_PAINT.replace("$key", key).replace("$at", at) if cards else "",
+                         lods="".join(LOD.replace("$n", str(n)) for n in range(1, len(FAR) + 1)) if cards else lod.auto(), hair_material=HAIR_PAINT.replace("$key", key).replace("$at", at) if cards else "",
                          hair_shown=', "hair"' if cards else "")
         files = {f"{key}.vmdl": blocks("rigged.vmdl", **said, **said_more, each=[dict(bone=b) for b in solids]), **moving(ob, kit, key, assets, folder, links, wears, cards),
                  **{f"{key}_col_{b}.obj": solid_text(kit, key, b) for b in solids}}
@@ -770,10 +746,10 @@ def write(ob, kit, key, assets, folder, surface, material, links=None, wears=Non
     elif kit.leaves:
         at = f"{folder}/{key}"
         more = dict(meshes="".join(PLANT_MESH.replace("$at", at).replace("$n", str(n or "")).replace('"lod"', '"lod0"') for n in range(len(PLANT) + 1)),
-                    lods="".join(LOD.replace("$far", str(far)).replace('"body$n", "hair$n"', f'"lod{n}"') for n, (far, *_) in enumerate(PLANT, 1)))
+                    lods="".join(LOD.replace('"body$n", "hair$n"', f'"lod{n}"') for n in range(1, len(PLANT) + 1)))
         files = {f"{key}.vmdl": blocks("plant.vmdl", **said, **more), **growing(ob, kit, key, assets, folder)}
     else:
-        files = {f"{key}.vmdl": blocks("model.vmdl", **said)}
+        files = {f"{key}.vmdl": blocks("model.vmdl", **said, lods=lod.auto())}
     paint = Template(Path(material).read_text(encoding="utf-8")).substitute(said)
     made = sorted({kind_of(p) for p in kit.parts} - {MAIN} | ({LEAVES} if kit.leaves else set()))
     if GLASS in made:
@@ -785,6 +761,8 @@ def write(ob, kit, key, assets, folder, surface, material, links=None, wears=Non
     files.update({m: remapped(files[m], folder, [key + NAMES[k] for k in made]) for m in models})
     if kit.lights and not links:
         files[f"{key}.prefab"] = graph.lit(key, f"{folder}/{key}.vmdl", kit.lights)
+    at = np.concatenate([points(ob), kit.leaves["points"]]) if kit.leaves else points(ob)
+    files[f"{key}.vmdl"] = lod.fitted(files[f"{key}.vmdl"], np.ptp(at.round(5), axis=0).tolist())           # rounded as in the .obj, which `check` reads
     files.update({f"{key}.obj": obj_text(ob, kit, key), f"{key}_col.obj": solid, f"{key}.vmat": paint})
     for name, text in files.items():
         (assets / folder / name).write_text(text, encoding="utf-8", newline="\n")

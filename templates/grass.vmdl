@@ -55,31 +55,7 @@
 						switch_threshold = 0.0
 						meshes = [ "lod0" ]
 					},
-					{
-						_class = "LODGroup"
-						switch_threshold = 0.0
-						auto_simplify_mode = 1
-						auto_reduction = 0.5
-						auto_max_error = 0.02
-						auto_lock_border_vertices = false
-						auto_permissive_simplification = true
-						auto_protect_uv_seams = true
-						auto_prune_isolated_components = false
-						meshes = [  ]
-					},
-					{
-						_class = "LODGroup"
-						switch_threshold = 0.0
-						auto_simplify_mode = 1
-						auto_reduction = 0.5
-						auto_max_error = 0.08
-						auto_lock_border_vertices = false
-						auto_permissive_simplification = true
-						auto_protect_uv_seams = true
-						auto_prune_isolated_components = true
-						meshes = [  ]
-					},
-				]
+${lods}				]
 			},
 		]
 		model_archetype = ""

@@ -12,6 +12,7 @@ import numpy as np
 
 import dmx
 import hair
+import lod
 from common import HERE
 from rig import INCH
 
@@ -129,10 +130,7 @@ class Scene:
         self.painted = grass, dirt, bare, seed                    # at the end: rain may still come, and wet it
         # as any fixed model of Forge, but always whole: fewer triangles far away would leave things in the air
         model = (HERE / "templates" / "model.vmdl").read_text(encoding="utf-8")
-        head, tail = model.split('_class = "LODGroupList"')
-        first, rest = tail.split('meshes = [ "lod0" ]\n\t\t\t\t\t},\n')
-        rest = rest[rest.index("\t\t\t\t]\n"):]
-        self.fill("ground.vmdl", head + '_class = "LODGroupList"' + first + 'meshes = [ "lod0" ]\n\t\t\t\t\t},\n' + rest, key="ground", surface="grass")
+        self.fill("ground.vmdl", model, key="ground", surface="grass", lods="")
         self.fill("ground.vmat", (HERE / "templates" / "complex.vmat").read_text(encoding="utf-8"), key="ground")
         model = f"{self.base}/ground.vmdl"
         self.add("Ground", (0, 0, 0), self.part("ModelRenderer", Model=model), self.part("ModelCollider", Model=model, Static=True), tags="solid")
@@ -302,7 +300,7 @@ class Scene:
                 faces += [[base + v for v in f] for f in ((0, 1, 3), (0, 3, 2), (2, 3, 5), (2, 5, 4), (4, 5, 6))]
             dmx_bytes = dict(points=np.array(points) * INCH, normals=np.array(normals), uv=np.array(uv), corners=np.array(faces), colours=np.array(colours))
             self.files[f"{key}.dmx"] = dmx_bytes
-            self.fill(f"{key}.vmdl", (HERE / "templates" / "grass.vmdl").read_text(encoding="utf-8"), key=key)
+            self.fill(f"{key}.vmdl", lod.fitted((HERE / "templates" / "grass.vmdl").read_text(encoding="utf-8").replace("${lods}", lod.auto(prune=False)), np.ptp(np.array(points), axis=0).tolist(), lod.GRASS), key=key)
             kinds.append(key)
         t, x = np.mgrid[255:-1:-1, :64] / 255.0                                          # the root at the bottom of the picture
         x *= 255 / 63

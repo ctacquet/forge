@@ -3,6 +3,7 @@
   python <forge> look jerrycan          shape, checks and a picture, in seconds (nothing written in Assets)
   python <forge> make jerrycan          everything, in the project's Assets, and the picture
   python <forge> check [name ...]       what is wrong with models (all those of the project's props folder without a name; a .vmdl or .obj path works too)
+  python <forge> lod [name ...]         sets again from where the lighter versions of models already made are drawn, and how far they may stray, without making them again
   python <forge> scene clearing         a place to walk in, from scenes/*.py: ground, grass, light, weather, and the models made before
   python <forge> list                   the recipes and their variants
   python <forge> help WORD              one topic of the guide (moving, scan, characters, clothes, building, plants, scenes, animals, pictures, settings) or one function (bevel, sweep, mark...)
@@ -216,8 +217,10 @@ def together(project, recipe, keys):
         print(f"variants of {recipe}: {project.work / f'{project.prefix}{recipe}_variants.png'}")
 
 
-def check(project, names):
+def check(project, names, mend=False):
+    """mend: only writes the .vmdl whose far versions start too near."""
     import audit
+    import lod
     files = [Path(n) for n in names if Path(n).suffix in (".vmdl", ".obj")]
     if len(files) < len(names) or not names:
         if not project.root:
@@ -226,7 +229,7 @@ def check(project, names):
         files += [props / n / f"{n}.vmdl" for n in names if Path(n).suffix not in (".vmdl", ".obj")]
         if not names:
             files = sorted(props.glob(f"{project.prefix}*/{project.prefix}*.vmdl"))
-    bad = seen = 0
+    bad = seen = mended = 0
     for p in files:
         if not p.exists():
             print(f"FAIL {p.stem}: no file {p}")
@@ -242,8 +245,19 @@ def check(project, names):
             print(f"skip {p.stem}: {drawn} is missing")
             continue
         seen += 1
-        bad += report(p.stem, *audit.audit(drawn, solid))
-    print(f"{seen} models checked, {bad} with an error")
+        said = p.read_text(encoding="utf-8") if p.suffix == ".vmdl" else ""
+        new = lod.fitted(said, audit.Mesh(drawn).size()) if said else ""
+        if mend:
+            if new != said:
+                p.write_text(new, encoding="utf-8", newline="\n")
+                print(f"set  {p.stem}")
+                mended += 1
+            continue
+        info, errors, warnings = audit.audit(drawn, solid)
+        if new != said:
+            warnings.append(f"its far versions are not set for its size, they may show too near: `lod {p.stem}`")
+        bad += report(p.stem, info, errors, warnings)
+    print(f"{seen} models read, {mended} set: s&box compiles them again" if mend else f"{seen} models checked, {bad} with an error")
     return bool(bad)
 
 
@@ -306,7 +320,7 @@ def bones(project, words):
 
 def main(args):
     ap = argparse.ArgumentParser(prog="forge", usage=__doc__)
-    ap.add_argument("order", choices=("look", "make", "scene", "check", "list", "help", "rule", "tripo", "bones", "skintokens"))
+    ap.add_argument("order", choices=("look", "make", "scene", "check", "lod", "list", "help", "rule", "tripo", "bones", "skintokens"))
     ap.add_argument("names", nargs="*")
     for option in ("--project", "--config", "--out"):
         ap.add_argument(option)
@@ -341,8 +355,8 @@ def main(args):
         return skintokens(a.names)
     if a.order == "bones":
         return bones(project, a.names)
-    if a.order == "check":
-        return check(project, a.names)
+    if a.order in ("check", "lod"):
+        return check(project, a.names, a.order == "lod")
     if not a.names:
         sys.exit("which recipe? " + ", ".join(project.recipes()))
     if a.order == "scene":

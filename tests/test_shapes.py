@@ -18,6 +18,8 @@ def run():
     import kit as K
     import pack
     import plant
+    import audit
+    import lod
     from sketch import SketchError
 
     class Shapes(unittest.TestCase):
@@ -476,7 +478,7 @@ def run():
             files = pack.in_hands(ob, f, "gun", assets, folder, links)
             self.assertNotIn("LODGroupList", files["gun_v.vmdl"])
             self.assertEqual(files["gun_v.vmdl"].count("{"), files["gun_v.vmdl"].count("}"))
-            ground = pack.pushed(pack.blocks("model.vmdl", key="gun", folder=folder, surface="metal"))           # a mesh has no weight: it would float
+            ground = pack.pushed(pack.blocks("model.vmdl", key="gun", folder=folder, surface="metal", lods=""))           # a mesh has no weight: it would float
             self.assertIn('"PhysicsHullFile"', ground)
             self.assertNotIn("qemError", ground)
             made = {f"{folder}/{n}" for n in files} | {str(p.relative_to(assets)) for p in assets.rglob("*.dmx")}
@@ -582,6 +584,9 @@ def run():
             (out / "p/k").mkdir(parents=True)
             pack.write(ob, f, "k", out, "p/k", "wood", ROOT / "templates" / "complex.vmat")
             self.assertTrue(all((out / "p/k" / n).exists() for n in ("k.dmx", "k1.dmx", "k2.dmx")))
+            said = (out / "p/k/k.vmdl").read_text()
+            self.assertGreater(float(re.findall(r"switch_threshold = ([\d.]+)", said)[1]), 40 * lod.PER_METRE)       # leaves too: whole up close
+            self.assertEqual(said, lod.fitted(said, audit.Mesh(out / "p/k/k.obj").size()))                           # `check` finds the same size
             for n in ("k_wood.vmat", "k_leaves.vmat"):
                 self.assertIn(f'"{plant.BRANCH * 2:.3f}"', (out / "p/k" / n).read_text())
 

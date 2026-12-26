@@ -40,6 +40,7 @@ It does not make human bodies (only clothes and gestures for the one of s&box): 
 | `--page` | with `look` or `make`: also `.forge/NAME.html`, the model to turn round in a browser, one file that works offline and can be sent |
 | `--draw` | with `look` or `make`: also a dimensioned drawing, `.forge/NAME.svg` |
 | `check` | checks the models of the project, without Blender |
+| `lod` | sets again the far versions of the models of the project (or of `NAME`), without making them again: for those made before 26/12/2026 |
 | `rule "..."` | records a correction from the person; without text, prints them all; with `--here`, for this project only |
 
 ## How to work
@@ -131,5 +132,7 @@ def make(f, colour="4a5238"):
 ## Errors
 
 An error names the part or the line. What is not obvious: `touches nothing` is a piece in mid-air; `flickers`, two surfaces in the same place; `inside out`, a piece turned the wrong way; `meant`, a size other than `SIZE`; `the result leaks`, two shapes that share a face: move one by a millimetre. Warnings are worth reading, but do not stop anything.
+
+Far versions start 40 m from the surface of the model, then 120 m. If one shows from nearer, `check` says so and `lod` corrects it; never leave `switch_threshold` at 0 in a `.vmdl` with several versions: s&box would simplify the model 1 to 5 m away, and the colours of small parts would go.
 
 In s&box, look at the prop in a scene with a sky: without reflections, metal is black.

@@ -3,6 +3,7 @@ import ast
 import base64
 import json
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -18,6 +19,7 @@ import audit  # noqa: E402
 import common  # noqa: E402
 import compare  # noqa: E402
 import joints  # noqa: E402
+import lod  # noqa: E402
 import page  # noqa: E402
 import slivers  # noqa: E402
 import words  # noqa: E402
@@ -328,9 +330,35 @@ class Forge(unittest.TestCase):
         self.assertIn("190 cm up", warnings[0])
         self.assertEqual(joints.review(folder, "other", "other", end(1), [triangles(-.05, -1, 0, .05, 1, 1.8)], ["other"]), ([], []))
 
+    def test_far_versions(self):
+        """Whole within 40 m of the surface whatever the size, an error in metres, and `lod` corrects a model made before."""
+        blank = (ROOT / "templates/model.vmdl").read_text(encoding="utf-8")
+        for size in ((.3, .2, .1), (100, 20, 10)):
+            text = lod.fitted(Template(blank).substitute(key="k", folder="f", surface="s", lods=lod.auto()), size)
+            near, *starts = (float(v) / lod.PER_METRE for v in re.findall(r"switch_threshold = ([\d.]+)", text))
+            half = np.linalg.norm(size) / 2
+            self.assertEqual(near, 0)
+            np.testing.assert_allclose(starts, [half + 40, half + 120], atol=.05)
+            for error, most in zip(re.findall(r"auto_max_error = ([\d.]+)", text), (.02, .08), strict=True):
+                self.assertLessEqual(float(error) * max(size), most + 1e-3)
+                self.assertLessEqual(float(error), .08)
+        with tempfile.TemporaryDirectory() as folder:
+            at = Path(folder) / "Assets/models/props/k"
+            at.mkdir(parents=True)
+            (Path(folder) / "k.sbproj").write_text("{}")
+            self.obj(box(0, 0, 0, 1, 1, 1)).replace(at / "k.obj")
+            old = Template(blank).substitute(key="k", folder="models/props/k", surface="s", lods=lod.auto()).replace("auto_protect_uv_seams = false", "auto_protect_uv_seams = true")
+            (at / "k.vmdl").write_text(old)
+            forge = lambda order: subprocess.run([sys.executable, ROOT, order, "--project", folder], capture_output=True, text=True).stdout
+            self.assertIn("`lod k`", forge("check"))
+            self.assertIn("1 set", forge("lod"))
+            self.assertEqual((at / "k.vmdl").read_text(), lod.fitted(old, (1, 1, 1)))
+            self.assertNotIn("`lod k`", forge("check"))
+            self.assertIn("0 set", forge("lod"))
+
     def test_templates(self):
         """Every blank of a template is one that pack.write fills."""
-        more = {"rigged.vmdl": dict(bone="b", hair_mesh="", hair_material="", hair_shown="", lods=""), "plant.vmdl": dict(meshes="", lods=""), "wood.vmat": dict(sway="1", edge="1", branch="1"), "leaves.vmat": dict(sway="1", edge="1", branch="1", pale="1 1 1")}
+        more = {"rigged.vmdl": dict(bone="b", hair_mesh="", hair_material="", hair_shown="", lods=""), "plant.vmdl": dict(meshes="", lods=""), "model.vmdl": dict(lods=""), "grass.vmdl": dict(lods=""), "wood.vmat": dict(sway="1", edge="1", branch="1"), "leaves.vmat": dict(sway="1", edge="1", branch="1", pale="1 1 1")}
         for path in [*(ROOT / "templates").iterdir(), ROOT / "examples/own_shader/my_shader.vmat"]:
             if path.suffix == ".cs":                     # copied as it is
                 continue
