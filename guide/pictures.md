@@ -21,6 +21,6 @@ Save it in `forge/ref/` as `NAME.photo.png`: it is shown beside the model, not m
 
 1. Take the file the generator lets you download, not the preview on the page, which is often half the size. Check its size in pixels.
 2. Open it: the whole object, no stray text, a shape that could exist. A handle that joins nothing or a hinge on the wrong side would be copied into the model.
-3. A transparent background: look for a real alpha channel, some generators paint a grey checkerboard instead. Lay the picture on a bright colour to see halos and holes. An empty background may keep a trace of alpha: to crop, count only what is above 16 out of 255.
+3. A transparent background: look for a real alpha channel, some generators paint a grey checkerboard instead. Lay the picture on a bright colour to see halos and holes. An empty background may keep a trace of alpha: to crop, count only what is above 32 out of 255. The generator's own words about its background prove nothing: check the file.
 4. A texture: lay it 2 × 2 and look for the seams.
 5. Wrong? Correct the request and ask again, twice at most, then show the person what you have.
