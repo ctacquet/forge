@@ -15,6 +15,7 @@ This page is enough for an object built from parts (crate, can, barrel, furnitur
 | `plants` | a tree, a fir, a bush, moved by the wind |
 | `scenes` | a whole place to walk in |
 | `animals` | a four-legged animal, only from generated pictures |
+| `pictures` | a reference, an icon or a ground texture from an image generator: the request, and what to check |
 | `settings` | `forge.json`: folder, prefix, your own shader |
 | `bevel`, `sweep`, `mark`... | one function: its arguments and what it does. Ask this rather than reading the code |
 
@@ -67,7 +68,7 @@ Ask only what the request does not say and you cannot look up. One message, five
 
 > The [object], seen exactly from the front, flat like a technical drawing, without perspective. The whole object, centred, on a plain white background. Even light, no cast shadow, nothing else in the picture.
 
-One view per picture. A generated picture gives a shape, not true dimensions: `SIZE` still comes from the real object.
+One view per picture; for its look rather than its shape, and what to check before using it: `help pictures`. A generated picture gives a shape, not true dimensions: `SIZE` still comes from the real object.
 
 ## Write a recipe
 

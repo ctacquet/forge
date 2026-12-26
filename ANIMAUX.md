@@ -13,7 +13,7 @@ Deux images au format 16:9, en 4K si possible (2K suffit pour un petit animal), 
 1. **le corps** : de côté, de face, de dos et de dessus, le même animal à la même échelle, et trois carrés de pelage de près ;
 2. **la tête** : de côté, de trois quarts, de face et de dessus, avec la première planche donnée en référence, pour que ce soit le même animal.
 
-Où : n'importe quel accès à Nano Banana 3 (Gemini, une API, ElevenLabs, ...). Compter 6 à 8 centimes par image en 4K sur ElevenLabs en décembre 2026. Une IA qui suit ce guide demande avant de dépenser.
+Où : n'importe quel accès à Nano Banana 3 (Gemini, une API, ElevenLabs, ...). D'abord un abonnement qui le comprend déjà : l'application Gemini va jusqu'à 2K, en 16:9, sans rien de plus à payer. Pour la 4K, compter 6 à 8 centimes par image sur ElevenLabs en décembre 2026. Une IA qui suit ce guide demande avant de dépenser.
 
 Pour le corps (remplacer ce qui est entre crochets) :
 

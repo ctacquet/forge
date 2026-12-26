@@ -52,6 +52,7 @@ python ../forge rule --here "World: station de montagne abandonnée, années 70.
 
 Une photo du vrai objet dans `ref/`, à côté de la recette, nommée `<recette>.<vue>.png` : `front`, `back`, `left`, `right` ou `top` (l'avant d'un objet est +x, sa gauche +y).
 Vue bien à plat, sans perspective, détourée (fond transparent) ou sur fond uni. Un autre mot (`jerrycan.photo.jpg`) est seulement montré, pas mesuré.
+Pas de photo : `python ../forge help pictures` donne la demande à faire à un générateur d'images, et ce qu'il faut vérifier avant de s'en servir.
 `look` et `make` font alors, dans `.forge/` :
 
 - `<nom>.compare.png` : la référence, l'objet vu du même côté, et les deux contours (rouge : il manque, bleu : il y a en trop) ;
