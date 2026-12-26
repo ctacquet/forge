@@ -253,6 +253,15 @@ class Forge(unittest.TestCase):
         file.write_text('{"tripo_model": "h9"}')
         self.assertEqual(common.tripo_model(file), "h3.5")
 
+    def test_skintokens(self):
+        """A folder, no, forgotten; the answer about Tripo beside it stays."""
+        file = Path(self.folder.name) / "me.json"
+        common.tripo("yes", file)
+        self.assertIsNone(common.skintokens(file=file))
+        for answer, folder, after in (("yes", "D:/my tools", "D:/my tools"), ("no", None, "no"), ("forget", None, None)):
+            self.assertEqual((common.skintokens(answer, folder, file), common.skintokens(file=file)), (after, after))
+        self.assertEqual(common.tripo(file=file), "yes")
+
     def test_help(self):
         """A topic, a function, a mistyped one, a word of the guide; and every topic the guide sends to exists."""
         self.assertIn("f.toggle(", words.explain("moving"))

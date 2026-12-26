@@ -7,7 +7,7 @@ This page is enough for an object built from parts (crate, can, barrel, furnitur
 | Word | When |
 |---|---|
 | `moving` | a lid, a door, a lever: parts that move, played by AnimGraph 2 |
-| `scan` | a statue, a rock, a trophy: a finished model from elsewhere made into a prop, and Tripo (optional, paid) |
+| `scan` | a statue, a rock, a trophy: a finished model from elsewhere made into a prop, Tripo (optional, paid) to generate it, SkinTokens (optional, free) to find the joints of one that moves |
 | `characters` | a robot or a creature with its own skeleton: any number of legs, arms, wheels; walks, runs, falls, playable |
 | `clothes` | a garment or a gesture for the s&box human |
 | `building` | walls, windows, doors, floors that fit together on a grid, and a building from its plan |

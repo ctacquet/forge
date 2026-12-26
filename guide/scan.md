@@ -1,4 +1,4 @@
-# A finished model, and Tripo
+# A finished model, Tripo, and SkinTokens
 
 `f.scan` turns a finished model with its textures (glb, gltf, fbx, obj) into a prop: fewer triangles, right size, its colours, shine and fine relief painted again on the light shape, then the same collision, distance versions and checks as any recipe. The file goes in `forge/ref/`.
 
@@ -43,6 +43,15 @@ f.part(f.scan("boar.glb", 1.54, tris=19500), "scan", bone=[*b.bones, "tail"], so
 b.idle(); b.walk(.40); b.run(.55); b.attack(); b.death(); b.play()
 ```
 
-Measure the joints on the scan itself, from the side and from the front: they must be inside the legs. `hind` and `front` take one leg, (top, middle, ankle, sole), mirrored for the other side, or both, (left, right), when the model stands with one foot ahead. It must stand on four separate legs, its tail away from the body. In the game `b_dead` is for one shot standing, `b_dead_run` for one shot at a run: stop moving it then, the clip carries it forward, and leave `move_groundspeed` as it is for .3 s. Look at the clips from the side: a joint in the wrong place shows at the knees. The mouth and the ears stay still. Its collision: a few `f.hull(..., bone=...)`, as in `recipes/boar.py`.
+Measure the joints on the scan itself (or let SkinTokens propose them, below), from the side and from the front: they must be inside the legs. `hind` and `front` take one leg, (top, middle, ankle, sole), mirrored for the other side, or both, (left, right), when the model stands with one foot ahead. It must stand on four separate legs, its tail away from the body. In the game `b_dead` is for one shot standing, `b_dead_run` for one shot at a run: stop moving it then, the clip carries it forward, and leave `move_groundspeed` as it is for .3 s. Look at the clips from the side: a joint in the wrong place shows at the knees. The mouth and the ears stay still. Its collision: a few `f.hull(..., bone=...)`, as in `recipes/boar.py`.
+
+**Finding the joints: SkinTokens is optional.** It is a free program (MIT) that looks at a finished model and says where its joints are. It runs on the person's own computer, sends nothing, and only saves the measuring: the skeleton, the weights and the movements stay those of Forge sbox.
+
+1. Run `skintokens`. "Not asked yet": the first time a finished model has to move, ask the person once, saying what it takes: an NVIDIA card (tried with 16 GB of memory, it uses about 5), 25 GB free to install, 10 GB kept, all in one folder that can be deleted. Then `skintokens install FOLDER` (outside the project; it needs `git` and `uv`, downloads several gigabytes, and goes on where it stopped if started again), or `skintokens no`: do not mention it again, and measure by hand.
+2. `bones boar.glb 1.54 90`: the file in `forge/ref/`, its longest side and its turn, as in `f.scan`. One to six minutes, with the card free: neither a game nor the s&box editor at the same time if it is short of memory.
+3. It prints the lines of the recipe: `f.quadruped` for four legs and a head, else `f.creature` with its legs and arms (`help characters`). **Open the picture it names**: every joint must be inside its limb, the hips over the hind legs, the nose at the tip of the snout. It is a proposal: correct what is off.
+4. `look`, and the clips from the side.
+
+Tried on a boar, a giraffe, a six-legged machine and a robot. Good for animals; for a machine, the joints of a recipe built from parts are exact and better. It finds ears and jaws too, but Forge sbox does not move them. A model with a skeleton already, or that does not stand on separate legs, is not for it.
 
 Before a model goes in a published game, the person checks that their Tripo plan allows commercial use. The same goes for the licence of any other downloaded model.

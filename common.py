@@ -51,6 +51,23 @@ def tripo_model(file=None):
     return chosen if chosen in MODELS else next(iter(MODELS))
 
 
+def skintokens(answer=None, folder=None, file=None):
+    """The folder of SkinTokens on this computer, "no", or None when nobody asked yet. answer: "yes" with its folder, "no" or "forget".
+    Kept beside the answer about Tripo: it is about a graphics card and a disk, not about a project."""
+    file = Path(file or Path.home() / ".forge-sbox.json")
+    try:
+        said = json.loads(file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        said = {}
+    if answer:
+        said.pop("skintokens", None)
+        if answer != "forget":
+            said["skintokens"] = "no" if answer == "no" else str(folder)
+        file.write_text(json.dumps(said, indent=2) + "\n", encoding="utf-8")
+    kept = said.get("skintokens")
+    return kept if isinstance(kept, str) and kept else None
+
+
 def load(path):
     spec = importlib.util.spec_from_file_location("recipe_" + Path(path).stem, path)
     module = importlib.util.module_from_spec(spec)

@@ -9,6 +9,8 @@
   python <forge> rule "..."             records a correction for every project (--here: for this one only); without text, prints them all
   python <forge> tripo [yes|no|forget]  whether you use Tripo (optional, paid) for the shapes Forge sbox cannot build; without a word, says what is saved
   python <forge> tripo [h3.5|h3.1]      which Tripo model to use: h3.5 (the finest) unless you choose the other
+  python <forge> bones boar.glb 1.54 90 the joints of a finished model that will move, as lines for its recipe: file (of ref/), longest side in metres, turn. Needs SkinTokens
+  python <forge> skintokens [install FOLDER|yes FOLDER|no|forget]   SkinTokens (optional, free, NVIDIA card, 10 GB) finds those joints; without a word, says what is saved
 
 A variant is <recipe>:<variant>, and <recipe>:all makes the recipe and each of them. With pictures of the real thing in ref/ beside the recipe,
 `look` and `make` also measure the difference and write a brief for a reviewer; --fresh counts the tries from one again.
@@ -44,6 +46,14 @@ TRIPO = {
           "then save the answer: `tripo yes` or `tripo no`.",
     "no": "Tripo: no. Do not propose it again. `tripo yes` changes that.",
     "yes": "Tripo: yes, model {name} (`model_version` {version}); `tripo h3.5` or `tripo h3.1` changes it. For a shape Forge sbox cannot build, or when the person asks for it: `help scan`. Each model costs them credits: say how many first.",
+}
+
+
+SKINTOKENS = {
+    None: "SkinTokens: not asked yet. It is optional: joints can always be measured by hand. It is free, needs an NVIDIA card (tried with 16 GB of memory, uses about 5), {room} GB free to install, "
+          "10 kept. The first time a finished model has to move, ask the person once, then `skintokens install FOLDER` or `skintokens no`.",
+    "no": "SkinTokens: no. Do not propose it again: measure the joints on the model. `skintokens install FOLDER` changes that.",
+    "yes": "SkinTokens: yes, in {folder}. For a finished model that has to move: `bones FILE SIZE TURN`.",
 }
 
 
@@ -213,9 +223,66 @@ def check(project, names):
     return bool(bad)
 
 
+def skintokens(words):
+    """`skintokens`: what is saved, or saves it. True when it failed."""
+    import skeleton
+    order, folder = (words[0].lower() if words else None), " ".join(words[1:])
+    if order not in (None, "install", "yes", "no", "forget") or (order in ("install", "yes")) != bool(folder):
+        sys.exit("skintokens install FOLDER, yes FOLDER, no, forget")
+    if folder:
+        folder = Path(folder).expanduser().resolve()
+        try:
+            wrong = skeleton.install(folder) and None if order == "install" else skeleton.ready(folder)
+        except skeleton.SkeletonError as e:
+            wrong = e
+        if wrong:
+            print(f"FAIL skintokens: {wrong}\n     nothing saved; `skintokens install {folder}` goes on from what is already there")
+            return True
+        order = "yes"
+    kept = common.skintokens(order, folder)
+    print(SKINTOKENS["yes" if kept not in (None, "no") else kept].format(folder=kept, room=skeleton.ROOM))
+    return False
+
+
+def bones(project, words):
+    """`bones FILE SIZE TURN`: the joints of a finished model, for its recipe. True when it failed."""
+    import skeleton
+    try:
+        name, size, turn = words[0], float(words[1]), float(words[2]) if len(words) > 2 else 0.0
+        if len(words) > 3 or not size > 0:
+            raise ValueError
+    except (IndexError, ValueError):
+        sys.exit("bones FILE SIZE TURN: the file in ref/, its longest side in metres and its turn, as in f.scan")
+    source = next((p.resolve() for p in (*(folder / "ref" / name for folder in project.sources[::-1]), Path(name)) if p.is_file()), None)
+    if not source:
+        sys.exit(f"no {name} in {project.sources[-1] / 'ref'}")
+    home = common.skintokens()
+    if home in (None, "no"):
+        print(SKINTOKENS[home].format(room=skeleton.ROOM))
+        return True
+    project.work.mkdir(parents=True, exist_ok=True)
+    (project.work / ".gitignore").write_text("*\n", encoding="utf-8")
+    picture = project.work / f"{source.stem}_bones.png"
+    try:
+        wrong = skeleton.ready(home)
+        if wrong:
+            raise skeleton.SkeletonError(f"{wrong}: `skintokens install {home}` repairs it")
+        print("SkinTokens looks for the joints: 1 to 6 minutes", flush=True)
+        many, lines, notes = skeleton.propose(home, blender(), source, size, turn, picture)
+    except skeleton.SkeletonError as e:
+        print(f"FAIL {source.stem}: {e}")
+        return True
+    print(f"ok   {source.stem}: {many} joints found. For the recipe, after its first lines:\n")
+    print("\n".join("    " + line for line in lines) + "\n")
+    for note in notes:
+        print(f"     to check: {note}")
+    print(f"     picture: {picture}\n     Open it: every joint must be inside its limb. Then correct the lines, and `look`.")
+    return False
+
+
 def main(args):
     ap = argparse.ArgumentParser(prog="forge", usage=__doc__)
-    ap.add_argument("order", choices=("look", "make", "scene", "check", "list", "help", "rule", "tripo"))
+    ap.add_argument("order", choices=("look", "make", "scene", "check", "list", "help", "rule", "tripo", "bones", "skintokens"))
     ap.add_argument("names", nargs="*")
     for option in ("--project", "--config", "--out"):
         ap.add_argument(option)
@@ -246,6 +313,10 @@ def main(args):
         said, name = common.tripo(*words), common.tripo_model()
         print(TRIPO[said].format(name=name.upper(), version=common.MODELS[name]))
         return False
+    if a.order == "skintokens":
+        return skintokens(a.names)
+    if a.order == "bones":
+        return bones(project, a.names)
     if a.order == "check":
         return check(project, a.names)
     if not a.names:

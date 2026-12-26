@@ -27,6 +27,8 @@ python ../forge list                     les recettes et leurs variantes
 python ../forge help bevel               une fonction, ou un sujet du guide : moving, scan, characters, clothes, building, plants, scenes, animals, settings
 python ../forge rule "..."               note une correction, relue avant chaque objet ; sans texte, les affiche
 python ../forge tripo                    Tripo est-il utilisé ici ? tripo yes, tripo no ou tripo forget : enregistre le choix ; tripo h3.5 ou tripo h3.1 : le modèle
+python ../forge bones boar.glb 1.54 90   les articulations d'un modèle tout fait qui doit bouger, en lignes à mettre dans sa recette (demande SkinTokens)
+python ../forge skintokens               SkinTokens est-il installé ? skintokens install DOSSIER, yes DOSSIER, no ou forget
 ```
 
 D'ailleurs : `--project <dossier du .sbproj>`.
@@ -61,7 +63,7 @@ Vue bien à plat, sans perspective, détourée (fond transparent) ou sur fond un
 Dans l'ordre : la forme avec `look`, puis les textures avec `make`. Au bout de trois essais, montrer le résultat plutôt que continuer ; `--fresh` repart de un.
 Le contour ne dit rien de ce qui est dessiné à l'intérieur (creux, couleurs, usure) : c'est le travail du relecteur.
 
-## Un modèle tout fait, et Tripo
+## Un modèle tout fait, Tripo et SkinTokens
 
 `f.scan("lion.glb", 1.30, tris=4500, turn=90)` prend un modèle fini et texturé (glb, gltf, fbx, obj), rangé dans `ref/` à côté de la recette, et en fait un objet s&box : à la bonne taille, avec peu de triangles, ses couleurs, ses reflets et son relief fin repeints sur la forme allégée. Collision, versions de loin et contrôles sont les mêmes que pour une recette. À donner à `part` avec la matière `"scan"` :
 
@@ -81,6 +83,12 @@ f.part(f.scan("lion.glb", 1.30, tris=4500, turn=90), "scan", name="lion", on="gr
 - **Le modèle** : H3.5 par défaut, le plus fin (55 crédits avec textures 4K, décembre 2026). `tripo h3.1` choisit le précédent, plus lisse (40 crédits), et `tripo h3.5` y revient. Pour un seul objet, il suffit de le dire à l'IA.
 - **Poil, écailles, écorce** : Tripo H3.5 les sculpte pour de vrai, et les alléger donne des éclats. `f.scan(..., calm=.007)` (en mètres) les fait passer de la forme au relief de la texture.
 - Avant de publier un jeu, vérifier que son forfait Tripo permet l'usage commercial.
+
+**[SkinTokens](https://github.com/VAST-AI-Research/SkinTokens) est facultatif aussi.** Ce programme gratuit (licence MIT) trouve les articulations d'un modèle tout fait, pour ne pas les mesurer à la main quand il doit bouger. Il tourne sur son propre ordinateur et n'envoie rien.
+
+- **L'installer** : `skintokens install D:/skintokens`, hors du projet. Il faut une carte NVIDIA (essayé avec 16 Go de mémoire, il en prend environ 5), 25 Go libres pendant l'installation, 10 ensuite, et les programmes `git` et [`uv`](https://docs.astral.sh/uv/). Tout reste dans ce dossier : l'effacer désinstalle. Relancer la commande après une coupure reprend où elle en était. `skintokens no` : l'IA n'en parle plus.
+- **S'en servir** : `bones boar.glb 1.54 90`, avec le même fichier, la même taille et le même `turn` que dans `f.scan`. Une à six minutes. Il affiche les lignes de la recette (`quadruped` pour un quadrupède, sinon `creature`) et une image, `.forge/boar_bones.png`, où vérifier que chaque articulation est bien dans son membre.
+- **Ce qu'il ne fait pas** : le squelette, les poids et les animations restent ceux de Forge sbox. Essayé sur un sanglier, une girafe, une machine à six pattes et un robot : bon pour les animaux ; une machine construite en pièces a déjà ses axes exacts dans sa recette.
 
 ## Règles apprises
 
@@ -255,7 +263,7 @@ Il lit le `.obj` seul : il ne sait pas ce que la matière cache, ni ce que s&box
 
 ## Fichiers
 
-`kit.py` formes, `sketch.py` croquis, `blend.py` fondus, `gaps.py` distances exactes, `drawing.py` plan coté, `looks.py` matières, `scan.py` modèles tout faits, `slivers.py` éclats trop fins pour un pixel, `marks.py` marquages, `pack.py` dépliage, cuisson et fichiers s&box, `sheet.py` images, `build.py` ce qui tourne dans Blender, `rig.py` os et clips, `dmx.py` et `graph.py` leurs fichiers, `motion.py` leurs images, `flesh.py` corps sculptés, `views.py` peau peinte par des images, `hair.py` poils découpés, `beast.py` gestes d'un quadrupède, `creature.py` personnages au squelette libre, `fall.py` chutes, `scene.py` lieux (essai), `audit.py` contrôles (sans Blender), `compare.py` comparaison aux références (sans Blender), `plant.py` arbres et buissons, `joints.py` raccords entre pièces (sans Blender), `common.py` projet et réglages, `words.py` la commande `help`, `guide/` ses sujets, `page.py` et `web/` la page web (avec [three.js](https://threejs.org), licence MIT, texte à côté), `templates/` textes des `.vmdl` et `.vmat`, `recipes/` les exemples (`chest` s'ouvre, `boar` est un sanglier qui marche, court, charge et meurt, `water_pump` montre croquis, fondus, `sweep`, `scatter` et `swing_clear`).
+`kit.py` formes, `sketch.py` croquis, `blend.py` fondus, `gaps.py` distances exactes, `drawing.py` plan coté, `looks.py` matières, `scan.py` modèles tout faits, `slivers.py` éclats trop fins pour un pixel, `marks.py` marquages, `pack.py` dépliage, cuisson et fichiers s&box, `sheet.py` images, `build.py` ce qui tourne dans Blender, `rig.py` os et clips, `dmx.py` et `graph.py` leurs fichiers, `motion.py` leurs images, `flesh.py` corps sculptés, `views.py` peau peinte par des images, `hair.py` poils découpés, `beast.py` gestes d'un quadrupède, `creature.py` personnages au squelette libre, `fall.py` chutes, `scene.py` lieux (essai), `audit.py` contrôles (sans Blender), `compare.py` comparaison aux références (sans Blender), `plant.py` arbres et buissons, `joints.py` raccords entre pièces (sans Blender), `common.py` projet et réglages, `skeleton.py` et `plain.py` articulations trouvées par SkinTokens (facultatif), `words.py` la commande `help`, `guide/` ses sujets, `page.py` et `web/` la page web (avec [three.js](https://threejs.org), licence MIT, texte à côté), `templates/` textes des `.vmdl` et `.vmat`, `recipes/` les exemples (`chest` s'ouvre, `boar` est un sanglier qui marche, court, charge et meurt, `water_pump` montre croquis, fondus, `sweep`, `scatter` et `swing_clear`).
 Tests : `python tests/test_forge.py`, `test_rig.py`, `test_scene.py` et `test_creature.py`, sans Blender ; `python tests/test_shapes.py`, qui lance Blender lui-même.
 
 ## Vu dans s&box
@@ -280,4 +288,4 @@ Le 26/12/2026, deux idées de Bob 1.3.1, réécrites ici : l'objet en une page w
 
 [MIT](LICENSE) : chacun peut utiliser, modifier et redistribuer Forge sbox, y compris dans un projet commercial, en gardant le texte de la licence avec le code.
 Les recettes d'exemple sont comprises, et les modèles que l'outil fabrique peuvent servir dans un jeu vendu, sans rien demander ni citer.
-Une image, une police ou une forme venue d'ailleurs (`ref/`, `mark`, `load`) garde sa propre licence.
+Une image, une police ou une forme venue d'ailleurs (`ref/`, `mark`, `load`) garde sa propre licence. SkinTokens et ses modèles ne sont pas dans ce dépôt : `skintokens install` les prend chez leurs auteurs.
