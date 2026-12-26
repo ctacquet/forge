@@ -8,6 +8,7 @@ from mathutils import Vector
 from kit import link
 
 CELL = 640
+DRAFT = 480                     # `look`: an AI pays for a picture by its size, and nothing is lost to the eye
 # view: (from where, what is up in the picture); the same names as compare.py
 FLAT = {"front": ((1, 0, 0), "Y"), "back": ((-1, 0, 0), "Y"), "right": ((0, -1, 0), "Y"), "left": ((0, 1, 0), "Y"), "top": ((0, 0, 1), "Y")}
 
@@ -121,10 +122,11 @@ def dressed(kit):
     kit.wearer.shown = ob
 
 
-def render(ob, kit, out, samples, flats=(), close=None):
-    """0 to 5.png, and flat_<view>.png for each view of `flats`. close: the recipe's own close-ups, (x, y, z, width)."""
+def render(ob, kit, out, samples, flats=(), close=None, cell=CELL):
+    """0 to 5.png, `cell` pixels wide, and flat_<view>.png for each view of `flats`. close: the recipe's own close-ups, (x, y, z, width)."""
     cam, eye, shine, lo, hi, ground = studio(ob, kit, samples)
     sc = bpy.context.scene
+    sc.render.resolution_x = sc.render.resolution_y = cell
     mid, size = (lo + hi) / 2, (hi - lo).length
 
     def shoot(name, way, centre, reach):
@@ -153,6 +155,7 @@ def render(ob, kit, out, samples, flats=(), close=None):
 
     if flats:
         ground.hide_render, sc.render.film_transparent = True, True
+        sc.render.resolution_x = sc.render.resolution_y = CELL         # these are measured
         cam.type = "ORTHO"
         cam.ortho_scale = max(hi - lo) * 1.02
         for view in flats:
@@ -166,6 +169,7 @@ def render(ob, kit, out, samples, flats=(), close=None):
             bpy.ops.render.render(write_still=True)
         cam.type = "PERSP"
         ground.hide_render = sc.render.film_transparent = False
+        sc.render.resolution_x = sc.render.resolution_y = cell
         shine((-.55, .75, -.85))
 
     # a player's size beside it, and what stops him: the collision, see-through

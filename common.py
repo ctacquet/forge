@@ -14,7 +14,7 @@ SURFACES = {"cardboard", "ceramic", "default", "dirt", "fabric", "flesh", "glass
 
 RULES = """# Rules learnt from corrections
 
-One line per correction the person made, written as what to do next time. Read before each new object: `look` and `make` print them.
+One line per correction the person made, written as what to do next time. Read before each new object: `rule` prints them, and so does the first `look` of an object.
 """
 
 
@@ -110,7 +110,10 @@ class Project:
         path = known.get(name) or known.get(name.removeprefix(self.prefix))
         if not path:
             sys.exit(f"no recipe {name}: {', '.join(known)}")
-        module = load(path)
+        try:
+            module = load(path)
+        except SyntaxError as e:
+            sys.exit(f"FAIL {name}: line {e.lineno}: {e.msg} [{(e.text or '').strip()}]")
         surface = getattr(module, "SURFACE", "default")
         if surface not in SURFACES and not (self.assets and any(self.assets.rglob(surface + ".surface"))):
             sys.exit(f"{path.name}: s&box has no surface {surface}: {', '.join(sorted(SURFACES))}, or a .surface of the project")

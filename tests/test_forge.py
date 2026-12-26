@@ -1,5 +1,8 @@
 """Each defect audit.py reports is built here on purpose, a clean model passes, and a project's settings are read (no Blender needed)."""
 import ast
+import base64
+import json
+import re
 import sys
 import tempfile
 import unittest
@@ -14,6 +17,8 @@ from PIL import Image, ImageDraw  # noqa: E402
 import audit  # noqa: E402
 import common  # noqa: E402
 import compare  # noqa: E402
+import page  # noqa: E402
+import words  # noqa: E402
 
 
 def box(x, y, z, sx, sy, sz):
@@ -235,6 +240,40 @@ class Forge(unittest.TestCase):
         self.assertEqual(file.read_text().split(), ["{", '"other":', "1", "}"])
         file.write_text("{broken")
         self.assertIsNone(common.tripo(file=file))
+
+    def test_help(self):
+        """A topic, a function, a mistyped one, a word of the guide; and every topic the guide sends to exists."""
+        self.assertIn("f.toggle(", words.explain("moving"))
+        self.assertTrue(words.explain("f.bevel").startswith("solid.bevel(width, segs=2"))
+        self.assertIn("solid.bevel(", words.explain("bevle"))
+        self.assertIn("f.mark(", words.explain("logo"))
+        self.assertIn("nothing about", words.explain("zzzzz"))
+        said = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        for topic in words.topics():
+            self.assertIn(f"| `{topic}` |", said)
+
+    def test_guide_names_real_functions(self):
+        """What the guide writes f.something exists."""
+        known = set(words.functions()) | {"random", "math"}
+        for path in [ROOT / "AGENTS.md", *(ROOT / "guide").glob("*.md")]:
+            for name in re.findall(r"\bf\.(\w+)", path.read_text(encoding="utf-8")):
+                self.assertIn(name, known, path.name)
+
+    def test_page(self):
+        """One file: the model and its collision are in it, nothing is left blank or fetched, and a name cannot close the script."""
+        points, faces = box(0, 0, 0, 1, 2, 3)
+        self.obj((points, faces))
+        path = Path(self.folder.name) / "a.obj"
+        path.write_text(path.read_text() + "\nvn 0 0 1" * 8, encoding="utf-8")
+        self.obj((points, faces), name="a_col.obj")
+        triangles = np.array([[points[f[i]] for i in t] for f in faces for t in ((0, 1, 2), (0, 2, 3))], float)
+        page.write(path.with_suffix(".html"), "a", "</script>", Path(self.folder.name), False, [triangles], ["ff0000"])
+        text = path.with_suffix(".html").read_text(encoding="utf-8")
+        self.assertNotIn("__MODEL__", text)
+        self.assertEqual(re.findall(r"(?:src|href)=", text), [])
+        said = json.loads(re.search(r'id="model">(.*?)</script>', text, re.S).group(1))
+        self.assertEqual((said["about"], said["size"], said["tris"], list(said["hulls"])), ("</script>", [1, 2, 3], 12, [""]))
+        self.assertEqual(set(base64.b64decode(said["mesh"]["colour"])), {255, 0})
 
     def test_templates(self):
         """Every blank of a template is one that pack.write fills."""

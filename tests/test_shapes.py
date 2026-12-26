@@ -256,6 +256,47 @@ def run():
             with self.assertRaisesRegex(K.RecipeError, "moved or bent"):
                 pack.assemble(f, "ball", .01, False)
 
+        def test_scan_beside_another_surface(self):
+            """A green ball under a red cap that floats close above it: each keeps its own colour, and a very coarse shape has no black spot."""
+            import bmesh
+            import numpy as np
+
+            import pack
+            f, folder = self.f, Path(self.folder.name)
+            for name, rgb, radius in (("ball", (0, 1, 0, 1), 1), ("cap", (1, 0, 0, 1), 1.03)):
+                m = bpy.data.materials.new(name)
+                m.use_nodes = True
+                m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = rgb
+                bm = bmesh.new()
+                bmesh.ops.create_uvsphere(bm, u_segments=128, v_segments=64, radius=radius)
+                if name == "cap":
+                    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, .7), plane_no=(0, 0, 1), clear_inner=True)
+                me = bpy.data.meshes.new(name)
+                bm.to_mesh(me)
+                bm.free()
+                me.materials.append(m)
+                K.link(me, name)
+            bpy.ops.export_scene.gltf(filepath=str(folder / "capped.glb"))
+            for tris in (4000, 400):
+                for o in list(bpy.data.objects):
+                    bpy.data.objects.remove(o)
+                f.parts.clear()
+                f.part(f.scan("capped.glb", (2, 2, 2.03), tris=tris), "scan")
+                ob, materials = pack.assemble(f, "capped", .01, True)
+                pack.unwrap(ob, 256)
+                pack.bake(ob, materials, folder, f"capped{tris}", 256, ["color"])
+                got = np.array(bpy.data.images.load(str(folder / f"capped{tris}_color.png")).pixels).reshape(256, 256, 4)
+                under = 0
+                for p in ob.data.polygons:
+                    uv = [ob.data.uv_layers["UVMap"].data[i].uv for i in p.loop_indices]
+                    red, green = got[int(sum(q[1] for q in uv) / 3 * 256), int(sum(q[0] for q in uv) / 3 * 256)][:2]
+                    self.assertGreater(red + green, .8)
+                    high, away = p.center.z - 1, (p.center - type(p.center)((0, 0, 1))).length
+                    if tris == 4000 and high > .75 and away < 1.01:
+                        under += 1
+                        self.near((red, green), (0, 1), .1)
+                self.assertTrue(under > 50 or tris != 4000)
+
         def test_a_piece_folded_on_itself_is_laid_flat(self):
             import numpy as np
             import unfold

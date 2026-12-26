@@ -139,7 +139,7 @@ def repaint(ob, solid, pixels, maps):
     sc = bpy.context.scene
     sc.render.engine, sc.cycles.device, sc.cycles.use_denoising = "CYCLES", "CPU", False
     lo, hi = bounds(solid.source)
-    reach = .02 * float(max(hi - lo))
+    long = float(max(hi - lo))
     grey = bpy.data.materials.new("grey")
     grey.use_nodes = True
     for i, m in enumerate(solid.source.materials):
@@ -164,8 +164,9 @@ def repaint(ob, solid, pixels, maps):
             emit(m, which)
         sc.cycles.samples = 4
         how = dict(normal_space="OBJECT") if which == "normal" else {}
-        bpy.ops.object.bake(type="NORMAL" if which == "normal" else "EMIT", use_selected_to_active=True, cage_extrusion=reach,
-                            max_ray_distance=reach * 2, margin=max(4, pixels // 128), **how)
+        for reach in (.02 * long, .006 * long):              # from far, so that nothing stays black; then from near, or a fold takes the colour of the one beside it
+            bpy.ops.object.bake(type="NORMAL" if which == "normal" else "EMIT", use_selected_to_active=True, cage_extrusion=reach,
+                                max_ray_distance=reach * 2, margin=max(4, pixels // 128), use_clear=reach > .01 * long, **how)
         got[which] = im
     bpy.data.objects.remove(source)
     me.uv_layers.active = me.uv_layers["UVMap"]
