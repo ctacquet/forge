@@ -131,6 +131,14 @@ class Movements(unittest.TestCase):
                     slides += [np.linalg.norm((at[f + 1, k] - at[f, k])[:2] * 48 / a.seconds + want) for f, k in enumerate(low[:-1]) if at[f, k, 2] < .02]
                 self.assertLess(np.median(slides), .1, (one, two))
 
+    def test_feet_pass_beside_each_other_sideways(self):
+        c = biped()
+        c.walk(1.0)
+        for name in ("walk_left", "walk_right"):
+            for t in np.linspace(0, 1, 25):
+                left, right = (placed(c, c.rig.clips[name], t, leg.bones[-1], leg.last) for leg in c.legs)
+                self.assertGreater(abs(left[0] - right[0]), .23, (name, t))
+
     def test_four_ways(self):
         c = biped()
         c.walk(1.0, ways=4)
@@ -212,7 +220,7 @@ class Files(unittest.TestCase):
         self.assertNotIn("Sandbox.Dresser", text)
         said = next(c for c in root["Components"] if c["__type"].endswith("PlayerController"))
         self.assertEqual((said["WalkSpeed"], said["RunSpeed"]), (49, 134))
-        self.assertIn('"BrakePower": 0.25', text)
+        self.assertEqual((said["BrakePower"], said["__version"]), (.25, 1))
 
 
 if __name__ == "__main__":

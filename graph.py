@@ -291,6 +291,7 @@ def player(root, name, model, ag, size, speeds):
     parts["PlayerController"]["JumpSpeed"] = round(parts["PlayerController"]["JumpSpeed"] * min(1.2, high / 72) ** .5)      # a small one jumps less high
     # at 1, the controller holds back whoever goes slower than about 47 inches per second, while telling the graph the speed that was asked: feet slide
     next(c for c in root["Components"] if "BrakePower" in c)["BrakePower"] = .25
+    parts["PlayerController"]["__version"] = 1               # without it s&box takes it for an older file and puts the brake back at 1
     parts["Rigidbody"]["MassCenterOverride"] = f"0,0,{high / 2:.0f}"
     body = parts["SkinnedModelRenderer"]
     for k in ("AnimationGraph", "BodyGroups"):

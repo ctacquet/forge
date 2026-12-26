@@ -15,6 +15,7 @@ SIDES = (("l", 1), ("r", -1))
 STILL = (0.0, 0.0, 0.0)
 ONE = np.eye(3)
 WAYS = (("", 0), ("_back", 180), ("_left", 90), ("_right", -90), ("_front_left", 45), ("_front_right", -45), ("_back_left", 135), ("_back_right", -135))      # what a clip is called after, and where it goes, in degrees to the left
+TOES = 1.4                      # going sideways on two legs, how much more than the hips the feet turn
 STOP = math.radians(168)        # no joint folds further
 
 
@@ -373,7 +374,7 @@ class Creature:
     def gait_pose(self, speed, way, reach, quick, lift, dip, lean, swing, lands, down):
         """(the pose at a time from 0 to 1, seconds of a cycle)."""
         n, tall = len(self.legs), self.tall
-        two = n == 2
+        two, side = n == 2, abs(math.sin(math.radians(way))) > 1e-6
         soft = .6 if self.machine else 1.0
         if n:
             # as long a step whatever the way: s&box mixes the clips of two ways, and feet only stay put when both go at the same pace
@@ -388,7 +389,7 @@ class Creature:
         lean = lean if lean is not None else (7 if quick else 2) * (1 if two or not n else .5) * (3 if not n and not self.wheels else 1)
         swing = swing if swing is not None else (34 if quick else 20) * soft ** .5
         ahead, left = math.cos(math.radians(way)), math.sin(math.radians(way))
-        # two legs that go sideways would knock each other: the hips turn that way, one foot passes ahead of the other
+        # two legs that go sideways would knock each other: the hips turn that way, the feet a little more, and each keeps to its own track beside the other's
         turn = 40 * left if two else 0
         middle = np.mean([g.sole for g in self.legs], 0) if n else self.middle
         hips = turn if "chest" in self.rig.names else 0
@@ -396,6 +397,13 @@ class Creature:
         bob = tall * ((.030 if quick else .016) if two else .012) * (soft if n else 0)
         rows = max(1, len({g.name for g in self.legs}))
         sway = wide * (.10 if quick else .30) if two else 0
+        yaw = turn * TOES
+        aside, long = np.array([-left, ahead, 0]), np.mean([g.toe + g.heel for g in self.legs]) if n else 0      # aside: to the left of where it goes
+        room = 0.0
+        if two and side:
+            across = math.radians(way - yaw)
+            half = min(wide, .3 * long)
+            room = max(0.0, long * abs(math.sin(across)) + 2 * half * abs(math.cos(across)) + .1 * half - 2 * wide * math.cos(math.radians(way - turn))) / 2
 
         def foot(leg, t):
             """(ahead, left, up, tilt, yaw) of a foot at t of its own cycle."""
@@ -413,11 +421,11 @@ class Creature:
                     tilt = keyed(t, (0, on), (down * .16, 0), (down * .58, 0), (down, off), (down + .28 * air, high), (down + .82 * air, on), (1, on))
                 else:
                     tilt = keyed(t, (0, 0), (down, 0), (down + .35 * air, 45), (1, 0))
-                tilt *= soft * math.cos(math.radians(way - turn))
+                tilt *= soft * math.cos(math.radians(way - yaw))
                 if t < down and not (leg.toe if tilt > 0 else leg.heel):
                     tilt = 0                             # nothing to roll on: it stays flat
-            stand = spin(turn) @ (leg.sole - middle) - (leg.sole - middle)
-            return h * ahead + stand[0], h * left + stand[1], up, tilt, turn
+            stand = spin(turn) @ (leg.sole - middle) - (leg.sole - middle) + aside * room * leg.hand
+            return h * ahead + stand[0], h * left + stand[1], up, tilt, yaw
 
         def pose(t, low):
             w = WAVE * t
