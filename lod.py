@@ -10,7 +10,7 @@ import re
 
 INCH = 39.37
 PER_METRE = 100 * INCH / 1920                            # of switch_threshold, on a screen 1920 wide that shows 90 degrees
-LEVELS = ((40.0, .02), (120.0, .08))                     # (metres from the surface, metres the shape may move): about half a pixel
+LEVELS = ((40.0, .02), (120.0, .03))                     # (metres from the surface, metres the shape may move): at most half a pixel. Over 3 cm, boards 2 cm thick twist and let the dark through
 GRASS = ((12.0, .006), (24.0, .012))                     # by the thousand, and hidden at 30 m: sooner, for the same half pixel
 MOST = .08                                               # of the size of the model: a small one keeps its shape
 GROUP = re.compile(r'\t\t\t\t\t\{\n\t\t\t\t\t\t_class = "LODGroup"\n.*?\n\t\t\t\t\t\},\n', re.S)

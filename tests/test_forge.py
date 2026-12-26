@@ -339,7 +339,7 @@ class Forge(unittest.TestCase):
             half = np.linalg.norm(size) / 2
             self.assertEqual(near, 0)
             np.testing.assert_allclose(starts, [half + 40, half + 120], atol=.05)
-            for error, most in zip(re.findall(r"auto_max_error = ([\d.]+)", text), (.02, .08), strict=True):
+            for error, most in zip(re.findall(r"auto_max_error = ([\d.]+)", text), (.02, .03), strict=True):
                 self.assertLessEqual(float(error) * max(size), most + 1e-3)
                 self.assertLessEqual(float(error), .08)
         with tempfile.TemporaryDirectory() as folder:
@@ -355,6 +355,11 @@ class Forge(unittest.TestCase):
             self.assertEqual((at / "k.vmdl").read_text(), lod.fitted(old, (1, 1, 1)))
             self.assertNotIn("`lod k`", forge("check"))
             self.assertIn("0 set", forge("lod"))
+            bones = (ROOT / "templates/rigged.vmdl").read_text(encoding="utf-8").replace("%%\n", "")
+            text = Template(bones).safe_substitute(key="k", folder="models/props/k", surface="s", bone="lid", lods=lod.auto())
+            (at / "k.vmdl").write_text(text)                         # its shape is a .dmx: the size is that of the .obj beside it, not of its collision, in inches
+            self.assertIn("_col", text)
+            self.assertEqual(audit.files_of(at / "k.vmdl")[0], "models/props/k/k.obj")
 
     def test_templates(self):
         """Every blank of a template is one that pack.write fills."""
