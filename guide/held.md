@@ -32,5 +32,6 @@ Idle, deploy, holster, sprint and aim are always there. A key of `action` may sa
 - Written: `NAME.vmdl` (on the ground, and in the hand of others), `NAME_v.*` (the first person), `NAME_vm.prefab`, `NAME_wm.prefab`, and `NAME.prefab`, the one to use. `Code/ForgeHeld.cs` is put once in the project: it is yours to change.
 - To try it: `s.player(0, 0, third=False, holds=("service_pistol", "hatchet"))` in a scene (`help scenes`).
 - In the game: `NAME.prefab` in `StartingItems` of a `BaseInventoryComponent` on the player. Damage, ammunition and rate are on the prefab; for a flask, `ForgeHeld.OnUsed` is called at the sip. The keys 1 to 9 change objects (`SlotKeys`). It drives `b_attack`, `b_reload`, `b_sprint` and `ironsights` by itself.
+- Known limit: with a high sun behind the player, the shadow of the body falls on the hand and the object. No setting removes it and keeps the shadow on the ground.
 - Sounds are not made: give `AttackSound` and the others on the prefab.
 - Examples: `recipes/service_pistol.py`, `recipes/hatchet.py`, `recipes/canteen.py`.
