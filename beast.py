@@ -56,8 +56,8 @@ class Beast:
         bones.bone("body", middle, tip=fore, girth=thick)
         bones.bone("hips", back, "body", tip=hips, girth=thick)
         bones.bone("chest", fore, "body", tip=chest, girth=thick)
-        bones.bone("neck", neck, "chest", tip=head)
-        bones.bone("head", head, "neck", tip=nose)
+        bones.bone("neck", neck, "chest", tip=head, girth=.7 * thick)
+        bones.bone("head", head, "neck", tip=nose, girth=thick)       # as thick as the trunk: the ears are far above the bone, and go with it
         bones.bone("tail", tail[0], "hips", tip=tail[1])
         for side, s in SIDES:
             for end, parent, names, leg in (("hind", "hips", ("thigh", "shin", "foot"), hind), ("front", "chest", ("arm", "fore", "hand"), front)):
@@ -65,7 +65,7 @@ class Beast:
                 p = [np.array(q, float) * (1, 1 if both else s, 1) for q in (leg[s < 0] if both else leg)]
                 up = parent
                 for i, n in enumerate(names):
-                    bones.bone(f"{n}_{side}", p[i], up, tip=p[i + 1])
+                    bones.bone(f"{n}_{side}", p[i], up, tip=p[i + 1], reach=.8 * abs(p[i][1]))       # short of the middle of the belly
                     up = f"{n}_{side}"
                 self.legs[f"{end}_{side}"] = ([f"{n}_{side}" for n in names], parent, p)
         self.even = {leg: float(np.mean([self.legs[f"{leg[:-1]}{s}"][2][3][0] for s, _ in SIDES]) - p[3][0]) for leg, (_, _, p) in self.legs.items()}      # to walk level

@@ -85,6 +85,14 @@ class Moves(unittest.TestCase):
         self.assertEqual([index[0, w[0].argmax()], index[2, w[2].argmax()]], [1, 2])
         np.testing.assert_allclose(sorted(w[1])[-2:], [.5, .5])
 
+    def test_past_its_reach_a_bone_lets_go(self):
+        r = rig.Rig()
+        r.bone("trunk", (0, 0, 1), tip=(1, 0, 1))
+        r.bone("leg", (.5, .3, 1), parent="trunk", tip=(.5, .3, 0), reach=.2)
+        index, w = r.weights(np.array([[.5, .25, .5], [.5, 0, .65]]), np.zeros(2, int), [("trunk", "leg")])
+        self.assertGreater(w[0][index[0] == 2].sum(), .9)
+        self.assertLess(w[1][index[1] == 2].sum(), .3)
+
     def test_quaternions(self):
         for rot in ((0, 0, 0), (180, 0, 0), (0, -107, 0), (20, 30, 200)):
             m = rig.turned(rot)
@@ -242,6 +250,19 @@ def links(said):
                 walk(x)
     walk(said)
     return known, asked
+
+
+class Skin(unittest.TestCase):
+    def test_ears_go_with_the_head_and_the_belly_with_the_trunk(self):
+        r = rig.Rig()
+        b = beast.Beast(r, (-.56, 0, .64), (.08, 0, .64), (.24, 0, .68), (.38, 0, .66), (.74, 0, .47), ((-.735, 0, .67), (-.80, 0, .45)),
+                        ((-.56, .11, .56), (-.55, .115, .37), (-.70, .112, .27), (-.655, .11, 0)), ((.08, .11, .52), (.045, .112, .33), (.052, .108, .165), (.085, .108, 0)))
+        spots = np.array([(.36, .17, .88), (0, 0, .35), (.05, .15, .30)])           # top of an ear, belly between the front legs, elbow
+        index, w = r.weights(spots, np.zeros(3, int), [b.bones])
+        share = [{r.names[i]: x for i, x in zip(*row)} for row in zip(index, w)]
+        self.assertGreater(share[0].get("head", 0), .6)
+        self.assertGreater(share[1].get("chest", 0) + share[1].get("body", 0), .5)
+        self.assertGreater(share[2].get("arm_l", 0) + share[2].get("fore_l", 0), .9)
 
 
 class Hair(unittest.TestCase):
