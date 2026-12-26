@@ -73,7 +73,7 @@ def reach(points, most=70):
     return points[np.unique((points @ ways.T).argmax(0))]
 
 
-HARDER = (1, .85, 1.15, .7, .55, 1.3, .4)      # the pushes that are tried in turn: each shape rolls its own way
+HARDER = (1, .85, 1.15, .7, .55, .62, 1.3, .48, .4, .3)      # the pushes that are tried in turn: each shape rolls its own way
 
 
 def on_its_side(made):
@@ -82,13 +82,29 @@ def on_its_side(made):
     return max(0, .95 - abs(last[2, 1])) + max(0, -.45 - over) + max(0, abs(last[2, 0]) - .2)
 
 
+LIFT = {"foot_l": .26, "hand_l": .26, "foot_r": .08, "hand_r": .08}       # metres its hooves may rise once it is down, for an animal of TALL: those on top, those below
+
+
+def kicks(one, made):
+    """How far the hooves of an animal rise past LIFT once it is on its side: a leg thrown up by the roll looks like a kick."""
+    down = next((k for k, (_, r) in enumerate(made) if abs(r[0][2, 1]) > .7), len(made))
+    much = 0.0
+    for name, most in LIFT.items():
+        i = one.names.index(name)
+        sole = one.touch[one.touch_of == i] * one.big
+        high = max((o[i][2] + (sole @ r[i][2]).min() for o, r in made[down:]), default=0)
+        much += max(0, high / one.big - most)
+    return much
+
+
 def fallen(make, how, shots, wrong=None):
-    """The first push after which it lies as it should, as (Fall, its pictures); or the nearest to that. wrong: how far the pictures are from it."""
+    """The first push after which it lies as it should without throwing its legs up, as (Fall, its pictures); or the nearest to that, lying well first.
+    wrong: how far the pictures are from it, for what is not a four-legged animal."""
     best = None
     for k in HARDER:
         one = make()
         made = one.run(how["seconds"], shots, how["lets"], how["aims"], [(b, a, z, tuple(k * v for v in f)) for b, a, z, f in how["pushes"]])
-        off = (wrong or on_its_side)(made)
+        off = wrong(made) if wrong else 3 * on_its_side(made) + kicks(one, made)
         if best is None or off < best[0]:
             best = off, one, made
         if not off:

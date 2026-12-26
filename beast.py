@@ -163,7 +163,7 @@ class Beast:
         points, links = self.surface()
         self.tumble("death", fall.STANDING, {}, 0.0, seconds, points, links)
         if "run" in self.speeds:
-            self.tumble("death_run", fall.RUNNING, self.rig.clips["run"].pose(.45), self.speeds["run"], seconds, points, links, tuck=(45, 25))
+            self.tumble("death_run", fall.RUNNING, self.rig.clips["run"].pose(.45), self.speeds["run"], seconds, points, links, tuck=(45, 35))
 
     def surface(self):
         """(points of the skin, their weights), some thousands of them."""
@@ -178,7 +178,7 @@ class Beast:
 
     def tumble(self, name, how, start, speed, seconds, points, links, own=None, tall=None, wrong=None, after=None, tuck=None):
         """own, wrong: see fall.py; after: what is done to each picture at the end; tuck: degrees (hind, front) its legs are folded at the start:
-        the game goes there from any moment of the run, and legs that cross half way would be straight, through the ground."""
+        the game goes there from any moment of the run, and from there no leg has far to go, nor crosses the ground on its way."""
         tall = tall or self.tall
         seconds = seconds or how["seconds"] * math.sqrt(tall / fall.TALL)
         shots = round(seconds * rig.RATE) + 1
@@ -202,14 +202,15 @@ class Beast:
         self.add(name, seconds, lambda t: poses[round(t * (shots - 1))])
 
     @staticmethod
-    def tucked(pose, t, hind, front, over=.15):
-        """The pose with its legs folded, their hooves kept level, less and less until `over` seconds."""
+    def tucked(pose, t, hind, front, over=.25):
+        """The pose, its legs starting folded under it, whatever they were doing, and joining it over `over` seconds."""
         k = keyed(t, (0, 1), (over, 0))
-        for names, angle in (((("thigh", -1), ("shin", 2), ("foot", -1)), hind * k), ((("arm", 1), ("fore", -2), ("hand", 1)), front * k)):
+        for names, angle in (((("thigh", -1), ("shin", 2), ("foot", -1)), hind), ((("arm", 1), ("fore", -2), ("hand", 1)), front)):
             for side, _ in SIDES if k else ():
                 for n, times in names:
                     turn, move = pose[f"{n}_{side}"]
-                    pose[f"{n}_{side}"] = (fall.degrees((turn if np.ndim(turn) == 2 else rig.turned(turn)) @ rig.turned((0, times * angle, 0))), move)
+                    turn = turn if np.ndim(turn) == 2 else rig.turned(turn)
+                    pose[f"{n}_{side}"] = (fall.degrees(turn @ fall.turning(k * fall.turned_by(turn.T @ rig.turned((0, times * angle, 0))))), move)
         return pose
 
     def play(self):

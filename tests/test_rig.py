@@ -236,7 +236,7 @@ class Beasts(unittest.TestCase):
         run, falls = self.rig.clips["run"], self.rig.clips["death_run"]
         deep = []
         for phase in np.arange(0, 1, .125):              # half way into the game's change of clip, from any moment of the run
-            a, b = run.pose((phase + .025 / run.seconds) % 1), falls.pose(.025 / falls.seconds)
+            a, b = run.pose((phase + .06 / run.seconds) % 1), falls.pose(.06 / falls.seconds)
             half = {}
             for n in set(a) | set(b):
                 (p, x), (q, y) = (said.get(n, ((0, 0, 0), (0, 0, 0))) for said in (a, b))
@@ -245,6 +245,19 @@ class Beasts(unittest.TestCase):
             places, turns = self.rig.world(beast.Said(half))
             deep.append(min((places[k] + turns[k] @ (p[3] - self.rig.at[k]))[2] for names, _, p in self.b.legs.values() for k in [self.rig.index(names[2])]))
         self.assertGreater(np.mean(deep), -.04)
+
+    def test_of_two_falls_the_one_that_does_not_throw_its_legs_up(self):
+        class Lying:
+            names, touch, touch_of, big = ("foot_l", "foot_r", "hand_l", "hand_r"), np.zeros((4, 3)), np.arange(4), 1.0
+
+            def __init__(self, high):
+                self.high = high
+
+            def run(self, seconds, shots, lets, aims, pushes):
+                side = rig.turned((90, 0, 0))
+                return [(np.array([[0, 0, z]] * 4), np.array([side] * 4)) for z in (0, self.high, .05)]
+        tries = [Lying(z) for z in (.4, .3, .05, .02)]
+        self.assertIs(fall.fallen(iter(tries).__next__, dict(seconds=1, lets={}, aims=(), pushes=()), 3)[0], tries[2])
 
     def test_its_graph(self):
         self.b.idle()
