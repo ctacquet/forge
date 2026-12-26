@@ -16,6 +16,7 @@ import beast
 import blend
 import flesh
 import gaps
+import held
 import marks
 import person
 import rig
@@ -398,6 +399,28 @@ def shell(rings, thick, name):
     return skin([*rings, *inner[::-1]], name)
 
 
+def pieces(me):
+    """The separate shells of a mesh: (points, faces) of each."""
+    root = list(range(len(me.vertices)))
+
+    def top(i):
+        while root[i] != i:
+            root[i] = i = root[root[i]]
+        return i
+    for e in me.edges:
+        a, b = e.vertices
+        root[top(a)] = top(b)
+    shells = {}
+    for f in me.polygons:
+        points, faces, index = shells.setdefault(top(f.vertices[0]), ([], [], {}))
+        for i in f.vertices:
+            if i not in index:
+                index[i] = len(points)
+                points.append(me.vertices[i].co.copy())
+        faces.append([index[i] for i in f.vertices])
+    return [(points, faces) for points, faces, _ in shells.values()]
+
+
 def triangles(solids):
     """All the triangles of some solids, as numbers."""
     out = []
@@ -437,7 +460,7 @@ class Kit:
     def __init__(self, seed=0, folder=".", game=None):
         self.hairs, self.fringe = [], None
         self.parts, self.hulls, self.marks, self.random, self.folder = [], [], [], random.Random(seed), folder
-        self.rig, self.hull_bones, self.game, self.wearer = rig.Rig(), [], game, None
+        self.rig, self.hull_bones, self.game, self.wearer, self.hand = rig.Rig(), [], game, None, None
 
     # ---- flat shapes, for `outline` and `sweep`; their gestures are in sketch.py
     def poly2d(self, *points):
@@ -1019,6 +1042,20 @@ class Kit:
             raise RecipeError("person() comes first, and goes with no other bone")
         self.wearer = person.Person(self.rig, person.game(self.game) / person.BODY)
         return self.wearer
+
+    def held(self, kind, grip, trigger=None, left=None, muzzle=None, eject=None, sight=None, left_way=None, right_way=None, view=None, tilt=None, hold=None, kick=None):
+        """An object for the hands, after all its parts: a weapon, a tool, a flask; held.py. Drawn as it is held: x forward (the barrel, the edge), z up (the handle).
+        kind: pistol, smg, rifle, shotgun, melee, melee_two_handed or item. grip: for a gun, the hollow between thumb and index, at the top of the back of its handle;
+        for the others, the middle of the handle, in the fist. trigger: the front of it, for the index. left: where the left hand is (under the fore-end, or a handle), False for none.
+        muzzle, eject: where the flash and the cases come from. sight: the top of the rear sight, brought before the eye to aim. *_way: (way of the fingers, way from the
+        little finger to the index). view, tilt: where the grip is before the eye, and how it is turned. Its movements: fire, reload, swing, use, action."""
+        if self.hand or self.wearer:
+            raise RecipeError("held() once, and not with person()")
+        if not self.parts:
+            raise RecipeError("held() comes after the parts: the fingers close on them")
+        solids = [(p["bone"], pieces(p["solid"].me)) for p in self.parts]
+        self.hand = held.Held(self.rig, kind, grip, person.game(self.game), solids, left, left_way, right_way, trigger, muzzle, eject, sight, view, tilt, hold, kick)
+        return self.hand
 
     def cloth(self, *zones, cuts=(), gap=.008, thick=.003, smooth=3, tris=5000, loose=None, name="cloth"):
         """A garment cut on the body of `person`: the skin of some of its zones (torso, neck, head, arms, hands, legs, feet), held `gap` metres off.

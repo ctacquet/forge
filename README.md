@@ -2,7 +2,7 @@
 
 Une recette de 20 à 50 lignes donne tout ce que s&box attend : forme, textures peintes et usées, vrai métal, creux ombrés, relief, collision, versions de loin, `.vmdl` et `.vmat`.
 Elle se construit dans Blender et marche pour n'importe quel projet s&box.
-Pour les objets fixes, ceux dont des pièces bougent (coffre, porte, levier), et les animaux, animés par AnimGraph 2. Un animal part toujours d'images : [ANIMAUX.md](ANIMAUX.md) donne la méthode et les demandes à faire à Nano Banana 3. Une statue ou un rocher : partir d'un modèle tout fait, voir « Un modèle tout fait, et Tripo ».
+Pour les objets fixes, ceux dont des pièces bougent (coffre, porte, levier), les animaux, et ce qu'on tient en main (armes, outils, gourde), animés par AnimGraph 2. Un animal part toujours d'images : [ANIMAUX.md](ANIMAUX.md) donne la méthode et les demandes à faire à Nano Banana 3. Une statue ou un rocher : partir d'un modèle tout fait, voir « Un modèle tout fait, et Tripo ».
 
 ## Installer
 
@@ -24,7 +24,7 @@ python ../forge make jerrycan --out X    la même chose dans le dossier X
 python ../forge check                    contrôle les modèles du projet, sans Blender
 python ../forge check jerrycan a.obj     contrôle ceux-là
 python ../forge list                     les recettes et leurs variantes
-python ../forge help bevel               une fonction, ou un sujet du guide : moving, scan, clothes, scenes, animals, settings
+python ../forge help bevel               une fonction, ou un sujet du guide : moving, scan, clothes, held, scenes, animals, settings
 python ../forge rule "..."               note une correction, relue avant chaque objet ; sans texte, les affiche
 python ../forge tripo                    Tripo est-il utilisé ici ? tripo yes, tripo no ou tripo forget : enregistre le choix
 ```
@@ -180,6 +180,23 @@ Le corps reste celui de s&box, lu dans le jeu installé (trouvé tout seul par S
 - **`b.gesture("wave", 2.4, [(0, {}), (.5, dict(right=(.2, -.3, 1.64), right_fist=0)), ...])`** : des poses à des instants, la main va à une place en mètres, le coude se plie seul, `right_index=-.2` tend l'index d'un poing fermé. Joué sur le haut du corps par `b_wave`, pendant que les jambes marchent. `Parameters.Trigger("b_wave")` le joue une fois, `Set(..., true)` le répète.
 - Fichiers en plus : `.clothing`, `.prefab` (l'humain habillé) et `.ag` (ses gestes par-dessus son graphe).
 
+## Armes, outils et objets en main
+
+Une recette donne l'objet, les deux mains posées dessus, ses mouvements à la première personne et la façon dont les autres joueurs le voient porté. Les bras et le corps restent ceux de s&box, lus dans le jeu installé.
+
+```python
+h = f.held("pistol", grip=(-.0395, 0, .0985), trigger=(.041, 0, .083), muzzle=(.16, 0, .122), eject=(.05, -.012, .127), sight=(-.036, 0, .140))
+h.fire(slide="slide", back=.034, hammer=("hammer", -38), trigger=("trigger", 12))
+h.reload("magazine", way=(-.21, 0, -1), out=.13, seconds=1.8)
+```
+
+- L'objet se dessine comme il est tenu : canon ou tranchant vers +x, poignée vers le haut. **`grip`** : le creux entre le pouce et l'index pour une arme à feu, le milieu du manche pour le reste. Les doigts se ferment seuls jusqu'à toucher l'objet.
+- Sortes : `pistol`, `smg`, `rifle`, `shotgun`, `melee`, `melee_two_handed`, `item`. Pour les armes longues, `left=(x, y, z)` dit où va la main gauche.
+- Mouvements : **`fire`**, **`reload`**, **`swing`** (frapper), **`use`** (boire, utiliser), **`action`** (le sien). Tenir, sortir, ranger, courir et viser sont toujours faits.
+- Images en plus : `.forge/<nom>_held.png` (ce que voit le joueur, la main des deux côtés, le corps qui porte l'objet) et les films des mouvements.
+- Dans le jeu : mettre `<nom>.prefab` dans `StartingItems` d'un `BaseInventoryComponent` sur le joueur. `make` dépose une fois `Code/ForgeHeld.cs` dans le projet : balancement, visée, coup et utilisation. Dégâts, munitions et cadence se règlent sur le prefab. Les sons restent à donner.
+- Exemples : `service_pistol`, `hatchet`, `canteen`.
+
 ## Un lieu à parcourir
 
 `python ../forge scene clearing` écrit une scène s&box complète depuis `scenes/clearing.py` (les siennes vont dans `forge/scenes/` du projet) : sol et collines, herbe, ciel, soleil, brume, pluie, objets posés sur le sol et joueur habillé. Faire les objets avec `make` d'abord.
@@ -213,7 +230,7 @@ Il lit le `.obj` seul : il ne sait pas ce que la matière cache, ni ce que s&box
 
 ## Fichiers
 
-`kit.py` formes, `sketch.py` croquis, `blend.py` fondus, `gaps.py` distances exactes, `drawing.py` plan coté, `looks.py` matières, `scan.py` modèles tout faits, `slivers.py` éclats trop fins pour un pixel, `marks.py` marquages, `pack.py` dépliage, cuisson et fichiers s&box, `sheet.py` images, `build.py` ce qui tourne dans Blender, `rig.py` os et clips, `dmx.py` et `graph.py` leurs fichiers, `motion.py` leurs images, `flesh.py` corps sculptés, `views.py` peau peinte par des images, `hair.py` poils découpés, `beast.py` gestes d'un quadrupède, `scene.py` lieux (essai), `audit.py` contrôles (sans Blender), `compare.py` comparaison aux références (sans Blender), `common.py` projet et réglages, `words.py` la commande `help`, `guide/` ses sujets, `page.py` et `web/` la page web (avec [three.js](https://threejs.org), licence MIT, texte à côté), `templates/` textes des `.vmdl` et `.vmat`, `recipes/` les exemples (`chest` s'ouvre, `boar` est un sanglier qui marche, court, charge et meurt, `water_pump` montre croquis, fondus, `sweep`, `scatter` et `swing_clear`).
+`kit.py` formes, `sketch.py` croquis, `blend.py` fondus, `gaps.py` distances exactes, `drawing.py` plan coté, `looks.py` matières, `scan.py` modèles tout faits, `slivers.py` éclats trop fins pour un pixel, `marks.py` marquages, `pack.py` dépliage, cuisson et fichiers s&box, `sheet.py` images, `build.py` ce qui tourne dans Blender, `rig.py` os et clips, `dmx.py` et `graph.py` leurs fichiers, `motion.py` leurs images, `flesh.py` corps sculptés, `views.py` peau peinte par des images, `hair.py` poils découpés, `beast.py` gestes d'un quadrupède, `held.py` mains, prises et mouvements de ce qu'on tient, `compiled.py` squelette d'un modèle compilé de s&box, `scene.py` lieux (essai), `audit.py` contrôles (sans Blender), `compare.py` comparaison aux références (sans Blender), `common.py` projet et réglages, `words.py` la commande `help`, `guide/` ses sujets, `page.py` et `web/` la page web (avec [three.js](https://threejs.org), licence MIT, texte à côté), `templates/` textes des `.vmdl` et `.vmat`, `recipes/` les exemples (`chest` s'ouvre, `boar` est un sanglier qui marche, court, charge et meurt, `water_pump` montre croquis, fondus, `sweep`, `scatter` et `swing_clear`).
 Tests : `python tests/test_forge.py` et `python tests/test_rig.py`, sans Blender ; `python tests/test_shapes.py`, qui lance Blender lui-même.
 
 ## Vu dans s&box

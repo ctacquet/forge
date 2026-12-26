@@ -9,12 +9,13 @@ This page is enough for an object built from parts (crate, can, barrel, furnitur
 | `moving` | a lid, a door, a lever: parts that move, played by AnimGraph 2 |
 | `scan` | a statue, a rock, a trophy: a finished model from elsewhere made into a prop, and Tripo (optional, paid) |
 | `clothes` | a garment or a gesture for the s&box human |
+| `held` | a weapon, a tool, a flask: what a player holds, with both hands and its movements |
 | `scenes` | a whole place to walk in |
 | `animals` | a four-legged animal, only from generated pictures |
 | `settings` | `forge.json`: folder, prefix, your own shader |
 | `bevel`, `sweep`, `mark`... | one function: its arguments and what it does. Ask this rather than reading the code |
 
-It does not make human characters or held weapons: say so rather than trying. `README.md` is the same in French, for people: no need to read it.
+It does not make human characters: say so rather than trying. `README.md` is the same in French, for people: no need to read it.
 
 ## Install
 

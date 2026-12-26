@@ -83,6 +83,12 @@ class Graph:
             condition = self.out(nodes[-1])
         return {"From": was, "To": then, "Graph": {"Version": 1, "nodes": [*nodes, self.leads("TransitionNode", f"{was} to {then}", condition=condition, seconds=seconds)]}}
 
+    def mixes(self, parameter, rest, other, loop=False):
+        """One clip at 0 of a number, the other at 1, and between them on the way."""
+        asked = self.node("FloatParameterNode", -340, 0, ParameterIdentifier=parameter["Identifier"], ParameterName=parameter["Name"])
+        return [asked, self.node("Blend1DNode", Parameter=self.out(asked, "Value"), Loop=loop,
+                                 Points=[{"Name": name, "Value": value, "Graph": self.result(self.plays(clip, loop))} for name, clip, value in (("Rest", rest, 0), ("Other", other, 1))])]
+
     def ends(self, was, then, seconds=.2):
         """Goes from a state to another when its clip is over."""
         asked = self.node("StateCompletedConditionNode", AtClipEnd=False)
@@ -146,6 +152,7 @@ def written(said, model, skel, clips):
     """The .ag of what a recipe asks. said: ("play", clip) or ("toggle", parameter, clip when it turns true, clip when it turns false),
     or ("gestures", [(parameter, clip)]) over the graph of the human,
     or ("beast", [(clip, speed in metres per second)], clip of `b_attack` or None, of `b_dead` or None, of `b_dead_run` or None);
+    or ("held", {movement of the recipe's own: its parameter}): what a hand holds, in the first person;
     clips: name -> (its .anim, does it loop)."""
     g = Graph(model, skel)
     if said[0] == "play":
@@ -175,10 +182,54 @@ def written(said, model, skel, clips):
         machine = g.machine(states, leads)
         layer = g.node("StateMachineLayerNode", 0, 200, StateMachine=g.out(machine), BlendMode="Overlay", IsSynchronized=False, IgnoreEvents=False)
         return g.text(own, machine, layer, g.node("LayerBlendNode", 170, 0, Base=g.out(own), Layers=[g.out(layer, "Layer")], OnlySampleBaseRootMotion=True))
+    if said[0] == "held":
+        return in_hands(g, said[1], clips)
     _, name, on, off = said
     asked = g.boolean(name)
     states = [g.state("Rest", g.holds(clips[off][0], 1), 0, 0), g.state("On", g.plays(clips[on][0]), 340, 0), g.state("Off", g.plays(clips[off][0]), 340, 240)]
     return g.text(g.machine(states, [g.when("Rest", "On", asked), g.when("On", "Off", asked, False), g.when("Off", "On", asked)]))
+
+
+def in_hands(g, actions, clips):
+    """The graph of a view model: the parameters are those that s&box's own weapons listen to, and BaseWeaponModel sets off."""
+    asked, path = {}, lambda clip: clips[clip][0]
+
+    def on(name, **more):
+        if name not in asked:
+            asked[name] = g.boolean(name, **more)
+        return asked[name]
+    aim = on("ironsights", kind="Float") if "aim" in clips else None
+
+    def pose(clip, loop=False):
+        return g.mixes(aim, path(clip), path(f"aim_{clip}" if clip != "idle" else "aim"), loop) if aim and (clip == "idle" or f"aim_{clip}" in clips) else g.plays(path(clip), loop)
+    states, leads = [g.state("Deploy", g.plays(path("deploy")), 0, 200), g.state("Hold", pose("idle", True), 0, 0)], [g.ends("Deploy", "Hold", .1)]
+    states.append(g.state("Sprint", g.plays(path("sprint"), True), -340, 0))
+    leads += [g.when("Hold", "Sprint", on("b_sprint"), seconds=.25), g.when("Sprint", "Hold", on("b_sprint"), False, .2)]
+    calm, busy = ["Hold", "Sprint"], []
+    blows = [("fire", "fire")] if "fire" in clips else [("swing", "swing_back")] if "swing" in clips else [("use", None)] if "use" in clips else []
+    for first, second in blows:                          # two states that hand over to each other: a second shot starts at once
+        states.append(g.state("Attack", pose(first), 340, 0))
+        leads.append(g.ends("Attack", "Hold", .15))
+        busy.append("Attack")
+        if second:
+            states.append(g.state("Again", pose(second), 340, 200))
+            leads += [g.ends("Again", "Hold", .15), g.when("Attack", "Again", on("b_attack"), seconds=.03), g.when("Again", "Attack", on("b_attack"), seconds=.03)]
+            busy.append("Again")
+        leads += [g.when(s, "Attack", on("b_attack"), seconds=.03 if first == "fire" else .08) for s in (*calm, "Deploy")]
+    if "dry" in clips:
+        states.append(g.state("Dry", g.plays(path("dry")), 340, 400))
+        leads += [g.when("Hold", "Dry", on("b_attack_dry"), seconds=.04), g.ends("Dry", "Hold", .1)]
+        busy.append("Dry")
+    if "reload" in clips:
+        states.append(g.state("Reload", g.plays(path("reload")), -340, 200))
+        leads += [g.when(s, "Reload", on("b_reload"), seconds=.12) for s in (*calm, *busy)] + [g.ends("Reload", "Hold", .15), g.when("Reload", "Attack", on("b_attack"), seconds=.1)]
+        busy.append("Reload")
+    for i, (clip, parameter) in enumerate(actions.items()):
+        states.append(g.state(clip.capitalize(), g.plays(*clips[clip]), -340, 400 + 140 * i))
+        leads += [g.when("Hold", clip.capitalize(), on(parameter)), g.when(clip.capitalize(), "Hold", on(parameter), False) if clips[clip][1] else g.ends(clip.capitalize(), "Hold")]
+    states.append(g.state("Holster", g.plays(path("holster")), 0, 400))
+    leads += [g.when(s, "Holster", on("b_holster"), seconds=.1) for s in (*calm, *busy)] + [g.when("Holster", "Deploy", on("b_holster"), False, .1)]
+    return g.text(g.machine(states, leads))
 
 
 def clothing(name, model, said):
@@ -216,3 +267,87 @@ def prefab(name, model, ag):
             "NetworkMode": 2, "Components": [drawn, solid], "Children": []}
     return json.dumps({"RootObject": root, "ResourceVersion": 2, "ShowInMenu": False, "MenuPath": None, "MenuIcon": None, "DontBreakAsTemplate": False,
                        "__references": [], "__version": 2}, indent=2) + "\n"
+
+
+# ---- what a hand holds
+ARMS_SHOWN = 21                                          # the body groups of the arms that s&box's own weapons ask for
+
+
+class Things:
+    """The objects of a prefab, each with an identifier that stays the same from one time to the next."""
+
+    def __init__(self, seed):
+        self.seed = seed
+
+    def id(self, what):
+        return str(uuid.uuid5(SPACE, f"{self.seed} {what}"))
+
+    def thing(self, what, title, *parts, children=(), at=(0, 0, 0), turn=(0, 0, 0, 1), tags="", network=2):
+        say = lambda v: ",".join(f"{float(x):.5g}" for x in v)
+        return {"__guid": self.id(what), "__version": 2, "Flags": 0, "Name": title, "Position": say(at), "Rotation": say(turn), "Scale": "1,1,1", "Tags": tags, "Enabled": True,
+                "NetworkMode": network, "Components": list(parts), "Children": list(children)}
+
+    def part(self, kind, what, **said):
+        return {"__type": kind, "__guid": self.id(what), "__enabled": True, **said}
+
+    def to(self, what, on, kind):
+        return {"_type": "component", "component_id": self.id(what), "go": self.id(on), "component_type": kind}
+
+    def place(self, what):
+        return {"_type": "gameobject", "go": self.id(what)}
+
+    @staticmethod
+    def file(root):
+        return json.dumps({"RootObject": root, "ResourceVersion": 2, "ShowInMenu": False, "MenuPath": None, "MenuIcon": None, "DontBreakAsTemplate": False, "__references": [], "__version": 2}, indent=2) + "\n"
+
+
+def effects(p, muzzle, eject):
+    """What a gun gives off; None for what does not shoot: BaseWeaponModel has flashes of its own otherwise."""
+    said = {"MuzzleGameObject": p.place("muzzle") if muzzle is not None else None, "ShellEjectGameObject": p.place("eject") if eject is not None else None}
+    if muzzle is None:
+        said |= {"MuzzleEffect": None, "TracerEffect": None}
+    if eject is None:
+        said["EjectBrass"] = None
+    return said
+
+
+def ends_of(p, muzzle, eject, off=(0, 0, 0)):
+    """The places of the flash and of the cases, in metres on the object, as children."""
+    made = [(n, [(v - o) * INCH for v, o in zip(at, off)]) for n, at in (("muzzle", muzzle), ("eject", eject)) if at is not None]
+    return [p.thing(n, n, at=at) for n, at in made]
+
+
+def view_prefab(name, model, ag, arms, muzzle, eject):
+    """The first person: the object with its own arm bones, moved by its graph, and s&box's arms following them."""
+    p = Things(f"{model} view")
+    look = {"GameLayer": False, "OverlayLayer": True, "BloomLayer": False, "AfterUILayer": False}
+    drawn = p.part("Sandbox.SkinnedModelRenderer", "renderer", Model=model, UseAnimGraph=True, CreateBoneObjects=True, RenderType="Off", RenderOptions=look, Animation={"Graph": ag})
+    hands = p.part("Sandbox.SkinnedModelRenderer", "arms", Model=arms, BodyGroups=ARMS_SHOWN, UseAnimGraph=False, CreateBoneObjects=False, RenderType="Off", RenderOptions=look,
+                   BoneMergeTarget=p.to("renderer", "object", "SkinnedModelRenderer"))
+    bones = [{**p.thing("weapon_root", "weapon_root", children=ends_of(p, muzzle, eject)), "Flags": 4}] if muzzle is not None or eject is not None else []      # 4: moved by a bone
+    root = p.thing("root", name, p.part("Sandbox.BaseWeaponModel", "model", Renderer=p.to("renderer", "object", "SkinnedModelRenderer"), **effects(p, muzzle, eject)),
+                   children=[p.thing("object", "Viewmodel", drawn, children=bones), p.thing("hands", "Hands", hands)], network=0)
+    return p.file(root)
+
+
+def world_prefab(name, model, grip, muzzle, eject):
+    """The third person: the object where the hand of the body holds it."""
+    p = Things(f"{model} world")
+    drawn = p.part("Sandbox.ModelRenderer", "renderer", Model=model)
+    return p.file(p.thing("root", name, p.part("Sandbox.BaseWeaponModel", "model", Renderer=None, **effects(p, muzzle, eject)),
+                          children=[p.thing("object", "Model", drawn, at=[-v * INCH for v in grip], children=ends_of(p, muzzle, eject))], network=0))
+
+
+def weapon_prefab(name, model, folder, held):
+    """What a player picks up and holds. held: dict(action, hold, attack, hit, reload)."""
+    p = Things(f"{model} weapon")
+    gun = held["action"] == "Shoot"
+    prefab = lambda end: {"_type": "gameobject", "prefab": f"{folder}/{name}_{end}.prefab"}
+    said = dict(Kind=held["action"], Dropped=p.place("dropped"), DisplayName=name.replace("_", " ").capitalize(), ViewModelPrefab=prefab("vm"), WorldModelPrefab=prefab("wm"), HoldBone="hold_r", HoldType=held["hold"],
+                Handedness="Both" if held["both"] else "Right", DeployTime=.4, PrimaryDelay=held["delay"], PrimaryAutomatic=not gun or held["automatic"], UsesAmmo=gun, HitTime=held["hit"], Aims=held["aims"])
+    if gun:
+        said |= dict(ClipMaxSize=held["clip"], UsesClips=True, ReloadTime=held["reload"], CanCancelReload=False)
+    weapon = p.part("ForgeHeld", "weapon", **said)
+    solid = p.part("Sandbox.ModelCollider", "collider", Model=model, Static=False)
+    body = p.part("Sandbox.Rigidbody", "body", MotionEnabled=True, Gravity=True)
+    return p.file(p.thing("root", name, weapon, solid, body, children=[p.thing("dropped", "Dropped", p.part("Sandbox.ModelRenderer", "shown", Model=model))], network=1))

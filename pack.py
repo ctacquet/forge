@@ -14,13 +14,14 @@ from mathutils.kdtree import KDTree
 import dmx
 import graph
 import hair
+import held
 import looks
 import person
 import scan
 import slivers
 import unfold
 import views
-from kit import RecipeError, link
+from kit import RecipeError, link, pieces
 from rig import INCH
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
@@ -69,28 +70,6 @@ def hidden(parts, rig):
             bm.free()
             gone += len(drop)
     return gone
-
-
-def pieces(me):
-    """The separate shells of a mesh: (points, faces) of each."""
-    root = list(range(len(me.vertices)))
-
-    def top(i):
-        while root[i] != i:
-            root[i] = i = root[root[i]]
-        return i
-    for e in me.edges:
-        a, b = e.vertices
-        root[top(a)] = top(b)
-    shells = {}
-    for f in me.polygons:
-        points, faces, index = shells.setdefault(top(f.vertices[0]), ([], [], {}))
-        for i in f.vertices:
-            if i not in index:
-                index[i] = len(points)
-                points.append(me.vertices[i].co.copy())
-        faces.append([index[i] for i in f.vertices])
-    return [(points, faces) for points, faces, _ in shells.values()]
 
 
 def assemble(kit, key, width, baked, metal=True, seed=0):
@@ -564,19 +543,42 @@ def moving(ob, kit, key, assets, folder, links, wears=None, cards=None):
     return files
 
 
+def in_hands(ob, kit, key, assets, folder, links):
+    """What an object for the hands has more: its first person (a second model that has the bones of the arms, its clips, its graph) and three prefabs."""
+    hand, out, view = kit.hand, assets / folder, f"{key}_v"
+    rig, at = hand.view, f"{folder}/{view}"
+    corner, index, which = corners(ob)
+    bones, pulls = hand.links(*links)
+    dmx.mesh(out / f"{view}.dmx", key, rig.bones(), corner[:, :3] * INCH, corner[:, 5:], corner[:, 3:5], index, (bones[which], pulls[which]), key)
+    said = dict(key=view, folder=folder, surface="default", hair_mesh="", lods="", hair_material="", hair_shown="")
+    model = blocks("rigged.vmdl", **said, each=[]).replace(f'from = "{view}.vmat"', f'from = "{key}.vmat"').replace(f'to = "{folder}/{view}.vmat"', f'to = "{folder}/{key}.vmat"')
+    files, clips = {f"{view}.vmdl": model, f"{view}.skel": graph.skeleton(f"{at}.dmx")}, {}
+    for c in rig.clips.values():
+        rig.write_clip(out / f"{view}_{c.name}.dmx", c)
+        files[f"{view}_{c.name}.anim"] = graph.animation(f"{at}_{c.name}.dmx", f"{at}.skel")
+        clips[c.name] = f"{at}_{c.name}.anim", c.loop
+    files[f"{view}.ag"] = graph.written(("held", hand.actions), f"{at}.vmdl", f"{at}.skel", clips)
+    files[f"{key}_vm.prefab"] = graph.view_prefab(f"{key}_vm", f"{at}.vmdl", f"{at}.ag", held.ARMS_MODEL, hand.muzzle, hand.eject)
+    files[f"{key}_wm.prefab"] = graph.world_prefab(f"{key}_wm", f"{folder}/{key}.vmdl", hand.grip, hand.muzzle, hand.eject)
+    files[f"{key}.prefab"] = graph.weapon_prefab(key, f"{folder}/{key}.vmdl", folder, hand.weapon())
+    return files
+
+
 def write(ob, kit, key, assets, folder, surface, material, links=None, wears=None, cards=None):
     """Writes the text files; the maps are already there. folder: from Assets; material: the .vmat template; links: the bones of each point."""
     said = dict(key=key, folder=folder, surface=surface)
     solid = solid_text(kit, key)                         # first: it makes the box of a recipe without hull
-    if links:
-        held = list(dict.fromkeys(kit.hull_bones))
+    if kit.hand:                                         # on the ground and in the hand of others, it is a prop like another
+        files = {f"{key}.vmdl": blocks("model.vmdl", **said), **in_hands(ob, kit, key, assets, folder, links)}
+    elif links:
+        solids = list(dict.fromkeys(kit.hull_bones))
         at = f"{folder}/{key}"
         names = ["hair", *(f"{w}{n}" for n in range(1, len(FAR) + 1) for w in ("body", "hair"))]
         said_more = dict(hair_mesh="".join(HAIR_MESH.replace("$at", at).replace("$name", n) for n in names) if cards else "",
                          lods="".join(LOD.replace("$far", str(far)).replace("$n", str(n)) for n, (far, _, _) in enumerate(FAR, 1)) if cards else LODS, hair_material=HAIR_PAINT.replace("$key", key).replace("$at", at) if cards else "",
                          hair_shown=', "hair"' if cards else "")
-        files = {f"{key}.vmdl": blocks("rigged.vmdl", **said, **said_more, each=[dict(bone=b) for b in held]), **moving(ob, kit, key, assets, folder, links, wears, cards),
-                 **{f"{key}_col_{b}.obj": solid_text(kit, key, b) for b in held}}
+        files = {f"{key}.vmdl": blocks("rigged.vmdl", **said, **said_more, each=[dict(bone=b) for b in solids]), **moving(ob, kit, key, assets, folder, links, wears, cards),
+                 **{f"{key}_col_{b}.obj": solid_text(kit, key, b) for b in solids}}
         if cards:
             files[f"{key}_hair.vmat"] = Template((TEMPLATES / "hair.vmat").read_text(encoding="utf-8")).substitute(said)
     else:

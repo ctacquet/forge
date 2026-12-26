@@ -121,6 +121,8 @@ def build(project, name, full, assets, fresh=False, draw=False, page=False):
             faint.append(f"the model covers only {did['used']:.0%} of its texture, the rest is lost and details are blurred")
         bad = report(key, info, errors + loose + forgotten + lost + did["moves"][0], warnings + near + unlike + faint + did["moves"][1])
         films = moving(project, key, did["clips"], Path(views))
+        if did["held"]:
+            films = in_hands(project, key, Path(views), full, assets) + films
         renders = {v: Path(views) / f"flat_{v}.png" for v in flats}
         for line in compare.review(project, key, stem, out / f"{key}.obj", renders, picture, full, fresh):
             print(f"     {line}")
@@ -157,6 +159,28 @@ def moving(project, key, clips, views):
                 whole.paste(s, (x * w, y * h))
         whole.save(project.work / f"{key}_clips.png")
         said.append(f"clips: {project.work / f'{key}_clips.png'} (each one's film: {key}_CLIP.gif beside it): " + ", ".join(f"{name} {seconds:g} s" for name, seconds in clips))
+    return said
+
+
+def in_hands(project, key, views, full, assets):
+    """The picture of an object in the hands, and the code that its prefab needs, written once."""
+    from PIL import Image
+    shots = [Image.open(p).convert("RGB") for p in sorted(views.glob("hand_[0-9].png"))]
+    w, h = shots[0].size
+    whole = Image.new("RGB", (w * 2, h * (len(shots) // 2)))
+    for i, s in enumerate(shots):
+        whole.paste(s, (i % 2 * w, i // 2 * h))
+    whole.save(project.work / f"{key}_held.png")
+    said = [f"in the hands: {project.work / f'{key}_held.png'}"]
+    if full:
+        code = assets.parent / "Code" / "ForgeHeld.cs"
+        if assets == project.assets and not code.exists():
+            code.parent.mkdir(exist_ok=True)
+            shutil.copy(HERE / "templates" / "ForgeHeld.cs", code)
+            said.append(f"code: {code} (yours from now on)")
+        elif not code.exists():
+            said.append(f"its prefab needs {HERE / 'templates' / 'ForgeHeld.cs'} in the Code folder of the project")
+        said.append(f"to hold it in the game: {key}.prefab in the StartingItems of the player's BaseInventoryComponent")
     return said
 
 

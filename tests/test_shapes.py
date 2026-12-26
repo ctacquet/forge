@@ -1,5 +1,6 @@
 """The shapes and checks of a recipe, against sizes and volumes worked out by hand. Needs Blender: `python tests/test_shapes.py` starts it."""
 import math
+import re
 import sys
 import tempfile
 import unittest
@@ -368,6 +369,114 @@ def run():
             with self.assertRaises(Exception):
                 him.gesture("far", 1, [(0, dict(right=(2, 0, 1)))])
             self.assertTrue(np.isfinite(him.points).all())
+
+        def test_compiled(self):
+            """The skeleton of a compiled model, packed or not; a damaged one is said so."""
+            sys.path.insert(0, str(ROOT / "tests"))
+            import compiled
+            import dummy
+            import numpy as np
+            tree = {"a": [1, 2.5, "word", None, True, False], "long": "x" * 700, "b": {"c": [[.5, 1.5], []]}, "again": "x" * 700}
+            for packed in (True, False):
+                self.assertEqual(compiled.tree(compiled.blocks(dummy.compiled_tree(tree, packed))["DATA"]), tree)
+            for raw in (b"", b"abc", bytes(range(256)) * 9, b"ab" * 500 + b"\0" * 40):
+                self.assertEqual(compiled.unpacked(dummy.lz4(raw), len(raw)), raw)
+            file = Path(self.folder.name) / "arms.vmdl_c"
+            said, got = dummy.write_arms(file), compiled.skeleton(file)
+            self.assertEqual(got["names"], [n for n, *_ in said])
+            self.assertLess(np.abs(got["at"] / 39.37007874 - [a for _, _, a, _ in said]).max(), 1e-6)
+            self.assertLess(np.abs(got["rest"] - [r for *_, r in said]).max(), 1e-6)
+            file.write_bytes(file.read_bytes().replace(b"\x023VK", b"\x063VK"))
+            with self.assertRaisesRegex(compiled.CompiledError, "arms.vmdl_c.*does not know"):
+                compiled.skeleton(file)
+
+        def test_held(self):
+            """On stand-ins for the body and the arms of s&box: the fingers close on the object and not in it, the hands follow it, every file finds the others."""
+            sys.path.insert(0, str(ROOT / "tests"))
+            import json
+            import dummy
+            import held
+            import numpy as np
+            import pack
+            import person
+            root = Path(self.folder.name)
+            (root / person.BODY).parent.mkdir(parents=True)
+            dummy.write(root / person.BODY)
+            dummy.write_arms(root / held.ARMS)
+
+            def gun(**more):
+                f = K.Kit(1, root, self.folder.name)
+                f.bone("slide", (0, 0, .1), apart=True)
+                f.bone("clip", (0, 0, .05), tip=(-.01, 0, 0), apart=True)
+                f.part(f.box(.036, .026, .095, at=(-.012, 0, .004)), "steel", name="handle")
+                f.part(f.box(.18, .024, .03, at=(.05, 0, .1)), "steel", name="slide", bone="slide")
+                f.part(f.box(.030, .020, .005, at=(-.012, 0, 0)), "steel", name="foot", bone="clip")
+                f.hull(f.box(.18, .026, .12, at=(.05, 0, 0)))
+                return f, f.held("pistol", grip=(-.034, 0, .095), trigger=(.03, 0, .08), muzzle=(.14, 0, .115), eject=(.04, -.012, .12), sight=(-.03, 0, .135), **more)
+            f, h = gun()
+            h.fire(slide="slide", back=.03, trigger=None)
+            h.reload("clip")
+            h.action("look", 1, [(0, {}), (.5, dict(rot=(0, 0, 40))), (1, {})])
+            self.assertEqual(h.problems()[0], [])
+            for s in "RL":
+                laid = h.hands[s].laid(*h.on[s], h.closed[s])
+                far = {n: h.shape(q).min() for n, q in h.hands[s].points(laid, lambda n: "meta" not in n and "thumb" not in n and "_0_" not in n).items()}
+                self.assertGreater(min(far.values()), -.004, far)
+            self.assertLess(min(h.shape(h.hands["R"].skin["finger_middle_2_R"] @ r.T + p).min() for p, r in [h.hands["R"].laid(*h.on["R"], h.closed["R"])["finger_middle_2_R"]]), .004)
+            v = h.view
+            root_, wrist, slide, lower = (v.index(n) for n in ("weapon_root", "hand_R", "slide", "arm_lower_R"))
+            still = None
+            for t in (0, .034 / .35, .6):                              # the hand stays on the object, the arm keeps its length, and only the slide goes back
+                at, turn = v.world(v.clips["fire"], t)
+                near = turn[root_].T @ (at[wrist] - at[root_])
+                still = near if still is None else still
+                self.assertLess(np.abs(near - still).max(), 1e-6)
+                self.assertAlmostEqual(np.linalg.norm(at[wrist] - at[lower]), np.linalg.norm(np.array(v.at[wrist]) - v.at[lower]), 5)
+                back = (turn[root_].T @ (at[slide] - at[root_]))[0] - (np.array(v.at[slide]) - v.at[root_])[0]
+                self.assertAlmostEqual(back, -.03 if 0 < t < .2 else 0, 3)
+            m = h.moment(*h.aimed())                                     # aiming: the sight is before the eye, and the barrel straight ahead
+            self.assertLess(np.abs((m["at"] + m["turn"] @ h.sight)[1:]).max(), 1e-6)
+            self.assertLess(np.abs(m["turn"] - np.eye(3)).max(), 1e-6)
+
+            assets, folder = root / "Assets", "models/props/gun"
+            (assets / folder).mkdir(parents=True)
+            ob, _ = pack.assemble(f, "gun", 64, False)
+            links = f.rig.weights(pack.points(ob), pack.points(ob, "owner"), [p["bone"] for p in f.parts])
+            files = pack.in_hands(ob, f, "gun", assets, folder, links)
+            made = {f"{folder}/{n}" for n in files} | {str(p.relative_to(assets)) for p in assets.rglob("*.dmx")}
+            for n, text in files.items():
+                for said in re.findall(rf"{folder}/[\w.]+", text):
+                    self.assertIn(said, made | {f"{folder}/gun.vmdl", f"{folder}/gun.vmat"}, n)
+            for n in ("gun.prefab", "gun_vm.prefab", "gun_wm.prefab"):
+                ids, asked = [], []
+
+                def walk(v):
+                    if isinstance(v, dict):
+                        ids.extend([v["__guid"]] if "__guid" in v else [])
+                        asked.extend(v[k] for k in ("go", "component_id") if k in v)
+                    for one in v.values() if isinstance(v, dict) else v if isinstance(v, list) else ():
+                        walk(one)
+                walk(json.loads(files[n]))
+                self.assertEqual(len(ids), len(set(ids)))
+                self.assertLessEqual(set(asked), set(ids), n)
+            for word in ("b_attack", "b_reload", "b_holster", "b_sprint", "ironsights", "b_look", "b_attack_dry"):
+                self.assertIn(f'"{word}"', files["gun_v.ag"])
+
+            f, h = gun(left=False)
+            self.assertEqual((list(h.on), h.hold), (["R"], "pistol"))
+            with self.assertRaisesRegex(Exception, "no left hand"):
+                h.reload("clip")
+            f = K.Kit(1, root, self.folder.name)
+            f.part(f.cyl(.015, .4, name="stick"), "wood")
+            h = f.held("melee", grip=(0, 0, .1))
+            h.swing()
+            self.assertTrue({"swing", "swing_back"} <= set(h.view.clips) and h.problems()[0] == [])
+            self.assertEqual(h.weapon()["action"], "Swing")
+            for wrong, word in ((dict(kind="bow"), "no kind bow"), (dict(kind="rifle"), "where the left hand")):
+                f = K.Kit(1, root, self.folder.name)
+                f.part(f.cyl(.015, .4, name="stick"), "wood")
+                with self.assertRaisesRegex(Exception, word):
+                    f.held(grip=(0, 0, .1), **wrong)
 
         def test_drawing(self):
             """A box in front of a smaller one: from the front the small one is all dashed; the sizes are said."""

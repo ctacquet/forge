@@ -5,10 +5,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 # file: {class: how a recipe reaches it}
-CODE = {"kit.py": {"Kit": "f.", "Solid": "solid."}, "sketch.py": {"Sketch": "sketch."}, "person.py": {"Person": "person."}, "beast.py": {"Beast": "animal."},
+CODE = {"kit.py": {"Kit": "f.", "Solid": "solid."}, "sketch.py": {"Sketch": "sketch."}, "person.py": {"Person": "person."}, "beast.py": {"Beast": "animal."}, "held.py": {"Held": "held."},
         "scene.py": {"Scene": "s."}}
 INNER = {"bm", "leaks", "repair", "volume", "area", "filled", "limits", "arm", "posed", "zone", "stand", "step", "surface", "tumble", "gait",
-         "id", "part", "teeth", "fill", "earth", "renewed", "weather", "text", "write"}      # not for recipes; `part` of a scene only
+         "id", "part", "teeth", "fill", "earth", "renewed", "weather", "text", "write",
+         "skins", "take", "thumb", "skin_of", "flesh", "moment", "bones", "moves", "aimed", "always", "shot", "links", "weapon", "problems", "stance"}      # not for recipes; `part` of a scene only
 
 
 def topics():

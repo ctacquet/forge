@@ -85,7 +85,7 @@ def build(source, key, folder, material, full, assets, views, values, how, seed,
     stamps = painted(ob, k, pixels)
     names = {p["name"]: i for i, p in enumerate(k.parts)}
     links = k.rig.weights(pack.points(ob), pack.points(ob, "owner"), [p["bone"] for p in k.parts],
-                          {i: names[p["follow"]] for i, p in enumerate(k.parts) if p["follow"]}, [p["soft"] for p in k.parts]) if k.rig else None
+                          {i: names[p["follow"]] for i, p in enumerate(k.parts) if p["follow"]}, [p["soft"] for p in k.parts]) if k.rig or k.hand else None
     if full:
         at_rest = pack.spread_out(ob, k)
         maps = [m for m in pack.MAPS if metal or m != "metal"]
@@ -99,10 +99,14 @@ def build(source, key, folder, material, full, assets, views, values, how, seed,
     moves = k.rig.problems(pack.points(ob), links) if links else ([], [])
     if k.wearer:
         sheet.dressed(k)
-    if links:
+    if k.hand:
+        moves = k.hand.problems()
+        motion.in_hands(ob, k, links, views, full)
+    elif links:
         motion.film(ob, k, links, views, full)
     sheet.render(ob, k, views, 24 if full else 8, flats, how.get("CLOSE"), sheet.CELL if full else sheet.DRAFT)
-    return dict(shape=round(shape, 1), seconds=round(time.time() - t), buried=buried, solids=said, paints=[p["colour"] or looks.LOOKS.get(p["look"], ("96968f",))[0] for p in k.parts], moves=moves, clips=[(c.name, c.seconds) for c in k.rig.clips.values()], loops=[c.name for c in k.rig.clips.values() if c.loop], marks=stamps, used=float(pack.spread(ob)), pixels=pixels if full else 0)
+    clips = list((k.hand.view if k.hand else k.rig).clips.values())
+    return dict(shape=round(shape, 1), seconds=round(time.time() - t), buried=buried, solids=said, paints=[p["colour"] or looks.LOOKS.get(p["look"], ("96968f",))[0] for p in k.parts], moves=moves, clips=[(c.name, c.seconds) for c in clips], loops=[c.name for c in clips if c.loop], held=bool(k.hand), marks=stamps, used=float(pack.spread(ob)), pixels=pixels if full else 0)
 
 
 if __name__ == "__main__":
