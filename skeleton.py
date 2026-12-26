@@ -186,6 +186,9 @@ class Limb:
         at = self.at[:-1] if len(self.at) > 3 and self.at[-1, 2] < .2 * self.at[0, 2] else self.at
         at = at[1:4] if front and len(at) > 3 else at[:3]                       # before the shoulder comes its blade
         foot = self.found.skin(self.found.under(self.bones[-2]))
+        near = np.min([np.linalg.norm(foot[:, :2] - p[:2], axis=1) for p in self.at[-2:]], axis=0) < .12 * self.found.points[:, 2].max()
+        # not what it took of another foot
+        foot = foot[near] if near.any() else foot
         low = foot[foot[:, 2] < foot[:, 2].min() + .03 * at[:, 2].max()]
         return [*at, np.array([*(low[:, :2].min(0) + low[:, :2].max(0)) / 2, 0])]
 
@@ -219,12 +222,22 @@ def limbs(found):
         grow = [j for j in found.kids[i] if j not in trunk]
         for j in grow:
             chain = [j]
-            while len(found.kids[chain[-1]]) == 1 and (abs(found.at[j, 1]) > wide or abs(found.at[found.kids[chain[-1]][0], 1]) < wide):
-                chain.append(found.kids[chain[-1]][0])
-            if abs(found.at[j, 1]) < wide and any(abs(found.at[k, 1]) > wide for k in whole[j]):
-                grow += found.kids[chain[-1]]                                   # a pelvis: what it carries counts, not the bone itself
+            if abs(found.at[j, 1]) < wide:
+                while len(found.kids[chain[-1]]) == 1 and abs(found.at[found.kids[chain[-1]][0], 1]) < wide:
+                    chain.append(found.kids[chain[-1]][0])
+                if any(abs(found.at[k, 1]) > wide for k in whole[j]):           # a pelvis: what it carries counts, not the bone itself
+                    grow += found.kids[chain[-1]]
+                    continue
             else:
-                out.append((i, Limb(found, chain)))
+                while found.kids[chain[-1]]:
+                    over = [k for k in found.kids[chain[-1]] if abs(found.at[k, 1]) > wide and found.at[k, 1] * found.at[j, 1] < 0]
+                    grow += over                                                # the leg of the other side, hung on this one
+                    own = [k for k in found.kids[chain[-1]] if k not in over]
+                    down = [k for k in own if found.skin(whole[k])[:, 2].min(initial=high) < .06 * high]
+                    if len(own) != 1 and not down:                              # the fingers of a hand
+                        break
+                    chain.append(own[0] if len(own) == 1 else min(down, key=lambda k: found.at[whole[k]][:, 2].min()))
+            out.append((i, Limb(found, chain)))
     return trunk, out
 
 

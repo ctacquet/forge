@@ -63,7 +63,8 @@ class Skeleton(unittest.TestCase):
         self.assertIn("thigh_l", made["b"].bones)
 
     def test_four_legs_otherwise(self):
-        """What it drew other times on the same boar: a pelvis that carries the hind legs, a foot of several bones, the skeleton started elsewhere, the head carried low."""
+        """What it drew other times on the same boar: a pelvis that carries the hind legs, a foot of several bones, the skeleton started elsewhere, the head carried low,
+        a second bone at the knee, a leg hung on the one of the other side."""
         plain = skeleton.suggest(found(BOAR, [(5, (.75, 0, .47))]))[1]
         pelvis = [*BOAR, (0, (-.46, 0, .64))]
         pelvis[20], pelvis[24], pelvis[28] = (32, BOAR[20][1]), (32, BOAR[24][1]), (32, BOAR[28][1])
@@ -71,7 +72,10 @@ class Skeleton(unittest.TestCase):
         low = [*BOAR]
         low[5:10] = [(4, (.42, 0, .55)), (5, (.44, .09, .66)), (6, (.42, .14, .70)), (5, (.44, -.09, .66)), (8, (.42, -.14, .70))]
         again = [(1, p) if i == 0 else (2, p) if i == 1 else (-1, p) if i == 2 else (u, p) for i, (u, p) in enumerate(BOAR)]
-        for name, bones in dict(pelvis=pelvis, toes=toes, low=low, again=again).items():
+        fork = [*BOAR, (21, (-.50, .12, .39)), (25, (-.48, -.12, .39))]
+        hung = [*BOAR]
+        hung[15] = (11, BOAR[15][1])
+        for name, bones in dict(pelvis=pelvis, toes=toes, low=low, again=again, fork=fork, hung=hung).items():
             with self.subTest(name):
                 lines, joints, _ = skeleton.suggest(found(bones, [(5, (.75, 0, .47))]))
                 self.assertIn("f.quadruped", lines[0])
