@@ -22,9 +22,9 @@ FIELD = 80                      # degrees across the picture in the first person
 # how it is turned there (degrees), how hard it kicks
 KINDS = {
     "pistol": dict(hold="pistol_two_handed", right="gun", left="cup", at=(.250, -.098, -.084), tilt=(5, 0, 0), kick=1.0),
-    "smg": dict(hold="smg", right="gun", left="under", at=(.15, -.105, -.120), tilt=(4, 0, 0), kick=.55),
-    "rifle": dict(hold="rifle", right="gun", left="under", at=(.15, -.105, -.125), tilt=(4, 0, 0), kick=.8),
-    "shotgun": dict(hold="shotgun", right="gun", left="under", at=(.15, -.105, -.125), tilt=(4, 0, 0), kick=1.8),
+    "smg": dict(hold="smg", right="gun", left="under", at=(.17, -.095, -.105), tilt=(4, 0, 0), kick=.55),
+    "rifle": dict(hold="rifle", right="gun", left="under", at=(.17, -.095, -.108), tilt=(4, 0, 0), kick=.8),
+    "shotgun": dict(hold="shotgun", right="gun", left="under", at=(.17, -.095, -.108), tilt=(4, 0, 0), kick=1.8),
     "melee": dict(hold="melee", right="fist", left=None, at=(.33, -.155, -.165), tilt=(-8, 12, 14), kick=0),
     "melee_two_handed": dict(hold="melee_two_handed", right="fist", left="fist", at=(.34, -.10, -.19), tilt=(-18, 8, 20), kick=0),
     "item": dict(hold="item", right="fist", left=None, at=(.34, -.14, -.165), tilt=(0, 0, 12), kick=0),
@@ -556,7 +556,7 @@ class Held:
 
         def stride(t):
             a = s * t / .7
-            put, turned = ((-.01, .06, -.02), (-10, 14, 38)) if long else ((-.02, .05, .012), (-8, 14, 32)) if gun else ((-.03, -.01, -.05), (-6, 14, 8))
+            put, turned = ((.03, .05, .035), (-8, -4, 42)) if long else ((-.02, .05, .012), (-8, 14, 32)) if gun else ((-.03, -.01, -.05), (-6, 14, 8))
             return dict(move=np.array(put) + (0, .014 * math.sin(a), .010 * math.sin(2 * a)), rot=np.array(turned) + (3 * math.sin(a), 2 * math.sin(2 * a), 4 * math.sin(a)))
         self.moves("sprint", .7, [(0, {}), (.7, {})], True, stride)
         if self.sight is not None:
@@ -577,8 +577,9 @@ class Held:
             move, rot = self.aimed()
             self.moves(f"aim_{name}", seconds, kick(.35), base=lambda t: dict(move=move, rot=rot))
 
-    def fire(self, slide=None, back=.03, hammer=None, trigger=None, seconds=.35, moves=None):
+    def fire(self, slide=None, back=.03, hammer=None, trigger=None, pump=None, seconds=.35, moves=None):
         """A shot. slide: the bone that goes back by `back` metres and returns; hammer: a bone, or (bone, degrees), that falls; trigger: a bone, or (bone, degrees).
+        pump: (bone, metres), the fore-end that the left hand draws back and pushes home after the shot; seconds=.9 leaves it the time.
         moves: [(second, {bone: (degrees, metres)})] for anything else."""
         extra = [(0, dict(squeeze=1)), (.09, dict(squeeze=1)), (.2, dict(squeeze=0))]
         dry = [(0, dict(squeeze=0)), (.05, dict(squeeze=1)), (.12, dict(squeeze=1)), (.22, dict(squeeze=0))]
@@ -593,6 +594,9 @@ class Held:
                 else:
                     extra += [(t, dict(parts={bone: (0, degrees * x, 0)})) for t, x in ((0, 1), (.09, 1), (.2, 0))]
                     dry += [(t, dict(parts={bone: (0, degrees * x, 0)})) for t, x in ((0, 0), (.05, 1), (.12, 1), (.22, 0))]
+        if pump:
+            bone, back = pump
+            extra += [(share * seconds, dict(left=(-back * x, 0, 0), parts={bone: ((0, 0, 0), (-back * x, 0, 0))})) for share, x in ((0, 0), (.32, 0), (.52, 1), (.6, 1), (.8, 0))]
         for t, said in moves or ():
             extra.append((t, dict(parts=said)))
         self.shot("fire", seconds, extra)
@@ -649,9 +653,9 @@ class Held:
         """Brought to the mouth and tipped: a drink. mouth: the opening, on the object; moves: [(second, {bone: ...})], for a cap."""
         lips, turn = np.array((.105, 0, -.070)), self.base[1]
         keys = [(0, dict(move=(0, 0, 0), rot=(0, 0, 0)))]
-        for share, much, near in ((.22, .22, 1), (.36, .72, 1), (.52, .92, 1), (.68, 1, 1), (.80, .25, .9)):
+        for share, much, near, off in ((.22, .40, 1, (.13, -.03, .05)), (.36, .78, 1, (0, 0, 0)), (.52, .92, 1, (0, 0, 0)), (.68, 1, 1, (0, 0, 0)), (.82, .45, 1, (.14, -.04, .05))):       # on its way it stays before the eye
             rot = np.array((6 * near, -tip * much, 14 * near))
-            keys.append((seconds * share, dict(rot=rot, move=(lips - (R.turned(rot) @ turn @ (np.array(mouth, float) - self.grip)) - self.base[0]) * near)))
+            keys.append((seconds * share, dict(rot=rot, move=(lips + off - (R.turned(rot) @ turn @ (np.array(mouth, float) - self.grip)) - self.base[0]) * near)))
         keys.append((seconds, dict(move=(0, 0, 0), rot=(0, 0, 0))))
         for t, said in moves or ():
             keys.append((t, dict(parts=said)))
@@ -682,6 +686,14 @@ class Held:
                     errors.append(f"clip {c.name} loops, but its end is {gap * 1000:.0f} mm away from its start: it will jump")
         if not set(self.view.clips) & {"fire", "swing", "use"}:
             warnings.append("nothing happens when the player attacks: fire, swing or use")
+        if "aim" in self.view.clips:                     # what is between the eye and the sight
+            move, rot = self.aimed()
+            m = self.moment(move, rot)
+            seen = [q for s, (at, turn) in self.on.items() for q in self.hands[s].points(self.hands[s].laid(at, turn, self.closed[s])).values()]
+            seen = np.concatenate(seen) @ m["turn"].T + m["at"]
+            front = (seen[:, 0] > .01) & (seen[:, 0] < (m["at"] + m["turn"] @ self.sight)[0]) & (np.abs(seen[:, 1]) < .012)
+            if front.any() and (seen[front, 2] / seen[front, 0]).max() > .02:
+                warnings.append(f"aiming: a hand hides the sight, it is {seen[front, 2].max() * 1000:.0f} mm above it: lower the grip or raise the sight")
         if "L" in self.on or "R" in self.on:
             for s, (at, turn) in self.on.items():
                 deep = min((self.shape(q).min(), n) for n, q in self.hands[s].points(self.hands[s].laid(at, turn, self.closed[s]), lambda n: "_1_" in n or "_2_" in n).items())

@@ -59,29 +59,32 @@ def in_hands(ob, kit, links, views, full):
     links = hand.links(*links)
     cam, eye, shine, _, _, ground = sheet.studio(ob, kit, 12 if full else 4)
     sc = bpy.context.scene
-    sc.render.use_persistent_data = False
     ground.location.z = -1.65                            # the eye of a player is that high
     cam.clip_start = .005
     skin, cloth = sheet.flat_material("skin", (.46, .30, .23)), sheet.flat_material("sleeve", (.13, .15, .17))
-    drawn = []
+    drawn = {}
 
     def body(bones, starts):
-        for o in drawn:
-            bpy.data.objects.remove(o)
-        drawn.clear()
         for title, some, m in (("arms", starts[0], skin), ("sleeves", starts[1], cloth)):
             points, faces = hand.flesh(bones, some, rim=title == "sleeves")
+            was = drawn.get(title)
+            if was and len(was.data.polygons) == len(faces):          # only moved: what the renderer keeps of the maps stays good
+                pack.place(was, points)
+                continue
+            if was:
+                bpy.data.objects.remove(was)
+                del drawn[title]
             if len(faces):
                 me = bpy.data.meshes.new(title)
                 me.from_pydata(points.tolist(), [], faces.tolist())
                 me.polygons.foreach_set("use_smooth", [True] * len(faces))
                 me.materials.append(m)
-                drawn.append(link(me, title))
+                drawn[title] = link(me, title)
 
     def moment(clip, t):
         pack.place(ob, view.posed(rest, links, clip, t))
         places, turns = hand.bones(clip.pose(t))
-        body(dict(zip(view.names, zip(places, turns))), (("hand_", "finger_", "arm_lower"), ("arm_upper",)))
+        body(dict(zip(view.names, zip(places, turns))), (("hand_", "finger_", "arm_lower"), ("arm_upper", "arm_elbow")))
 
     def shoot(name, at, way, field, wide=WIDE if full else 320, high=HIGH if full else 180):
         cam.angle, eye.location = math.radians(field), at
@@ -116,6 +119,6 @@ def in_hands(ob, kit, links, views, full):
         for i, way, far, middle in ((4, (-1, .55, -.1), 1.7, (.18, 0, 1.25)), (5, (-.1, 1, -.08), 1.7, (.18, 0, 1.25))):
             shine((way[0], way[1] + .6, -.8))
             shoot(f"hand_{i}.png", Vector(middle) - Vector(way).normalized() * far, way, 50, **big)
-    for o in (eye, ground, *drawn, *(x for x in sc.objects if x.type == "LIGHT")):
+    for o in (eye, ground, *drawn.values(), *(x for x in sc.objects if x.type == "LIGHT")):
         bpy.data.objects.remove(o)
     pack.place(ob, rest)

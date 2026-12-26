@@ -15,11 +15,11 @@ h.reload("magazine", way=(-.21, 0, -1), out=.13, seconds=1.8)
 - `trigger`: its front, for the index. `sight`: the top of the rear sight, brought before the eye by attack2. `muzzle`, `eject`: the flash and the cases.
 - `left=(x, y, z)`: under the fore-end; needed by smg, rifle and shotgun. `left=False`: one hand.
 - What moves by itself is a bone with `apart=True`: slide, hammer, trigger, magazine. The magazine's bone needs `tip=` at its foot: the left hand takes it there.
-- The fingers close until they touch the object. Forge finds their angles: move the grip, not the fingers.
+- The fingers close until they touch the object. Forge finds their angles: move the grip, not the fingers. On a sloping stock the hand leans by itself; its top must be 3 cm under the line of sight, or the hand hides it when aiming (a warning says so).
 
 | Movement | Does |
 |---|---|
-| `h.fire(slide=, back=, hammer=, trigger=, seconds=)` | a shot, the same aimed, and the click of an empty gun |
+| `h.fire(slide=, back=, hammer=, trigger=, pump=, seconds=)` | a shot, the same aimed, and the click of an empty gun; `pump=("pump", .08)`: the left hand works the fore-end |
 | `h.reload("magazine", way=, out=, seconds=)` | the left hand takes it out and brings another |
 | `h.swing(seconds=, hit=)` | a blow from the right, then one from the left; `hit`: when it lands |
 | `h.use(mouth=, seconds=, tip=, moves=)` | brought to the mouth and tipped; `moves`: a cap that opens |

@@ -462,6 +462,22 @@ def run():
             for word in ("b_attack", "b_reload", "b_holster", "b_sprint", "ironsights", "b_look", "b_attack_dry"):
                 self.assertIn(f'"{word}"', files["gun_v.ag"])
 
+            f, h = gun()                                                 # the left hand goes with what it pumps
+            h.fire(pump=("slide", .05), seconds=.9)
+            v, wrist = h.view, h.view.index("hand_L")
+            (a, turn), (b, spun) = (v.world(v.clips["fire"], t) for t in (0, .52))
+            root_, slide = v.index("weapon_root"), v.index("slide")
+            for i in (wrist, slide):
+                self.near(spun[root_].T @ (b[i] - b[root_]) - turn[root_].T @ (a[i] - a[root_]), (-.05, 0, 0), 1e-4)
+
+            f = K.Kit(1, root, self.folder.name)                         # a stock that slopes: the hand leans, the fingers stay out of it
+            f.part(f.box(.2, .03, .06, at=(.09, 0, .07)), "steel", name="body")
+            f.part(f.outline([(0, .10), (-.03, .098), (-.09, .072), (-.35, .06), (-.35, -.04), (-.09, .028), (0, .06)], .032, name="stock"), "wood")
+            h = f.held("rifle", grip=(-.05, 0, .09), left=(.15, 0, .07), sight=(.02, 0, .14))
+            self.assertGreater((h.on["R"][1] @ (0, 1, 0))[0], .1)
+            h.fire()
+            self.assertEqual(h.problems(), ([], []))
+
             f, h = gun(left=False)
             self.assertEqual((list(h.on), h.hold), (["R"], "pistol"))
             with self.assertRaisesRegex(Exception, "no left hand"):
