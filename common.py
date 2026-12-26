@@ -18,8 +18,12 @@ One line per correction the person made, written as what to do next time. Read b
 """
 
 
+MODELS = {"h3.5": "v3.5-20261108", "h3.1": "v3.1-20260211"}      # Tripo's models by the name people say, the first one unless they choose
+
+
 def tripo(answer=None, file=None):
-    """Whether the person at this computer uses Tripo with Forge sbox: "yes", "no", or None when nobody asked yet. answer: "yes", "no", or "forget".
+    """Whether the person at this computer uses Tripo with Forge sbox: "yes", "no", or None when nobody asked yet. answer: "yes", "no", "forget",
+    or the model they want ("h3.5", "h3.1"), which is also a yes: see `tripo_model`.
     Kept in their own folder: it is about their subscription, not about a project, and other people who work on it have their own answer."""
     file = Path(file or Path.home() / ".forge-sbox.json")
     try:
@@ -28,10 +32,23 @@ def tripo(answer=None, file=None):
         said = {}
     if answer:
         said.pop("tripo", None)
-        if answer != "forget":
+        if answer == "forget":
+            said.pop("tripo_model", None)
+        elif answer in MODELS:
+            said["tripo"], said["tripo_model"] = "yes", answer
+        else:
             said["tripo"] = answer
         file.write_text(json.dumps(said, indent=2) + "\n", encoding="utf-8")
     return said.get("tripo") if said.get("tripo") in ("yes", "no") else None
+
+
+def tripo_model(file=None):
+    """The Tripo model to ask for: the one this person chose, else the first of MODELS."""
+    try:
+        chosen = json.loads(Path(file or Path.home() / ".forge-sbox.json").read_text(encoding="utf-8")).get("tripo_model")
+    except (OSError, ValueError):
+        chosen = None
+    return chosen if chosen in MODELS else next(iter(MODELS))
 
 
 def load(path):

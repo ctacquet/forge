@@ -242,6 +242,16 @@ class Forge(unittest.TestCase):
         file.write_text("{broken")
         self.assertIsNone(common.tripo(file=file))
 
+    def test_tripo_model(self):
+        """H3.5 unless the person chose; a choice is also a yes, outlives a no, and is forgotten with the rest; an unknown one does not count."""
+        file = Path(self.folder.name) / "me.json"
+        self.assertEqual(common.tripo_model(file), "h3.5")
+        self.assertEqual((common.tripo("h3.1", file), common.tripo_model(file)), ("yes", "h3.1"))
+        self.assertEqual((common.tripo("no", file), common.tripo_model(file)), ("no", "h3.1"))
+        self.assertEqual((common.tripo("forget", file), common.tripo_model(file)), (None, "h3.5"))
+        file.write_text('{"tripo_model": "h9"}')
+        self.assertEqual(common.tripo_model(file), "h3.5")
+
     def test_help(self):
         """A topic, a function, a mistyped one, a word of the guide; and every topic the guide sends to exists."""
         self.assertIn("f.toggle(", words.explain("moving"))

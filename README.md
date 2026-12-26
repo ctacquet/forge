@@ -26,7 +26,7 @@ python ../forge check jerrycan a.obj     contrôle ceux-là
 python ../forge list                     les recettes et leurs variantes
 python ../forge help bevel               une fonction, ou un sujet du guide : moving, scan, characters, clothes, scenes, animals, settings
 python ../forge rule "..."               note une correction, relue avant chaque objet ; sans texte, les affiche
-python ../forge tripo                    Tripo est-il utilisé ici ? tripo yes, tripo no ou tripo forget : enregistre le choix
+python ../forge tripo                    Tripo est-il utilisé ici ? tripo yes, tripo no ou tripo forget : enregistre le choix ; tripo h3.5 ou tripo h3.1 : le modèle
 ```
 
 D'ailleurs : `--project <dossier du .sbproj>`.
@@ -78,6 +78,7 @@ f.part(f.scan("lion.glb", 1.30, tris=4500, turn=90), "scan", name="lion", on="gr
 - **Le brancher** : dans son IA, ajouter un connecteur personnalisé avec l'adresse `https://msapi.tripo3d.ai/mcp` ([guide de Tripo](https://www.tripo3d.ai/product-doc/studio/mcp/mcp-guide)), puis se connecter à son compte. Il dépense les crédits de l'abonnement, sans clé. Forge sbox n'appelle jamais Tripo lui-même : c'est l'IA qui le fait, et elle annonce le coût avant.
 - **Le fichier** : Tripo refuse les téléchargements depuis un serveur dans le cloud. Si l'IA travaille là, ouvrir le lien dans son propre navigateur et lui donner le glb.
 - **Quand s'en servir** : pour ce qui se sculpte (statue, rocher, trophée, animal). Un animal à quatre pattes peut aussi marcher, courir, charger et mourir : poser le scan sur les os de `quadruped`, `f.part(f.scan(...), "scan", bone=[*b.bones, "tail"], soft=b.soft)`. `hind` et `front` acceptent une paire (gauche, droite) quand le modèle est debout un pied en avant. Une caisse ou un bidon reste mieux en recette : plus léger, plus net, aux cotes exactes, et gratuit.
+- **Le modèle** : H3.5 par défaut, le plus fin (55 crédits avec textures 4K, décembre 2026). `tripo h3.1` choisit le précédent, plus lisse (40 crédits), et `tripo h3.5` y revient. Pour un seul objet, il suffit de le dire à l'IA.
 - **Poil, écailles, écorce** : Tripo H3.5 les sculpte pour de vrai, et les alléger donne des éclats. `f.scan(..., calm=.007)` (en mètres) les fait passer de la forme au relief de la texture.
 - Avant de publier un jeu, vérifier que son forfait Tripo permet l'usage commercial.
 

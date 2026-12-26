@@ -8,6 +8,7 @@
   python <forge> help WORD              one topic of the guide (moving, scan, clothes, scenes, animals, settings) or one function (bevel, sweep, mark...)
   python <forge> rule "..."             records a correction for every project (--here: for this one only); without text, prints them all
   python <forge> tripo [yes|no|forget]  whether you use Tripo (optional, paid) for the shapes Forge sbox cannot build; without a word, says what is saved
+  python <forge> tripo [h3.5|h3.1]      which Tripo model to use: h3.5 (the finest) unless you choose the other
 
 A variant is <recipe>:<variant>, and <recipe>:all makes the recipe and each of them. With pictures of the real thing in ref/ beside the recipe,
 `look` and `make` also measure the difference and write a brief for a reviewer; --fresh counts the tries from one again.
@@ -42,7 +43,7 @@ TRIPO = {
     None: "Tripo: not asked yet. It is optional: everything else works without it. Ask the person once whether they have a Tripo subscription and want to use it, "
           "then save the answer: `tripo yes` or `tripo no`.",
     "no": "Tripo: no. Do not propose it again. `tripo yes` changes that.",
-    "yes": "Tripo: yes. For a shape Forge sbox cannot build, or when the person asks for it: `help scan`. Each model costs them credits: say how many first.",
+    "yes": "Tripo: yes, model {name} (`model_version` {version}); `tripo h3.5` or `tripo h3.1` changes it. For a shape Forge sbox cannot build, or when the person asks for it: `help scan`. Each model costs them credits: say how many first.",
 }
 
 
@@ -237,9 +238,11 @@ def main(args):
         print("\n".join(project.rules()) or "no rule yet")
         return False
     if a.order == "tripo":
-        if a.names not in ([], ["yes"], ["no"], ["forget"]):
-            sys.exit("tripo yes, tripo no or tripo forget")
-        print(TRIPO[common.tripo(*a.names)])
+        words = [n.lower() for n in a.names]
+        if len(words) > 1 or not set(words) <= {"yes", "no", "forget", *common.MODELS}:
+            sys.exit(f"tripo yes, no, forget, {' or '.join(common.MODELS)}")
+        said, name = common.tripo(*words), common.tripo_model()
+        print(TRIPO[said].format(name=name.upper(), version=common.MODELS[name]))
         return False
     if a.order == "check":
         return check(project, a.names)
