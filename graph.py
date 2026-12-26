@@ -232,7 +232,7 @@ def written(said, model, skel, clips):
         ends = [(clip, title, g.boolean(asked)) for clip, title, asked in zip(deaths, ("Death", "DeathRun"), ("b_dead", "b_dead_run")) if clip]
         for i, (clip, title, dead) in enumerate(ends):
             states.append(g.state(title, g.plays(clips[clip][0]), 340, 240 + 140 * i))
-            leads += [g.when("Move", title, dead, seconds=.1), g.when(title, "Move", dead, False, .4)]
+            leads += [g.when("Move", title, dead, seconds=.05 if title == "DeathRun" else .1), g.when(title, "Move", dead, False, .4)]
         if attack:
             asked = g.boolean("b_attack")
             states.append(g.state("Attack", g.plays(clips[attack][0]), 340, 0))

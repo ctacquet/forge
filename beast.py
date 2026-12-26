@@ -56,8 +56,8 @@ class Beast:
         bones.bone("body", middle, tip=fore, girth=thick)
         bones.bone("hips", back, "body", tip=hips, girth=thick)
         bones.bone("chest", fore, "body", tip=chest, girth=thick)
-        bones.bone("neck", neck, "chest", tip=head, girth=.7 * thick)
-        bones.bone("head", head, "neck", tip=nose, girth=thick)       # as thick as the trunk: the ears are far above the bone, and go with it
+        bones.bone("neck", neck, "chest", tip=head, girth=.7 * thick, ahead=(1, 0, 0))
+        bones.bone("head", head, "neck", tip=nose, girth=thick, ahead=(1, 0, 0))       # as thick as the trunk: the ears are far above the bone, and go with it
         bones.bone("tail", tail[0], "hips", tip=tail[1])
         for side, s in SIDES:
             for end, parent, names, leg in (("hind", "hips", ("thigh", "shin", "foot"), hind), ("front", "chest", ("arm", "fore", "hand"), front)):
@@ -163,7 +163,7 @@ class Beast:
         points, links = self.surface()
         self.tumble("death", fall.STANDING, {}, 0.0, seconds, points, links)
         if "run" in self.speeds:
-            self.tumble("death_run", fall.RUNNING, self.rig.clips["run"].pose(.45), self.speeds["run"], seconds, points, links)
+            self.tumble("death_run", fall.RUNNING, self.rig.clips["run"].pose(.45), self.speeds["run"], seconds, points, links, tuck=(45, 25))
 
     def surface(self):
         """(points of the skin, their weights), some thousands of them."""
@@ -176,8 +176,9 @@ class Beast:
             return None, None
         return np.concatenate(points), tuple(np.concatenate([a[k] for a in links]) for k in (0, 1))
 
-    def tumble(self, name, how, start, speed, seconds, points, links, own=None, tall=None, wrong=None, after=None):
-        """own, wrong: see fall.py; after: what is done to each picture at the end."""
+    def tumble(self, name, how, start, speed, seconds, points, links, own=None, tall=None, wrong=None, after=None, tuck=None):
+        """own, wrong: see fall.py; after: what is done to each picture at the end; tuck: degrees (hind, front) its legs are folded at the start:
+        the game goes there from any moment of the run, and legs that cross half way would be straight, through the ground."""
         tall = tall or self.tall
         seconds = seconds or how["seconds"] * math.sqrt(tall / fall.TALL)
         shots = round(seconds * rig.RATE) + 1
@@ -196,7 +197,20 @@ class Beast:
                 turn, (x, y, z) = p["body"]
                 p["body"] = (turn, (x, y, z + float(pull @ most[np.clip(i + near, 0, shots - 1)])))
         poses = [after(p) for p in poses] if after else poses
+        if tuck:
+            poses = [self.tucked(p, i / rig.RATE / math.sqrt(tall / fall.TALL), *tuck) for i, p in enumerate(poses)]
         self.add(name, seconds, lambda t: poses[round(t * (shots - 1))])
+
+    @staticmethod
+    def tucked(pose, t, hind, front, over=.15):
+        """The pose with its legs folded, their hooves kept level, less and less until `over` seconds."""
+        k = keyed(t, (0, 1), (over, 0))
+        for names, angle in (((("thigh", -1), ("shin", 2), ("foot", -1)), hind * k), ((("arm", 1), ("fore", -2), ("hand", 1)), front * k)):
+            for side, _ in SIDES if k else ():
+                for n, times in names:
+                    turn, move = pose[f"{n}_{side}"]
+                    pose[f"{n}_{side}"] = (fall.degrees((turn if np.ndim(turn) == 2 else rig.turned(turn)) @ rig.turned((0, times * angle, 0))), move)
+        return pose
 
     def play(self):
         """The graph of an animal: the gaits by `move_groundspeed`, `b_attack` once, `b_dead` for good, or `b_dead_run` when it was running."""
