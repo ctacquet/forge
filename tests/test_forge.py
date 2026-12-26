@@ -17,6 +17,7 @@ from PIL import Image, ImageDraw  # noqa: E402
 import audit  # noqa: E402
 import common  # noqa: E402
 import compare  # noqa: E402
+import joints  # noqa: E402
 import page  # noqa: E402
 import slivers  # noqa: E402
 import words  # noqa: E402
@@ -242,6 +243,16 @@ class Forge(unittest.TestCase):
         file.write_text("{broken")
         self.assertIsNone(common.tripo(file=file))
 
+    def test_tripo_model(self):
+        """H3.5 unless the person chose; a choice is also a yes, outlives a no, and is forgotten with the rest; an unknown one does not count."""
+        file = Path(self.folder.name) / "me.json"
+        self.assertEqual(common.tripo_model(file), "h3.5")
+        self.assertEqual((common.tripo("h3.1", file), common.tripo_model(file)), ("yes", "h3.1"))
+        self.assertEqual((common.tripo("no", file), common.tripo_model(file)), ("no", "h3.1"))
+        self.assertEqual((common.tripo("forget", file), common.tripo_model(file)), (None, "h3.5"))
+        file.write_text('{"tripo_model": "h9"}')
+        self.assertEqual(common.tripo_model(file), "h3.5")
+
     def test_help(self):
         """A topic, a function, a mistyped one, a word of the guide; and every topic the guide sends to exists."""
         self.assertIn("f.toggle(", words.explain("moving"))
@@ -287,10 +298,33 @@ class Forge(unittest.TestCase):
         self.assertEqual(set(to // 64), {38, 39})
         self.assertEqual(len(slivers.lent(uv[[0, 2]], points, corner[[0, 2]], [[0], [1]], 64)[0]), 0)
 
+    def test_joints(self):
+        """Two walls meet when their ends are the same, or against a wider post; the check says which piece, and where."""
+        def triangles(*b):
+            points, faces = box(*b[:3], *(hi - lo for lo, hi in zip(b[:3], b[3:])))
+            return np.array(points)[np.array([(f[0], f[i], f[i + 1]) for f in faces for i in (1, 2)])]
+        end = lambda y, wider=False: [dict(name="end", at=(0, s * y, 0), way=(0, s, 0), wider=wider) for s in (-1, 1)]
+        folder, known = Path(self.folder.name) / "joints", ["kit"]
+        wall = [triangles(-.05, -1, 0, .05, 1, 2)]
+        square = joints.section(wall, (0, 1, 0), (0, 1, 0))
+        self.assertEqual(len(square), 20 * 400)
+        say = lambda key, j, *solids: joints.review(folder, key, "kit", j, solids, known)
+        self.assertEqual(say("kit", end(1), *wall), ([], []))
+        self.assertEqual(say("kit_window", end(1), *wall, triangles(-.05, -.2, 1, .09, .2, 1.1)), ([], []))
+        self.assertEqual(say("kit_post", end(.1, True), triangles(-.1, -.1, 0, .1, .1, 2)), ([], []))
+        self.assertIn("4.0 mm short of", say("kit_short", end(1.004), *wall)[0][0])
+        self.assertIn("20.0 mm past", say("kit_long", end(.98), *wall)[0][0])
+        errors, warnings = say("kit_low", end(1), triangles(-.05, -1, 0, .05, 1, 1.8))
+        self.assertEqual((errors, len(warnings)), ([], 2))                          # with the wall and the window; the post is wider
+        self.assertIn("190 cm up", warnings[0])
+        self.assertEqual(joints.review(folder, "other", "other", end(1), [triangles(-.05, -1, 0, .05, 1, 1.8)], ["other"]), ([], []))
+
     def test_templates(self):
         """Every blank of a template is one that pack.write fills."""
-        more = {"rigged.vmdl": dict(bone="b", hair_mesh="", hair_material="", hair_shown="", lods="")}
+        more = {"rigged.vmdl": dict(bone="b", hair_mesh="", hair_material="", hair_shown="", lods=""), "plant.vmdl": dict(meshes="", lods=""), "wood.vmat": dict(sway="1"), "leaves.vmat": dict(sway="1", pale="1 1 1")}
         for path in [*(ROOT / "templates").iterdir(), ROOT / "examples/own_shader/my_shader.vmat"]:
+            if path.suffix == ".cs":                     # copied as it is
+                continue
             text = Template(path.read_text(encoding="utf-8")).substitute(key="k", folder="f", surface="s", **more.get(path.name, {}))
             self.assertNotIn("$", text, path.name)
 

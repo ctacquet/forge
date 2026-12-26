@@ -5,6 +5,7 @@ It is written from what `look` or `make` just wrote. The viewer is web/page.html
 import base64
 import io
 import json
+import re
 import struct
 from pathlib import Path
 
@@ -35,6 +36,18 @@ def read(path):
             c = [int(x.split("/")[0]) - 1 for x in w]
             faces += [[c[0], c[i], c[i + 1]] for i in range(1, len(c) - 1)]
     return (*(np.array(r, float) for r in rows.values()), np.array(faces))
+
+
+def worn(path, key):
+    """Which material each triangle of an .obj wears: "" the main one, else "glass" or "leaves" (wood shares the picture of the main one)."""
+    said, now = [], ""
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        kind, *w = line.split() or [""]
+        if kind == "usemtl":
+            now = next((k for k in ("glass", "leaves") if w[0] == f"{key}_{k}"), "")
+        elif kind == "f":
+            said += [now] * (len(w) - 2)
+    return np.array(said)
 
 
 def elements(path):
@@ -130,27 +143,40 @@ def bones(folder, key, loops):
                 pulls=pulls(all_), clips=clips)
 
 
+def holed(folder, name, most):
+    """The picture of cards, with its holes."""
+    im = Image.open(folder / f"{name}_color.png").convert("RGB")
+    im.putalpha(Image.open(folder / f"{name}_mask.png").convert("L"))
+    return picture(im, most, 86)
+
+
 def hair(folder, key):
     """The cut-out strips of an animal, their picture with its holes."""
     all_ = elements(folder / f"{key}_hair.dmx")
     data = next(e for e in all_ if e["kind"] == "DmeVertexData")
     v, n, uv = (np.array(data[w + "$0"], float) for w in ("position", "normal", "texcoord"))
     faces = np.array(next(e for e in all_ if e["kind"] == "DmeFaceSet")["faces"]).reshape(-1, 4)[:, :3]
-    im = Image.open(folder / f"{key}_hair_color.png").convert("RGB")
-    im.putalpha(Image.open(folder / f"{key}_hair_mask.png").convert("L"))
-    return mesh(v[:, TURN] / INCH, uv, n[:, TURN], faces, pulls=pulls(all_), map=picture(im, 1024, 86))
+    return mesh(v[:, TURN] / INCH, uv, n[:, TURN], faces, pulls=pulls(all_), map=holed(folder, f"{key}_hair", 1024))
 
 
 def write(path, key, about, folder, textured, solids, paints, loops=()):
     """solids, paints: the triangles of each piece of the recipe and its colour, for a model without textures; loops: the clips that never stop. Returns the size of the page in bytes."""
     v, vt, vn, faces = read(folder / f"{key}.obj")
+    wear = worn(folder / f"{key}.obj", key)
+    kinds = [k for k in ("", "leaves", "glass") if (wear == k).any()]
+    faces = np.concatenate([faces[wear == k] for k in kinds])
     rig = bones(folder, key, loops)
-    said = dict(name=key, about=about or "", tris=len(faces), size=[round(float(s), 3) for s in np.ptp(v, 0)[[2, 0, 1]]], mesh=mesh(v, vt, vn, faces), rig=rig, hulls={})
+    said = dict(name=key, about=about or "", tris=len(faces), size=[round(float(s), 3) for s in np.ptp(v, 0)[[2, 0, 1]]], mesh=mesh(v, vt, vn, faces), rig=rig, hulls={}, wears=[(k, int((wear == k).sum()) * 3) for k in kinds])
+    if "leaves" in kinds:
+        said["leaves"] = holed(folder, f"{key}_leaves", 1024)
     if textured:
         maps = {w: Image.open(folder / f"{key}_{w}.png").convert("RGB") for w in ("color", "normal", "ao", "rough", "metal") if (folder / f"{key}_{w}.png").exists()}
         black = Image.new("L", maps["ao"].size)
         orm = Image.merge("RGB", [maps[w].getchannel(0) if w in maps else black for w in ("ao", "rough", "metal")])
         said["maps"] = dict(color=picture(maps["color"], 2048, 84), normal=picture(maps["normal"], 1024, 88), orm=picture(orm, 1024, 86))
+        if (folder / f"{key}_glow.png").exists():
+            said["maps"]["glow"] = picture(Image.open(folder / f"{key}_glow.png").convert("RGB"), 1024, 88)
+            said["shines"] = float(re.search(r'"g_flSelfIllumBrightness"\s+"([\d.]+)"', (folder / f"{key}.vmat").read_text(encoding="utf-8"))[1])
     else:
         said["mesh"]["colour"] = numbers(plain(v, faces, solids, paints), np.uint8)
     if rig and (folder / f"{key}_hair.dmx").exists() and (folder / f"{key}_hair_mask.png").exists():

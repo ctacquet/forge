@@ -1,0 +1,17 @@
+// ${key}: its glass, painted by Forge sbox. Where it is dirty it is rough, and there it stops the light
+"Layer0"
+{
+	"shader"		"shaders/glass.shader"
+	"F_DO_NOT_CAST_SHADOWS"		"1"
+	"AlbedoAbsorption"		"1.000"
+	"g_flBlurAmount"		"0.300"
+	"g_flRefractionStrength"		"1.005"
+	"g_flTintColor"		"[1.000000 1.000000 1.000000 0.000000]"
+	"TextureColor"		"${folder}/${key}_color.png"
+	"TextureNormal"		"${folder}/${key}_normal.png"
+	"TextureRoughness"		"${folder}/${key}_rough.png"
+	"TextureMetalness"		"[0.000000 0.000000 0.000000 0.000000]"
+	"TextureAmbientOcclusion"		"[1.000000 1.000000 1.000000 0.000000]"
+	"TextureTranslucency"		"[1.000000 1.000000 1.000000 0.000000]"
+	"g_bFogEnabled"		"1"
+}

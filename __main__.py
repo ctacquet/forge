@@ -5,9 +5,10 @@
   python <forge> check [name ...]       what is wrong with models (all those of the project's props folder without a name; a .vmdl or .obj path works too)
   python <forge> scene clearing         a place to walk in, from scenes/*.py: ground, grass, light, weather, and the models made before
   python <forge> list                   the recipes and their variants
-  python <forge> help WORD              one topic of the guide (moving, scan, clothes, scenes, animals, settings) or one function (bevel, sweep, mark...)
+  python <forge> help WORD              one topic of the guide (moving, scan, characters, clothes, building, plants, scenes, animals, settings) or one function (bevel, sweep, mark...)
   python <forge> rule "..."             records a correction for every project (--here: for this one only); without text, prints them all
   python <forge> tripo [yes|no|forget]  whether you use Tripo (optional, paid) for the shapes Forge sbox cannot build; without a word, says what is saved
+  python <forge> tripo [h3.5|h3.1]      which Tripo model to use: h3.5 (the finest) unless you choose the other
 
 A variant is <recipe>:<variant>, and <recipe>:all makes the recipe and each of them. With pictures of the real thing in ref/ beside the recipe,
 `look` and `make` also measure the difference and write a brief for a reviewer; --fresh counts the tries from one again.
@@ -42,7 +43,7 @@ TRIPO = {
     None: "Tripo: not asked yet. It is optional: everything else works without it. Ask the person once whether they have a Tripo subscription and want to use it, "
           "then save the answer: `tripo yes` or `tripo no`.",
     "no": "Tripo: no. Do not propose it again. `tripo yes` changes that.",
-    "yes": "Tripo: yes. For a shape Forge sbox cannot build, or when the person asks for it: `help scan`. Each model costs them credits: say how many first.",
+    "yes": "Tripo: yes, model {name} (`model_version` {version}); `tripo h3.5` or `tripo h3.1` changes it. For a shape Forge sbox cannot build, or when the person asks for it: `help scan`. Each model costs them credits: say how many first.",
 }
 
 
@@ -74,6 +75,7 @@ def build(project, name, full, assets, fresh=False, draw=False, page=False):
 
     import audit
     import compare
+    import joints
     name, _, which = name.partition(":")
     source, module = project.recipe(name)
     values, how = common.variant(module, name, which or None)
@@ -117,10 +119,11 @@ def build(project, name, full, assets, fresh=False, draw=False, page=False):
         info, errors, warnings = audit.audit(out / f"{key}.obj", out / f"{key}_col.obj", how.get("TRIS"), how.get("SIZE"), not how.get("HANGS", False))
         loose, near = audit.attachments(solids)
         forgotten, unlike = audit.planned(how.get("PARTS"), did["solids"], [t for *_, t in solids], colours=not values)
+        apart, uneven = joints.review(project.work / "joints", key, source.stem, did["joints"], triangles, project.recipes())
         lost, faint = audit.markings(did["marks"])
         if did["used"] < .25:
             faint.append(f"the model covers only {did['used']:.0%} of its texture, the rest is lost and details are blurred")
-        bad = report(key, info, errors + loose + forgotten + lost + did["moves"][0], warnings + near + unlike + faint + did["moves"][1])
+        bad = report(key, info, errors + loose + apart + forgotten + lost + did["moves"][0], warnings + near + uneven + unlike + faint + did["moves"][1])
         films = moving(project, key, did["clips"], Path(views))
         if did["held"]:
             films = in_hands(project, key, Path(views), full, assets) + films
@@ -261,9 +264,11 @@ def main(args):
         print("\n".join(project.rules()) or "no rule yet")
         return False
     if a.order == "tripo":
-        if a.names not in ([], ["yes"], ["no"], ["forget"]):
-            sys.exit("tripo yes, tripo no or tripo forget")
-        print(TRIPO[common.tripo(*a.names)])
+        words = [n.lower() for n in a.names]
+        if len(words) > 1 or not set(words) <= {"yes", "no", "forget", *common.MODELS}:
+            sys.exit(f"tripo yes, no, forget, {' or '.join(common.MODELS)}")
+        said, name = common.tripo(*words), common.tripo_model()
+        print(TRIPO[said].format(name=name.upper(), version=common.MODELS[name]))
         return False
     if a.order == "check":
         return check(project, a.names)

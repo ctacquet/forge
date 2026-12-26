@@ -14,7 +14,8 @@ WAVE = 2 * math.pi
 SIDES = (("l", 1), ("r", -1))
 STILL = (0.0, 0.0, 0.0)
 ONE = np.eye(3)
-WAYS = (("", 0), ("_back", 180), ("_left", 90), ("_right", -90))      # what a clip is called after, and where it goes, in degrees to the left
+WAYS = (("", 0), ("_back", 180), ("_left", 90), ("_right", -90), ("_front_left", 45), ("_front_right", -45), ("_back_left", 135), ("_back_right", -135))      # what a clip is called after, and where it goes, in degrees to the left
+TOES = 1.4                      # going sideways on two legs, how much more than the hips the feet turn
 STOP = math.radians(168)        # no joint folds further
 
 
@@ -359,8 +360,8 @@ class Creature:
         n, tall = len(self.legs), self.tall
         two = n == 2
         lands, down = self.rhythm(quick) if n else ({}, .5)
-        if way == 180:                                   # backwards: the same, the other way round in time
-            before = self.gait_pose(speed, 0, reach, quick, lift, dip, 0 if lean is None else lean, swing, lands, down)
+        if abs(way) > 90:                                # backwards: the opposite way, the other way round in time; each foot still lands when it does going ahead
+            before = self.gait_pose(speed, way - math.copysign(180, way), reach, quick, lift, dip, 0 if lean is None else lean, swing, {k: -v % 1 for k, v in lands.items()}, down)
             return self.loop(name, before[1], lambda t: before[0]((down - t) % 1), speed, way)
         pose, seconds = self.gait_pose(speed, way, reach, quick, lift, dip, lean, swing, lands, down)
         return self.loop(name, seconds, pose, speed, way)
@@ -373,10 +374,11 @@ class Creature:
     def gait_pose(self, speed, way, reach, quick, lift, dip, lean, swing, lands, down):
         """(the pose at a time from 0 to 1, seconds of a cycle)."""
         n, tall = len(self.legs), self.tall
-        two, side = n == 2, abs(math.sin(math.radians(way)))
+        two, side = n == 2, abs(math.sin(math.radians(way))) > 1e-6
         soft = .6 if self.machine else 1.0
         if n:
-            share = ((.85 if quick else .66) if two else (.60 if quick else .45)) * (1 - .35 * side)
+            # as long a step whatever the way: s&box mixes the clips of two ways, and feet only stay put when both go at the same pace
+            share = (.85 if quick else .66) if two else (.60 if quick else .45)
             reach = reach or share * tall
             seconds = reach / (down * speed)
         elif self.wheels:
@@ -387,14 +389,21 @@ class Creature:
         lean = lean if lean is not None else (7 if quick else 2) * (1 if two or not n else .5) * (3 if not n and not self.wheels else 1)
         swing = swing if swing is not None else (34 if quick else 20) * soft ** .5
         ahead, left = math.cos(math.radians(way)), math.sin(math.radians(way))
-        # two legs that go sideways would knock each other: the hips turn that way, one foot passes ahead of the other
-        turn = 50 * left if two else 0
+        # two legs that go sideways would knock each other: the hips turn that way, the feet a little more, and each keeps to its own track beside the other's
+        turn = 40 * left if two else 0
         middle = np.mean([g.sole for g in self.legs], 0) if n else self.middle
         hips = turn if "chest" in self.rig.names else 0
         wide = np.mean([abs(g.sole[1]) for g in self.legs]) if n else 0
         bob = tall * ((.030 if quick else .016) if two else .012) * (soft if n else 0)
         rows = max(1, len({g.name for g in self.legs}))
         sway = wide * (.10 if quick else .30) if two else 0
+        yaw = turn * TOES
+        aside, long = np.array([-left, ahead, 0]), np.mean([g.toe + g.heel for g in self.legs]) if n else 0      # aside: to the left of where it goes
+        room = 0.0
+        if two and side:
+            across = math.radians(way - yaw)
+            half = min(wide, .3 * long)
+            room = max(0.0, long * abs(math.sin(across)) + 2 * half * abs(math.cos(across)) + .1 * half - 2 * wide * math.cos(math.radians(way - turn))) / 2
 
         def foot(leg, t):
             """(ahead, left, up, tilt, yaw) of a foot at t of its own cycle."""
@@ -412,11 +421,11 @@ class Creature:
                     tilt = keyed(t, (0, on), (down * .16, 0), (down * .58, 0), (down, off), (down + .28 * air, high), (down + .82 * air, on), (1, on))
                 else:
                     tilt = keyed(t, (0, 0), (down, 0), (down + .35 * air, 45), (1, 0))
-                tilt *= soft * math.cos(math.radians(way - turn))
+                tilt *= soft * math.cos(math.radians(way - yaw))
                 if t < down and not (leg.toe if tilt > 0 else leg.heel):
                     tilt = 0                             # nothing to roll on: it stays flat
-            stand = spin(turn) @ (leg.sole - middle) - (leg.sole - middle)
-            return h * ahead + stand[0], h * left + stand[1], up, tilt, turn
+            stand = spin(turn) @ (leg.sole - middle) - (leg.sole - middle) + aside * room * leg.hand
+            return h * ahead + stand[0], h * left + stand[1], up, tilt, yaw
 
         def pose(t, low):
             w = WAVE * t
@@ -463,12 +472,12 @@ class Creature:
         for after, way in WAYS[:max(1, ways)]:
             self.gait(name + after, speed, way, **more)
 
-    def walk(self, speed=None, ways=4, **more):
-        """Walks. speed: metres per second, else what its legs suggest; ways=4: also backwards and to the sides, as a player needs; ways=1: straight ahead,
+    def walk(self, speed=None, ways=8, **more):
+        """Walks. speed: metres per second, else what its legs suggest; ways=8: also backwards, to the sides and between them, as a player needs; ways=1: straight ahead,
         for what turns towards where it goes. more: reach, lift, dip, lean, swing (see gait)."""
         self.ways("walk", speed or .40 * math.sqrt(9.81 * self.tall), ways, dict(more, quick=False))
 
-    def run(self, speed=None, ways=4, **more):
+    def run(self, speed=None, ways=8, **more):
         """Runs: as `walk`, quicker."""
         self.ways("run", speed or (1.15 if len(self.legs) == 2 else .9) * math.sqrt(9.81 * self.tall), ways, dict(more, quick=True))
 
@@ -682,7 +691,7 @@ class Creature:
         tops = [abs(g.top[1]) for g in (*self.legs, *self.arms)] or [.2 * top]
         return max(.3, 2 * max(tops) + .1 * top), top * 1.05
 
-    def moves(self, walk=None, run=None, ways=4):
+    def moves(self, walk=None, run=None, ways=8):
         """All the ready-made ones: idle, walk, run (metres per second), jump, attack, death, then play."""
         self.idle()
         self.walk(walk, ways)

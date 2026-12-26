@@ -37,7 +37,7 @@ def make(f, colour="59664f", rust=.25, wear=.65):
     c.part(bolt.at(*((x, y, .561, 0) for x in (-.145, .055) for y in (-.09, .09))), **steel, name="bolts", on="deck")
     c.part(f.outline(f.rect2d(.62, .20, r=.04), .05, at=(0, 0, .365), plane="xy", name="belly").bevel(.010, 1), **dark, name="belly", on="hull")
     c.part(f.tube([(-.31, .10, .545), (-.31, .10, .60), (-.16, .10, .60), (-.16, .10, .545)], .010, 10, bend=.025, name="rail"), **steel, both=True, name="rail", on="hull")
-    c.part(f.lathe([(.030, 0), (.030, .030), (.025, .034), (0, .034)], 18, name="lamp").rot(0, 90, 0).move(.352, .062, .455), look="steel", colour="b9b7a8", wear=.2, both=True, name="lamp", on="hull")
+    c.part(f.lathe([(.030, 0), (.030, .030), (.025, .034), (0, .034)], 18, name="lamp").rot(0, 90, 0).move(.352, .062, .455), look="light", colour="ffe2b0", glow=2.5, dirt=0, both=True, name="lamp", on="hull")
     f.mark("S-3", (-.045, 0, .569), "top", height=.07, on="deck")
     f.part(f.lathe([(.026, .545), (.026, .572), (.014, .580), (.014, .600), (0, .600)], 14, name="foot").move(-.28, -.09, 0), **rubber, bone="body", name="mast foot", on="hull")
     f.part(f.tube([(-.28, -.09, .59), (-.31, -.09, .72), (-.35, -.09, .87)], [.005, .004, .0025], 6, name="whip"), **dark, bone=("whip_1", "whip_2"), name="whip", on="mast foot")

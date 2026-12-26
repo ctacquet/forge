@@ -114,10 +114,10 @@ class Graph:
                                 Points=[{"Name": name, "Position": f"{a:.1f},{b:.1f}", "Graph": self.result(self.plays(clip, True, fast)), "Input": NONE} for name, clip, (a, b), fast in points])]
 
     def looks(self, pose, bones, yaw, pitch, weight):
-        """The head turned where the player looks; bones: the head first, then what helps it."""
+        """The head turned where the player looks; bones: the head first, all the way, then what helps it, a part of the way."""
         said = [self.number(p, 300 + 80 * i) for i, p in enumerate((yaw, pitch, weight))]
         return [*said, self.node("LookAtNode", 170, 0, Input=self.out(pose), Yaw=self.out(said[0], "Value"), Pitch=self.out(said[1], "Value"), Weight=self.out(said[2], "Value"),
-                                 ReferenceBone=bones[0], ReferenceAngles="0,0,0", Bones=[{"Bone": b, "Weight": w} for b, w in zip(bones, (.65, .35) if len(bones) > 1 else (1,))], YawLimit=80, PitchLimit=45)]
+                                 ReferenceBone=bones[0], ReferenceAngles="0,0,0", Bones=[{"Bone": b, "Weight": w} for b, w in zip(bones, (1, .35) if len(bones) > 1 else (1,))], YawLimit=80, PitchLimit=45)]
 
     def machine(self, states, ways):
         """Starts in the first state."""
@@ -339,6 +339,10 @@ def player(root, name, model, ag, size, speeds):
     root["Name"] = name
     parts["PlayerController"].update(BodyHeight=round(high, 1), BodyRadius=round(wide / 2, 1), DuckedHeight=round(high * .6, 1), EyeDistanceFromTop=round(high * .1, 1), WalkSpeed=round(speeds[0] * INCH),
                                      RunSpeed=round(speeds[1] * INCH), DuckedSpeed=round(speeds[0] * INCH * .5), CameraOffset=f"{high * 2.2 + wide:.0f},0,{high * .15:.0f}")
+    parts["PlayerController"]["JumpSpeed"] = round(parts["PlayerController"]["JumpSpeed"] * min(1.2, high / 72) ** .5)      # a small one jumps less high
+    # at 1, the controller holds back whoever goes slower than about 47 inches per second, while telling the graph the speed that was asked: feet slide
+    next(c for c in root["Components"] if "BrakePower" in c)["BrakePower"] = .25
+    parts["PlayerController"]["__version"] = 1               # without it s&box takes it for an older file and puts the brake back at 1
     parts["Rigidbody"]["MassCenterOverride"] = f"0,0,{high / 2:.0f}"
     body = parts["SkinnedModelRenderer"]
     for k in ("AnimationGraph", "BodyGroups"):
@@ -355,7 +359,31 @@ def packed(root):
     return json.dumps({"RootObject": root, "ResourceVersion": 2, "ShowInMenu": False, "MenuPath": None, "MenuIcon": None, "DontBreakAsTemplate": False, "__references": [], "__version": 2}, indent=2) + "\n"
 
 
-def prefab(name, model, ag):
+def lamps(model, lights):
+    """The lights of a model (Kit.light), as objects inside its own."""
+    made = []
+    for i, l in enumerate(lights):
+        tone = [int(l["colour"][k:k + 2], 16) / 255 * l["strength"] * 1.4 for k in (0, 2, 4)]
+        made.append({"__guid": str(uuid.uuid5(SPACE, f"{model} light {i}")), "__version": 2, "Flags": 0, "Name": "Light" if len(lights) == 1 else f"Light {i + 1}",
+                     "Position": ",".join(f"{v * 39.37:.6g}" for v in l["at"]), "Rotation": "0,0,0,1", "Scale": "1,1,1", "Tags": "", "Enabled": True, "NetworkMode": 2,
+                     "Components": [{"__type": "Sandbox.PointLight", "__guid": str(uuid.uuid5(SPACE, f"{model} lamp {i}")), "__enabled": True,
+                                     "LightColor": ",".join(f"{v:.6g}" for v in (*tone, 1)), "Radius": round(l["radius"] * 39.37), "Shadows": True, "Attenuation": 1,
+                                     "FogMode": "Enabled", "FogStrength": 1}], "Children": []})
+    return made
+
+
+def lit(name, model, lights):
+    """A model that does not move, with its lights: drawn, solid, ready to drop in a scene."""
+    def id(what):
+        return str(uuid.uuid5(SPACE, f"{model} prefab {what}"))
+    root = {"__guid": id("object"), "__version": 2, "Flags": 0, "Name": name, "Position": "0,0,0", "Rotation": "0,0,0,1", "Scale": "1,1,1", "Tags": "", "Enabled": True,
+            "NetworkMode": 2, "Components": [{"__type": "Sandbox.ModelRenderer", "__guid": id("renderer"), "__enabled": True, "Model": model},
+                                             {"__type": "Sandbox.ModelCollider", "__guid": id("solid"), "__enabled": True, "Model": model, "Static": True}],
+            "Children": lamps(model, lights)}
+    return packed(root)
+
+
+def prefab(name, model, ag, lights=()):
     """An object ready to drop in a scene: drawn, moved by its graph, and solid where it has got to (its collision follows the bones)."""
     def id(what):
         return str(uuid.uuid5(SPACE, f"{model} prefab {what}"))
@@ -364,7 +392,7 @@ def prefab(name, model, ag):
     solid = {"__type": "Sandbox.ModelPhysics", "__guid": id("physics"), "__enabled": True, "Model": model, "MotionEnabled": False, "IgnoreRoot": True,
              "Renderer": {"_type": "component", "component_id": id("renderer"), "go": id("object"), "component_type": "SkinnedModelRenderer"}}
     root = {"__guid": id("object"), "__version": 2, "Flags": 0, "Name": name, "Position": "0,0,0", "Rotation": "0,0,0,1", "Scale": "1,1,1", "Tags": "", "Enabled": True,
-            "NetworkMode": 2, "Components": [drawn, solid], "Children": []}
+            "NetworkMode": 2, "Components": [drawn, solid], "Children": lamps(model, lights)}
     return json.dumps({"RootObject": root, "ResourceVersion": 2, "ShowInMenu": False, "MenuPath": None, "MenuIcon": None, "DontBreakAsTemplate": False,
                        "__references": [], "__version": 2}, indent=2) + "\n"
 
