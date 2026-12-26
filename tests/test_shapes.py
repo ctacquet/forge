@@ -573,6 +573,18 @@ def run():
                 with self.assertRaises(K.RecipeError):
                     bad()
 
+        def test_files_of_a_plant(self):
+            """Three meshes, near to far, and a wind as strong as asked in both materials."""
+            f, out = self.f, Path(self.folder.name)
+            f.plant(1, 1, "bush", count=60, wind=2)
+            ob, _ = pack.assemble(f, "k", .01, False)
+            pack.unwrap(ob, 256, f)
+            (out / "p/k").mkdir(parents=True)
+            pack.write(ob, f, "k", out, "p/k", "wood", ROOT / "templates" / "complex.vmat")
+            self.assertTrue(all((out / "p/k" / n).exists() for n in ("k.dmx", "k1.dmx", "k2.dmx")))
+            for n in ("k_wood.vmat", "k_leaves.vmat"):
+                self.assertIn(f'"{plant.BRANCH * 2:.3f}"', (out / "p/k" / n).read_text())
+
         def test_materials_of_a_lamp(self):
             """Glass has a material of its own, what shines can be switched off, and the light comes with the prefab."""
             f, out = self.f, Path(self.folder.name)
