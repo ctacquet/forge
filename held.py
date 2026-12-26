@@ -199,11 +199,12 @@ class Hand:
         return {n: p + self.skin[n] @ r.T for n, (p, r) in bones.items() if n in self.skin and only(n)}
 
     # ---- closing
-    def settled(self, at, turn, way, shape, far=.05, press=.002):
-        """The wrist moved along `way` until the palm touches, under the three last fingers: the rest of it is soft. It starts `far` before the place it is given."""
+    def settled(self, at, turn, way, shape, far=.05, press=.002, roots=False):
+        """The wrist moved along `way` until the palm touches, under the three last fingers: the rest of it is soft. It starts `far` before the place it is given.
+        roots: the first joints touch too, for what lies across the open hand."""
         way = P.unit(way)
-        rest = self.laid((0, 0, 0), turn, LOOSE)
-        palm = np.concatenate(list(self.points(rest, lambda n: "meta" in n and "index" not in n).values()))
+        rest = self.laid((0, 0, 0), turn, dict.fromkeys(FINGERS, (0, 0, 0)) if roots else LOOSE)
+        palm = np.concatenate(list(self.points(rest, lambda n: "meta" in n and "index" not in n or roots and "_0_" in n and "thumb" not in n).values()))
         was = None
         for d in np.arange(-far, far * 2, .0015):
             if shape(palm + at + way * d).min() < -press:
@@ -325,15 +326,15 @@ class Held:
         r, k = self.hands["R"], self.said
         self.on, self.closed, self.second = {}, {}, LOOSE
         if k["right"] == "gun":
-            turn = axes(GUN["fingers"], GUN["up"])
-            at = r.settled(self.grip + GUN["wrist"], turn, (0, 1, 0), self.shape, .03)
+            at, turn, said = self.gripped(r, right_way)
         else:
             turn = axes(*(right_way or (FIST["fingers"], FIST["up"])))
             out = -turn[:, 2]
             at = r.settled(self.grip - turn[:, 0] * PALM - out * .02, turn, out, self.shape, .06)
         if at is None:
             raise R.RigError(f"held: the right hand cannot come to grip={tuple(float(v) for v in self.grip)}: something of the object is in its way")
-        said = r.closed(at, turn, self.shape)
+        if k["right"] != "gun":
+            said = r.closed(at, turn, self.shape)
         if self.trigger is not None:
             said["index"] = r.reaching(at, turn, self.shape, "index", self.trigger + (.002, 0, 0), (10, 30, 20, 0), ((-20, 60), (0, 90), (0, 60), (-14, 14)))
         said["thumb"] = self.thumb(r, at, turn, k["right"], self.shape)
@@ -357,12 +358,29 @@ class Held:
             turn = axes(*(left_way or (said["fingers"], said["up"])))
             out = turn[:, 2]
             point = self.grip - (0, 0, .12) if point is None else point
-            at = l.settled(point - turn[:, 0] * PALM - out * .02, turn, out, shape, .06)
+            at = l.settled(point - turn[:, 0] * PALM - out * .02, turn, out, shape, .06, roots=way == "under")
         if at is None:
             raise R.RigError("held: the left hand cannot come to its place: something of the object, or the right hand, is in its way")
         said = l.closed(at, turn, shape)
         said["thumb"] = self.thumb(l, at, turn, way, shape)
         self.on["L"], self.closed["L"] = (at, turn), said
+
+    def gripped(self, r, way):
+        """(wrist, turn, fingers) of the right hand on the handle of a gun: upright for a pistol grip, and leaning forward as far as a sloping stock asks."""
+        first, best = axes(GUN["fingers"], GUN["up"]), None
+        for lean in (0,) if way else range(0, 61, 10):
+            turn = axes(*way) if way else R.turned((0, lean, 0)) @ first
+            at = r.settled(self.grip + turn @ first.T @ GUN["wrist"], turn, (0, 1, 0), self.shape, .03)
+            if at is None:
+                continue
+            said = r.closed(at, turn, self.shape)
+            touch = [self.shape(q).min() for q in r.points(r.laid(at, turn, said), lambda n: "_1_" in n or "_2_" in n if "index" not in n and "thumb" not in n else False).values()]
+            bad = max(0, -min(touch) - .004) + max(0, max(touch[1::2]) - .004) * .3 + lean * 4e-5             # fingers in the handle, then fingers in the air
+            if best is None or bad < best[0] - 1e-6:
+                best = bad, at, turn, said
+            if bad < .001:
+                break
+        return best[1:] if best else (None, first, None)
 
     def thumb(self, h, at, turn, how, shape):
         """Along the side of a gun, round a handle."""
@@ -516,7 +534,7 @@ class Held:
     def aimed(self):
         """(move, rot) that bring the sight before the eye."""
         turn = self.base[1].T                            # straight ahead
-        far = max(.27, .27 + self.grip[0] - self.sight[0]) if self.said["left"] != "under" else .16
+        far = max(.27, .27 + self.grip[0] - self.sight[0]) if self.said["left"] != "under" else .20
         want = np.array((far, 0, 0)) + (self.grip - self.sight)
         rot = turn                                       # R.turned(rot) @ base = straight
         return want - self.base[0], np.array(angles(rot))
@@ -538,7 +556,7 @@ class Held:
 
         def stride(t):
             a = s * t / .7
-            put, turned = ((-.03, .045, -.045), (-14, 22, 34)) if long else ((-.02, .05, .012), (-8, 14, 32)) if gun else ((-.03, -.01, -.05), (-6, 14, 8))
+            put, turned = ((-.01, .06, -.02), (-10, 14, 38)) if long else ((-.02, .05, .012), (-8, 14, 32)) if gun else ((-.03, -.01, -.05), (-6, 14, 8))
             return dict(move=np.array(put) + (0, .014 * math.sin(a), .010 * math.sin(2 * a)), rot=np.array(turned) + (3 * math.sin(a), 2 * math.sin(2 * a), 4 * math.sin(a)))
         self.moves("sprint", .7, [(0, {}), (.7, {})], True, stride)
         if self.sight is not None:
