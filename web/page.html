@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline'; img-src data: blob:; connect-src data: blob:">
+<title>__TITLE__</title>
+<style>
+:root{color-scheme:dark;font:15px/1.4 system-ui,sans-serif;color:#eceee6;background:#23261f}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+header{position:fixed;left:16px;top:12px;right:16px;pointer-events:none}
+h1{font-size:18px;margin:0}
+p{margin:2px 0 0;opacity:.8}
+nav{position:fixed;left:0;right:0;bottom:0;padding:12px 12px max(12px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+button{font:inherit;color:inherit;background:#14160fcc;border:1px solid #ffffff38;border-radius:8px;padding:9px 14px;min-height:42px;cursor:pointer}
+button:hover{border-color:#ffffff90}
+button:focus-visible{outline:2px solid #ffb36b;outline-offset:2px}
+button[aria-pressed=true]{background:#e9ecdf;color:#1b1e14}
+i{width:1px;background:#ffffff30;margin:4px 2px}
+</style>
+<script type="importmap">__IMPORTS__</script>
+</head>
+<body>
+<header><h1></h1><p id="about"></p><p id="facts"></p></header>
+<nav></nav>
+<script type="application/json" id="model">__MODEL__</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'orbit';
+import { RoomEnvironment } from 'room';
+
+const M = JSON.parse(document.getElementById('model').textContent), $ = s => document.querySelector(s);
+const fr = navigator.language.startsWith('fr');
+document.documentElement.lang = fr ? 'fr' : 'en';
+const say = (en, french) => fr ? french : en;
+const metres = x => x.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+$('h1').textContent = M.name;
+$('#about').textContent = M.about;
+$('#facts').textContent = `${M.size.map(metres).join(' × ')} m, ${M.tris.toLocaleString()} triangles` + (M.maps ? '' : say(', shape only', ', forme seule'));
+
+/* ---- the model ---- */
+const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
+const floats = s => new Float32Array(bytes(s));
+function shape(m, pulls) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(floats(m.at), 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(floats(m.uv), 2));
+  g.setAttribute('normal', new THREE.BufferAttribute(floats(m.out), 3));
+  if (m.colour) {
+    const c = new THREE.Color(), raw = new Uint8Array(bytes(m.colour)), to = new Float32Array(raw.length);
+    for (let i = 0; i < raw.length; i += 3) c.setRGB(raw[i] / 255, raw[i + 1] / 255, raw[i + 2] / 255, THREE.SRGBColorSpace).toArray(to, i);
+    g.setAttribute('color', new THREE.BufferAttribute(to, 3));
+  }
+  if (pulls) {
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(bytes(pulls.who)), 4));
+    g.setAttribute('skinWeight', new THREE.BufferAttribute(floats(pulls.much), 4));
+  }
+  g.setIndex(new THREE.BufferAttribute(new Uint32Array(bytes(m.faces)), 1));
+  return g;
+}
+async function texture(url, colour) {
+  const t = await new THREE.TextureLoader().loadAsync(url);
+  if (colour) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+async function look() {
+  if (!M.maps) return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7 });
+  const [map, normalMap, orm] = await Promise.all([texture(M.maps.color, true), texture(M.maps.normal), texture(M.maps.orm)]);
+  return new THREE.MeshStandardMaterial({ map, normalMap, aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1 });
+}
+const real = await look(), clay = new THREE.MeshStandardMaterial({ color: 0xc9ccc0, roughness: .8, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+const lines = new THREE.MeshBasicMaterial({ color: 0x1b1e14, wireframe: true, transparent: true, opacity: .35 });
+const g = shape(M.mesh, M.rig?.pulls), scene = new THREE.Scene(), thing = new THREE.Group(), hulls = [];
+let skin, wire, tufts, mixer, clips = {};
+const kind = M.rig ? THREE.SkinnedMesh : THREE.Mesh;
+skin = new kind(g, real); wire = new kind(g, lines);
+wire.visible = false;
+thing.add(skin, wire);
+let bones = [];
+if (M.rig) {
+  bones = M.rig.bones.map(b => { const o = new THREE.Bone(); o.name = b.name; o.position.set(...b.at); return o; });
+  M.rig.bones.forEach((b, i) => (b.up < 0 ? thing : bones[b.up]).add(bones[i]));
+  thing.updateMatrixWorld(true);
+  const skeleton = new THREE.Skeleton(bones), all = [skin, wire];
+  if (M.hair) {
+    tufts = new THREE.SkinnedMesh(shape(M.hair, M.hair.pulls), new THREE.MeshStandardMaterial({ map: await texture(M.hair.map, true), alphaTest: .4, roughness: .75 }));
+    thing.add(tufts); all.push(tufts);
+  }
+  for (const s of all) { s.bind(skeleton, new THREE.Matrix4()); s.frustumCulled = false; }
+  mixer = new THREE.AnimationMixer(thing);
+  for (const [n, c] of Object.entries(M.rig.clips)) clips[n] = new THREE.AnimationClip(n, -1, Object.entries(c.bones).flatMap(([b, k]) => [
+    k.position && new THREE.VectorKeyframeTrack(b + '.position', c.times, k.position), k.orientation && new THREE.QuaternionKeyframeTrack(b + '.quaternion', c.times, k.orientation)].filter(Boolean)));
+}
+for (const [bone, points] of Object.entries(M.hulls)) {
+  const h = new THREE.BufferGeometry(), b = bones.find(x => x.name === bone), o = new THREE.Group();
+  h.setAttribute('position', new THREE.BufferAttribute(floats(points), 3));
+  if (b) { const at = b.getWorldPosition(new THREE.Vector3()); h.translate(-at.x, -at.y, -at.z); }
+  o.add(new THREE.Mesh(h, new THREE.MeshBasicMaterial({ color: 0xff6a2b, transparent: true, opacity: .25, depthWrite: false })),
+    new THREE.LineSegments(new THREE.EdgesGeometry(h, 1), new THREE.LineBasicMaterial({ color: 0xff7a35 })));
+  o.visible = false;
+  (b || thing).add(o); hulls.push(o);
+}
+g.computeBoundingBox();
+const box = g.boundingBox.clone(), middle = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()), across = size.length();
+scene.add(thing);
+
+/* ---- somebody of 1.80 m beside it ---- */
+const him = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [.17, .02], [.16, .8], [.21, 1.1], [.23, 1.42], [.10, 1.52], [.08, 1.56], [.11, 1.66], [.09, 1.76], [0, 1.8]].map(p => new THREE.Vector2(...p)), 24),
+  new THREE.MeshStandardMaterial({ color: 0x55594f, roughness: .9 }));
+him.position.set(box.min.x - .45, box.min.y, middle.z);
+him.visible = false;
+scene.add(him);
+
+/* ---- light, ground, camera ---- */
+const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+document.body.prepend(R.domElement);
+R.domElement.setAttribute('role', 'img');
+R.domElement.setAttribute('aria-label', M.name);
+R.toneMapping = THREE.ACESFilmicToneMapping;
+R.toneMappingExposure = 1.1;
+R.shadowMap.enabled = true;
+scene.background = new THREE.Color(0x3a3e34);
+scene.environment = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), .04).texture;
+scene.environmentIntensity = .75;
+const sun = new THREE.DirectionalLight(0xfff2dc, 2.4), floor = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.ShadowMaterial({ opacity: .35 }));
+sun.castShadow = floor.receiveShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.radius = 5;
+floor.rotation.x = -Math.PI / 2;
+scene.add(sun, sun.target, floor);
+for (const o of [skin, tufts, him]) if (o) o.castShadow = o.receiveShadow = true;
+const camera = new THREE.PerspectiveCamera(30, 1, .01, 100), orbit = new OrbitControls(camera, R.domElement);
+orbit.enableDamping = true;
+orbit.maxPolarAngle = 1.7;
+let dirty = true, reach = null;
+orbit.addEventListener('change', () => { dirty = true; });
+/** Everything shown fits the window: the model, the clip that plays, the person beside it. */
+const TOP = 80, foot = () => $('nav').offsetHeight;                       // what the words and the buttons cover
+function frame() {
+  const all = box.clone();
+  if (reach) all.union(reach);
+  if (him.visible) all.expandByObject(him);
+  const m = all.getCenter(new THREE.Vector3()), d = all.getSize(new THREE.Vector3()).length(), way = camera.position.clone().sub(orbit.target);
+  if (!way.lengthSq() || !frame.done) way.set(.75, .5, 1);
+  frame.done = true;
+  const w = innerWidth, h = innerHeight, free = Math.max(.3, (h - TOP - foot()) / h);
+  camera.setViewOffset(w, h, 0, (foot() - TOP) / 2, w, h);
+  const far = d / 2 / Math.sin(Math.PI / 12) / Math.min(free, camera.aspect) * .92;
+  orbit.target.copy(m);
+  camera.position.copy(m).addScaledVector(way.normalize(), far);
+  Object.assign(camera, { near: far / 100, far: far * 12 }).updateProjectionMatrix();
+  orbit.minDistance = across * .15; orbit.maxDistance = far * 4;
+  sun.target.position.copy(m);
+  sun.position.copy(m).add(new THREE.Vector3(.6, 1.6, .8).multiplyScalar(d * 1.5));
+  Object.assign(sun.shadow.camera, { left: -d, right: d, top: d, bottom: -d, near: .01, far: d * 6 }).updateProjectionMatrix();
+  sun.shadow.normalBias = d * .003;
+  floor.scale.setScalar(d * 5);
+  floor.position.set(m.x, box.min.y - d * .0005, m.z);
+  dirty = true;
+}
+function fit() {
+  R.setPixelRatio(Math.min(devicePixelRatio, 2));
+  R.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  frame();
+}
+addEventListener('resize', fit);
+
+/* ---- buttons ---- */
+const nav = $('nav');
+function button(words, press, on) {
+  const b = document.createElement('button');
+  b.textContent = words;
+  if (on !== undefined) b.setAttribute('aria-pressed', on);
+  b.onclick = () => { press(b); dirty = true; };
+  nav.append(b);
+  return b;
+}
+const toggled = b => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); return on; };
+button(say('Bare shape', 'Forme nue'), b => { const on = toggled(b); skin.material = on ? clay : real; wire.visible = on; if (tufts) tufts.visible = !on; }, false);
+if (hulls.length) button('Collision', b => { const on = toggled(b); for (const h of hulls) h.visible = on; }, false);
+button(say('Person, 1.80 m', 'Personne, 1,80 m'), b => { him.visible = toggled(b); frame(); }, false);
+button(say('Reset view', 'Recentrer'), () => { frame.done = false; frame(); });
+const names = Object.keys(clips), playing = {};
+if (names.length) nav.append(document.createElement('i'));
+for (const n of names) playing[n] = button(n.replaceAll('_', ' '), b => {
+  const on = toggled(b);
+  mixer.stopAllAction();
+  for (const [other, x] of Object.entries(playing)) if (other !== n) x.setAttribute('aria-pressed', false);
+  reach = null;
+  if (on) {
+    const play = mixer.clipAction(clips[n]).reset();
+    if (!M.rig.clips[n].loop) { play.setLoop(THREE.LoopOnce); play.clampWhenFinished = true; }
+    play.play();
+    reach = new THREE.Box3();                                             // the room this movement takes
+    for (let i = 0; i <= 6; i++) { mixer.setTime(clips[n].duration * i / 6 * .999); thing.updateMatrixWorld(true); skin.computeBoundingBox(); reach.union(skin.boundingBox); }
+    mixer.setTime(0);
+    play.reset().play();
+  }
+  frame();
+}, false);
+
+const clock = new THREE.Clock();
+fit();
+R.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), .1);
+  orbit.update();
+  if (Object.values(playing).some(b => b.getAttribute('aria-pressed') === 'true')) { mixer.update(dt); dirty = true; }
+  if (dirty) { dirty = false; R.render(scene, camera); }
+});
+document.documentElement.dataset.ready = 1;
+</script>
+</body>
+</html>

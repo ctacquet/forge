@@ -1,6 +1,6 @@
 # Rules learnt from corrections
 
-One line per correction the person made, written as what to do next time. Read before each new object: `look` and `make` print them.
+One line per correction the person made, written as what to do next time. Read before each new object: `rule` prints them, and so does the first `look` of an object.
 
 - Un animal se fait depuis des planches d'images demandées à Nano Banana 3 (corps, puis tête), jamais de mémoire : suivre ANIMAUX.md (25/12/2026)
 - Le poil d'un animal est fait de bandes découpées sur une peau peinte par les planches, jamais de couches de fourrure (25/12/2026)

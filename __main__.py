@@ -5,12 +5,14 @@
   python <forge> check [name ...]       what is wrong with models (all those of the project's props folder without a name; a .vmdl or .obj path works too)
   python <forge> scene clearing         a place to walk in, from scenes/*.py: ground, grass, light, weather, and the models made before
   python <forge> list                   the recipes and their variants
+  python <forge> help WORD              one topic of the guide (moving, scan, clothes, scenes, animals, settings) or one function (bevel, sweep, mark...)
   python <forge> rule "..."             records a correction for every project (--here: for this one only); without text, prints them all
   python <forge> tripo [yes|no|forget]  whether you use Tripo (optional, paid) for the shapes Forge sbox cannot build; without a word, says what is saved
 
 A variant is <recipe>:<variant>, and <recipe>:all makes the recipe and each of them. With pictures of the real thing in ref/ beside the recipe,
 `look` and `make` also measure the difference and write a brief for a reviewer; --fresh counts the tries from one again.
 --draw also writes .forge/<name>.svg: front, right side and top, hidden edges dashed, with the sizes.
+--page also writes .forge/<name>.html: the model to turn round in a browser, in one file that works offline and can be sent.
 
 The project is the .sbproj around the current folder, or --project FOLDER. --config FILE reads another forge.json.
 --out FOLDER writes `make` there instead of Assets. Pictures: .forge/<name>.png in the project. Exit code 1 when a model has an error.
@@ -40,7 +42,7 @@ TRIPO = {
     None: "Tripo: not asked yet. It is optional: everything else works without it. Ask the person once whether they have a Tripo subscription and want to use it, "
           "then save the answer: `tripo yes` or `tripo no`.",
     "no": "Tripo: no. Do not propose it again. `tripo yes` changes that.",
-    "yes": "Tripo: yes. For a shape Forge sbox cannot build, or when the person asks for it: AGENTS.md, \"A finished model, and Tripo\". Each model costs them credits: say how many first.",
+    "yes": "Tripo: yes. For a shape Forge sbox cannot build, or when the person asks for it: `help scan`. Each model costs them credits: say how many first.",
 }
 
 
@@ -65,7 +67,7 @@ def blender():
     sys.exit("no Blender: set BLENDER to blender.exe, or pip install bpy")
 
 
-def build(project, name, full, assets, fresh=False, draw=False):
+def build(project, name, full, assets, fresh=False, draw=False, page=False):
     from PIL import Image
 
     import numpy as np
@@ -98,7 +100,8 @@ def build(project, name, full, assets, fresh=False, draw=False):
             print(f"FAIL {key}: {did['failed']}")
             return True
         with np.load(Path(views) / "solids.npz") as z:
-            solids = [(n, on, z[str(i)]) for i, (n, on, *_) in enumerate(did["solids"])]
+            triangles = [z[str(i)] for i in range(len(did["solids"]))]
+        solids = [(n, on, t) for (n, on, *_), t in zip(did["solids"], triangles)]
         shots = []
         for i in range(6):
             with Image.open(Path(views) / f"{i}.png") as im:
@@ -122,9 +125,16 @@ def build(project, name, full, assets, fresh=False, draw=False):
         for line in compare.review(project, key, stem, out / f"{key}.obj", renders, picture, full, fresh):
             print(f"     {line}")
     maps = f", maps {did['pixels']} px" if full else ""
+    if page:
+        import page as pages
+        about = ast.get_docstring(ast.parse(source.read_text(encoding="utf-8"))) or ""
+        file = project.work / f"{key}.html"
+        weight = pages.write(file, key, about.partition("\n")[0], out, full, triangles, did["paints"], did["loops"])
     print(f"     shape {did['shape']} s, all {did['seconds']} s, {did['buried']} buried faces dropped{maps}\n     picture: {picture}")
     for line in films:
         print(f"     {line}")
+    if page:
+        print(f"     page: {file} ({weight / 1e6:.1f} MB)")
     if draw:
         print(f"     drawing: {project.work / key}.svg")
     return bad
@@ -139,7 +149,6 @@ def moving(project, key, clips, views):
         film = project.work / f"{key}_{name}.gif"
         shots[0].save(film, save_all=True, append_images=shots[1:], duration=round(seconds * 1000 / len(shots)), loop=0)
         lines.append([shots[round(i * (len(shots) - 1) / 5)] for i in range(6)])
-        said.append(f"clip {name}, {seconds:g} s: {film}")
     if lines:
         w, h = lines[0][0].size
         whole = Image.new("RGB", (w * 6, h * len(lines)))
@@ -147,7 +156,7 @@ def moving(project, key, clips, views):
             for x, s in enumerate(row):
                 whole.paste(s, (x * w, y * h))
         whole.save(project.work / f"{key}_clips.png")
-        said.append(f"all clips: {project.work / f'{key}_clips.png'}")
+        said.append(f"clips: {project.work / f'{key}_clips.png'} (each one's film: {key}_CLIP.gif beside it): " + ", ".join(f"{name} {seconds:g} s" for name, seconds in clips))
     return said
 
 
@@ -202,14 +211,19 @@ def check(project, names):
 
 def main(args):
     ap = argparse.ArgumentParser(prog="forge", usage=__doc__)
-    ap.add_argument("order", choices=("look", "make", "scene", "check", "list", "rule", "tripo"))
+    ap.add_argument("order", choices=("look", "make", "scene", "check", "list", "help", "rule", "tripo"))
     ap.add_argument("names", nargs="*")
     for option in ("--project", "--config", "--out"):
         ap.add_argument(option)
     ap.add_argument("--fresh", action="store_true")
     ap.add_argument("--draw", action="store_true")
+    ap.add_argument("--page", action="store_true")
     ap.add_argument("--here", action="store_true")
     a = ap.parse_intermixed_args(args)
+    if a.order == "help":
+        import words
+        print("\n\n".join(words.explain(w) for w in a.names or [""]))
+        return False
     project = Project(a.project, a.config) if a.project else Project.find(Path.cwd(), a.config)
     if a.order == "list":
         for name, path in project.recipes().items():
@@ -253,14 +267,17 @@ def main(args):
     else:
         sys.exit("no s&box project here: use --project or --out")
     rules = project.rules()
-    if rules:
+    seen = all((project.work / f"{project.prefix}{n.removesuffix(':all').replace(':', '_')}.png").exists() for n in a.names) and not a.fresh
+    if rules and seen:                                      # an AI pays again for each line it has already read
+        print(f"{len(rules)} rules learnt from corrections, to respect: `rule` prints them")
+    elif rules:
         print("rules learnt from corrections, to respect:\n" + "\n".join(rules))
     bad, made = False, {}
     for n in a.names:
         recipe, _, which = n.partition(":")
         every = [recipe, *(f"{recipe}:{v}" for v in getattr(project.recipe(recipe)[1], "VARIANTS", {}))] if which == "all" else [n]
         for one in every:
-            bad |= build(project, one, a.order == "make", assets, a.fresh, a.draw)
+            bad |= build(project, one, a.order == "make", assets, a.fresh, a.draw, a.page)
             made.setdefault(recipe, []).append(project.prefix + one.replace(":", "_"))
     for recipe, keys in made.items():
         if len(keys) > 1:

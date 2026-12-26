@@ -19,10 +19,12 @@ python ../forge look jerrycan            forme et contrôles, sans textures : en
 python ../forge make jerrycan            tout, dans Assets/models/props/jerrycan/ : 1 à 3 min
 python ../forge make jerrycan:rusty      une variante (jerrycan_rusty) ; jerrycan:all : la recette et toutes ses variantes
 python ../forge look jerrycan --draw     en plus, un plan coté : .forge/jerrycan.svg
+python ../forge make jerrycan --page     en plus, une page web : .forge/jerrycan.html
 python ../forge make jerrycan --out X    la même chose dans le dossier X
 python ../forge check                    contrôle les modèles du projet, sans Blender
 python ../forge check jerrycan a.obj     contrôle ceux-là
 python ../forge list                     les recettes et leurs variantes
+python ../forge help bevel               une fonction, ou un sujet du guide : moving, scan, clothes, scenes, animals, settings
 python ../forge rule "..."               note une correction, relue avant chaque objet ; sans texte, les affiche
 python ../forge tripo                    Tripo est-il utilisé ici ? tripo yes, tripo no ou tripo forget : enregistre le choix
 ```
@@ -30,9 +32,11 @@ python ../forge tripo                    Tripo est-il utilisé ici ? tripo yes, 
 D'ailleurs : `--project <dossier du .sbproj>`.
 Images dans `.forge/<nom>.png` du projet (ignoré par git) : deux vues, l'objet à côté d'un joueur de 1,8 m avec sa collision en orange, deux gros plans là où il y a le plus de détails, et la forme nue avec ses arêtes. Toujours les ouvrir : les contrôles ne jugent pas la beauté. Plusieurs variantes à la fois donnent aussi une planche `<nom>_variants.png`.
 
+`--page` range l'objet dans un seul fichier `.forge/<nom>.html`, d'un à quelques Mo : il s'ouvre dans un navigateur, sans connexion, et s'envoie à quelqu'un qui n'a ni Blender ni s&box. On y tourne l'objet, on voit sa forme nue, sa collision, une personne de 1,80 m à côté, et on joue ses mouvements. Avec `look`, l'objet n'a que des couleurs unies ; avec `make`, ses textures. Un vêtement y est montré seul, sans corps ni gestes : ceux-là appartiennent au jeu.
+
 ## Demander un objet à une IA
 
-L'IA lit `AGENTS.md`, puis pose cinq questions au plus, avec une réponse proposée à chaque fois. Une demande qui dit déjà tout va plus vite. À copier, en changeant l'objet :
+L'IA lit `AGENTS.md`, puis demande le reste au besoin avec `help` (les sujets sont dans `guide/`) : elle dépense ainsi moins de tokens. Elle pose cinq questions au plus, avec une réponse proposée à chaque fois. Une demande qui dit déjà tout va plus vite. À copier, en changeant l'objet :
 
 > Avec Forge sbox, fais une caisse de munitions de l'armée, années 60, 30 × 15 × 19 cm. Métal vert, peinture usée aux coins, un peu de rouille en bas. Couvercle à charnière, poignée dessus, « CAL .50 » au pochoir sur le côté.
 
@@ -209,7 +213,7 @@ Il lit le `.obj` seul : il ne sait pas ce que la matière cache, ni ce que s&box
 
 ## Fichiers
 
-`kit.py` formes, `sketch.py` croquis, `blend.py` fondus, `gaps.py` distances exactes, `drawing.py` plan coté, `looks.py` matières, `scan.py` modèles tout faits, `marks.py` marquages, `pack.py` dépliage, cuisson et fichiers s&box, `sheet.py` images, `build.py` ce qui tourne dans Blender, `rig.py` os et clips, `dmx.py` et `graph.py` leurs fichiers, `motion.py` leurs images, `flesh.py` corps sculptés, `views.py` peau peinte par des images, `hair.py` poils découpés, `beast.py` gestes d'un quadrupède, `scene.py` lieux (essai), `audit.py` contrôles (sans Blender), `compare.py` comparaison aux références (sans Blender), `common.py` projet et réglages, `templates/` textes des `.vmdl` et `.vmat`, `recipes/` les exemples (`chest` s'ouvre, `boar` est un sanglier qui marche, court, charge et meurt, `water_pump` montre croquis, fondus, `sweep`, `scatter` et `swing_clear`).
+`kit.py` formes, `sketch.py` croquis, `blend.py` fondus, `gaps.py` distances exactes, `drawing.py` plan coté, `looks.py` matières, `scan.py` modèles tout faits, `marks.py` marquages, `pack.py` dépliage, cuisson et fichiers s&box, `sheet.py` images, `build.py` ce qui tourne dans Blender, `rig.py` os et clips, `dmx.py` et `graph.py` leurs fichiers, `motion.py` leurs images, `flesh.py` corps sculptés, `views.py` peau peinte par des images, `hair.py` poils découpés, `beast.py` gestes d'un quadrupède, `scene.py` lieux (essai), `audit.py` contrôles (sans Blender), `compare.py` comparaison aux références (sans Blender), `common.py` projet et réglages, `words.py` la commande `help`, `guide/` ses sujets, `page.py` et `web/` la page web (avec [three.js](https://threejs.org), licence MIT, texte à côté), `templates/` textes des `.vmdl` et `.vmat`, `recipes/` les exemples (`chest` s'ouvre, `boar` est un sanglier qui marche, court, charge et meurt, `water_pump` montre croquis, fondus, `sweep`, `scatter` et `swing_clear`).
 Tests : `python tests/test_forge.py` et `python tests/test_rig.py`, sans Blender ; `python tests/test_shapes.py`, qui lance Blender lui-même.
 
 ## Vu dans s&box
@@ -227,6 +231,7 @@ s&box ne signale pas un nom de réglage faux dans un `.vmat` : il compile, et la
 
 La façon de travailler (recette courte, contrôles expliqués en mots, aperçu rapide) vient de [Bob](https://github.com/Bndrwe/bob), sous licence MIT ; Forge sbox est écrit à part, en Python pour Blender.
 Le 25/12/2026, les nouveautés de Bob 1.3 utiles à un objet fixe ont été réécrites ici : croquis, fondus, découpes groupées, contrôles de jeu, `scatter`, `load`, plan coté. Laissés de côté : les formats STEP, USDZ et autres (s&box lit le `.obj`), les squelettes en FBX (Forge écrit les siens en DMX). Le dépliage de Bob existait déjà.
+Le 26/12/2026, deux idées de Bob 1.3.1, réécrites ici : l'objet en une page web, et une aide par mot pour que l'IA lise moins.
 
 ## Licence
 
