@@ -5,10 +5,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 # file: {class: how a recipe reaches it}
-CODE = {"kit.py": {"Kit": "f.", "Solid": "solid."}, "sketch.py": {"Sketch": "sketch."}, "person.py": {"Person": "person."}, "beast.py": {"Beast": "animal."},
+CODE = {"kit.py": {"Kit": "f.", "Solid": "solid."}, "sketch.py": {"Sketch": "sketch."}, "person.py": {"Person": "person."}, "beast.py": {"Beast": "animal."}, "creature.py": {"Creature": "creature."},
         "scene.py": {"Scene": "s."}}
 INNER = {"bm", "leaks", "repair", "volume", "area", "filled", "limits", "arm", "posed", "zone", "stand", "step", "surface", "tumble", "gait",
-         "id", "part", "teeth", "fill", "earth", "renewed", "weather", "text", "write"}      # not for recipes; `part` of a scene only
+         "id", "part", "teeth", "fill", "earth", "renewed", "weather", "text", "write", "played"}      # not for recipes; `part` of a scene only
+ONLY = {"Creature": {"bone", "leg", "arm", "tail", "wheel", "piston", "part", "hull", "long", "hang", "idle", "walk", "run", "gait", "jump", "act", "attack", "death", "play", "moves"}}      # what a recipe uses of it
 
 
 def topics():
@@ -23,7 +24,7 @@ def functions():
             if not isinstance(c, ast.ClassDef) or c.name not in classes:
                 continue
             for d in c.body:
-                if not isinstance(d, ast.FunctionDef) or d.name[0] == "_" or d.name in INNER and (c.name, d.name) != ("Kit", "part"):
+                if not isinstance(d, ast.FunctionDef) or d.name[0] == "_" or (d.name not in ONLY[c.name] if c.name in ONLY else d.name in INNER and (c.name, d.name) != ("Kit", "part")):
                     continue
                 d.args.args = d.args.args[1:]
                 said = " ".join((ast.get_docstring(d) or "").split())

@@ -99,10 +99,9 @@ def build(source, key, folder, material, full, assets, views, values, how, seed,
     moves = k.rig.problems(pack.points(ob), links) if links else ([], [])
     if k.wearer:
         sheet.dressed(k)
-    if links:
-        motion.film(ob, k, links, views, full)
+    seen = motion.film(ob, k, links, views, full) if links else []
     sheet.render(ob, k, views, 24 if full else 8, flats, how.get("CLOSE"), sheet.CELL if full else sheet.DRAFT)
-    return dict(shape=round(shape, 1), seconds=round(time.time() - t), buried=buried, solids=said, paints=[p["colour"] or looks.LOOKS.get(p["look"], ("96968f",))[0] for p in k.parts], moves=moves, clips=[(c.name, c.seconds) for c in k.rig.clips.values()], loops=[c.name for c in k.rig.clips.values() if c.loop], marks=stamps, used=float(pack.spread(ob)), pixels=pixels if full else 0)
+    return dict(shape=round(shape, 1), seconds=round(time.time() - t), buried=buried, solids=said, paints=[p["colour"] or looks.LOOKS.get(p["look"], ("96968f",))[0] for p in k.parts], moves=moves, clips=[(c.name, c.seconds) for c in seen], loops=[c.name for c in k.rig.clips.values() if c.loop], marks=stamps, used=float(pack.spread(ob)), pixels=pixels if full else 0)
 
 
 if __name__ == "__main__":

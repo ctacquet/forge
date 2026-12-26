@@ -14,6 +14,7 @@ from mathutils import Matrix, Vector, noise
 
 import beast
 import blend
+import creature
 import flesh
 import gaps
 import marks
@@ -1042,6 +1043,12 @@ class Kit:
         if s.leaks():
             raise RecipeError(f"{name}: {s.leaks()} edges stay open: a cut goes along the edge of a zone, move it a little")
         return s
+
+    def creature(self, body, tip=None, machine=True):
+        """A character that is not the s&box human, with any skeleton: creature.py. body: the place of its first bone, between the hips. machine: stiff
+        parts that turn on each other (a robot), or, when False, a skin that bends (an alien). Then its bones: leg, arm, tail, wheel, piston, bone;
+        its shape: part, hull; its movements: moves, or idle, walk, run, jump, attack, act, death, play."""
+        return creature.Creature(self, body, tip, machine)
 
     def _plays(self, *clips):
         for c in clips:

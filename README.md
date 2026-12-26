@@ -2,7 +2,7 @@
 
 Une recette de 20 à 50 lignes donne tout ce que s&box attend : forme, textures peintes et usées, vrai métal, creux ombrés, relief, collision, versions de loin, `.vmdl` et `.vmat`.
 Elle se construit dans Blender et marche pour n'importe quel projet s&box.
-Pour les objets fixes, ceux dont des pièces bougent (coffre, porte, levier), et les animaux, animés par AnimGraph 2. Un animal part toujours d'images : [ANIMAUX.md](ANIMAUX.md) donne la méthode et les demandes à faire à Nano Banana 3. Une statue ou un rocher : partir d'un modèle tout fait, voir « Un modèle tout fait, et Tripo ».
+Pour les objets fixes, ceux dont des pièces bougent (coffre, porte, levier), les animaux, et les personnages au squelette libre (robot, machine à six pattes, engin à roues), animés par AnimGraph 2. Un animal part toujours d'images : [ANIMAUX.md](ANIMAUX.md) donne la méthode et les demandes à faire à Nano Banana 3. Une statue ou un rocher : partir d'un modèle tout fait, voir « Un modèle tout fait, et Tripo ».
 
 ## Installer
 
@@ -24,7 +24,7 @@ python ../forge make jerrycan --out X    la même chose dans le dossier X
 python ../forge check                    contrôle les modèles du projet, sans Blender
 python ../forge check jerrycan a.obj     contrôle ceux-là
 python ../forge list                     les recettes et leurs variantes
-python ../forge help bevel               une fonction, ou un sujet du guide : moving, scan, clothes, scenes, animals, settings
+python ../forge help bevel               une fonction, ou un sujet du guide : moving, scan, characters, clothes, scenes, animals, settings
 python ../forge rule "..."               note une correction, relue avant chaque objet ; sans texte, les affiche
 python ../forge tripo                    Tripo est-il utilisé ici ? tripo yes, tripo no ou tripo forget : enregistre le choix
 ```
@@ -181,6 +181,27 @@ Le corps reste celui de s&box, lu dans le jeu installé (trouvé tout seul par S
 - **`b.gesture("wave", 2.4, [(0, {}), (.5, dict(right=(.2, -.3, 1.64), right_fist=0)), ...])`** : des poses à des instants, la main va à une place en mètres, le coude se plie seul, `right_index=-.2` tend l'index d'un poing fermé. Joué sur le haut du corps par `b_wave`, pendant que les jambes marchent. `Parameters.Trigger("b_wave")` le joue une fois, `Set(..., true)` le répète.
 - Fichiers en plus : `.clothing`, `.prefab` (l'humain habillé) et `.ag` (ses gestes par-dessus son graphe).
 
+## Un personnage au squelette libre
+
+Un robot, une machine à six pattes, un engin à roues : on dit où sont ses articulations, on accroche des pièces à ses os, et Forge calcule ses mouvements. Exemples complets : `recipes/robot.py` (deux jambes) et `recipes/crawler.py` (six pattes et un bras).
+
+```python
+c = f.creature((0, 0, .98))                                  # la place de l'os du corps, en mètres, x vers l'avant
+c.bone("chest", (0, 0, 1.12), tip=(0, 0, 1.5))
+c.bone("head", (0, 0, 1.62), "chest", tip=(0, 0, 1.85))
+c.leg("leg", [(0, .14, .95), (.05, .16, .52), (-.05, .16, .12), (0, .16, 0)], toe=.18, heel=.1)      # hanche, genou, cheville, semelle
+c.arm("arm", [(0, .28, 1.45), (-.04, .36, 1.15), (.06, .38, .88), (.08, .38, .72)])
+c.part(cuisse, "paint", "c98a1b", bone="leg_1")              # dite à gauche, faite des deux côtés
+c.act("greet", 2, [(0, {}), (.5, dict(arm_r=(.15, -.45, 1.75))), (2, {})])      # un geste à soi : la main va à cette place
+c.moves(walk=1.25, run=3.4)                                  # repos, marche et course dans quatre directions, saut, coup, deux chutes
+```
+
+- Autant de jambes et d'articulations que voulu, `wheel` pour une roue, `tail` pour une antenne ou une queue, `piston` pour un vérin qui suit ses deux bouts.
+- Les pieds sont posés d'abord, les jambes suivent : à la vitesse prévue, un pied posé ne glisse pas. Les chutes sont calculées avec le poids des pièces, sur un sol plat.
+- En plus des fichiers habituels : `<nom>_player.prefab`, un joueur prêt à poser. Le `PlayerController` de s&box le fait marcher, courir, sauter et regarder. Dans une scène Forge : `s.player(0, 0, body="robot")`.
+- Dans le jeu : `Parameters.Trigger( "b_attack" )`, `"b_greet"` ou tout autre geste, `Set( "b_dead", true )` et `"b_dead_run"` pour les chutes.
+- Le détail : `python ../forge help characters`. Une créature vivante part d'images, comme les animaux.
+
 ## Un lieu à parcourir
 
 `python ../forge scene clearing` écrit une scène s&box complète depuis `scenes/clearing.py` (les siennes vont dans `forge/scenes/` du projet) : sol et collines, herbe, ciel, soleil, brume, pluie, objets posés sur le sol et joueur habillé. Faire les objets avec `make` d'abord.
@@ -214,8 +235,8 @@ Il lit le `.obj` seul : il ne sait pas ce que la matière cache, ni ce que s&box
 
 ## Fichiers
 
-`kit.py` formes, `sketch.py` croquis, `blend.py` fondus, `gaps.py` distances exactes, `drawing.py` plan coté, `looks.py` matières, `scan.py` modèles tout faits, `slivers.py` éclats trop fins pour un pixel, `marks.py` marquages, `pack.py` dépliage, cuisson et fichiers s&box, `sheet.py` images, `build.py` ce qui tourne dans Blender, `rig.py` os et clips, `dmx.py` et `graph.py` leurs fichiers, `motion.py` leurs images, `flesh.py` corps sculptés, `views.py` peau peinte par des images, `hair.py` poils découpés, `beast.py` gestes d'un quadrupède, `scene.py` lieux (essai), `audit.py` contrôles (sans Blender), `compare.py` comparaison aux références (sans Blender), `common.py` projet et réglages, `words.py` la commande `help`, `guide/` ses sujets, `page.py` et `web/` la page web (avec [three.js](https://threejs.org), licence MIT, texte à côté), `templates/` textes des `.vmdl` et `.vmat`, `recipes/` les exemples (`chest` s'ouvre, `boar` est un sanglier qui marche, court, charge et meurt, `water_pump` montre croquis, fondus, `sweep`, `scatter` et `swing_clear`).
-Tests : `python tests/test_forge.py` et `python tests/test_rig.py`, sans Blender ; `python tests/test_shapes.py`, qui lance Blender lui-même.
+`kit.py` formes, `sketch.py` croquis, `blend.py` fondus, `gaps.py` distances exactes, `drawing.py` plan coté, `looks.py` matières, `scan.py` modèles tout faits, `slivers.py` éclats trop fins pour un pixel, `marks.py` marquages, `pack.py` dépliage, cuisson et fichiers s&box, `sheet.py` images, `build.py` ce qui tourne dans Blender, `rig.py` os et clips, `dmx.py` et `graph.py` leurs fichiers, `motion.py` leurs images, `flesh.py` corps sculptés, `views.py` peau peinte par des images, `hair.py` poils découpés, `beast.py` gestes d'un quadrupède, `creature.py` personnages au squelette libre, `fall.py` chutes, `scene.py` lieux (essai), `audit.py` contrôles (sans Blender), `compare.py` comparaison aux références (sans Blender), `common.py` projet et réglages, `words.py` la commande `help`, `guide/` ses sujets, `page.py` et `web/` la page web (avec [three.js](https://threejs.org), licence MIT, texte à côté), `templates/` textes des `.vmdl` et `.vmat`, `recipes/` les exemples (`chest` s'ouvre, `boar` est un sanglier qui marche, court, charge et meurt, `water_pump` montre croquis, fondus, `sweep`, `scatter` et `swing_clear`).
+Tests : `python tests/test_forge.py`, `test_rig.py`, `test_scene.py` et `test_creature.py`, sans Blender ; `python tests/test_shapes.py`, qui lance Blender lui-même.
 
 ## Vu dans s&box
 

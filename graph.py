@@ -4,6 +4,7 @@ Same shape as the files s&box ships (addons/sandbox/Assets/weapons, December 202
 """
 import json
 import math
+import re
 import uuid
 
 KV3 = "<!-- kv3 encoding:text:version{e21c7f3c-8a33-41c5-9977-a76d3a32aa0d} format:generic:version{7412167c-06e9-4698-aff2-e63eb59037e7} -->\n"
@@ -12,8 +13,11 @@ INCH = 39.37
 SPACE = uuid.UUID("8a8f8c9e-5f0b-4a53-9d57-2f6c1b0e7a11")
 
 
-def skeleton(source):
-    return KV3 + f'{{\n\t_class = "CSkeletonDocument"\n\tm_sourceFilename = "{source}"\n\tm_flGlobalScale = 1.0\n}}\n'
+def skeleton(source, masks=None, names=()):
+    """masks: {name: the bones it holds}, for what plays over a part of the body only; names: all the bones."""
+    said = "".join(f'\t\t{{\n\t\t\tm_ID = "{m}"\n\t\t\tm_primaryWeightList = \n\t\t\t{{\n\t\t\t\tm_boneIDs = [ {", ".join(chr(34) + n + chr(34) for n in names)} ]\n'
+                   f'\t\t\t\tm_weights = [ {", ".join("1" if n in own else "0" for n in names)} ]\n\t\t\t\tm_defaultFloatChannelWeight = 1\n\t\t\t}}\n\t\t}},\n' for m, own in (masks or {}).items())
+    return KV3 + f'{{\n\t_class = "CSkeletonDocument"\n\tm_sourceFilename = "{source}"\n\tm_flGlobalScale = 1.0\n' + (f"\tm_boneMaskSetDefinitions = \n\t[\n{said}\t]\n" if said else "") + "}\n"
 
 
 def animation(source, skel):
@@ -94,6 +98,21 @@ class Graph:
         return [asked, self.node("Blend1DNode", Parameter=self.out(asked, "Value"), Loop=True,
                                  Points=[{"Name": name, "Value": value, "Graph": self.result(self.plays(clip, True, fast))} for name, clip, value, fast in points])]
 
+    def number(self, parameter, y=0):
+        return self.node("FloatParameterNode", -340, y, ParameterIdentifier=parameter["Identifier"], ParameterName=parameter["Name"])
+
+    def roams(self, ahead, right, points):
+        """As `blends`, by two numbers: points are (name, clip, (speed ahead, speed to the right), how fast it plays)."""
+        x, y = self.number(ahead), self.number(right, 80)
+        return [x, y, self.node("Blend2DNode", X=self.out(x, "Value"), Y=self.out(y, "Value"), Loop=True,
+                                Points=[{"Name": name, "Position": f"{a:.1f},{b:.1f}", "Graph": self.result(self.plays(clip, True, fast)), "Input": NONE} for name, clip, (a, b), fast in points])]
+
+    def looks(self, pose, bones, yaw, pitch, weight):
+        """The head turned where the player looks; bones: the head first, then what helps it."""
+        said = [self.number(p, 300 + 80 * i) for i, p in enumerate((yaw, pitch, weight))]
+        return [*said, self.node("LookAtNode", 170, 0, Input=self.out(pose), Yaw=self.out(said[0], "Value"), Pitch=self.out(said[1], "Value"), Weight=self.out(said[2], "Value"),
+                                 ReferenceBone=bones[0], ReferenceAngles="0,0,0", Bones=[{"Bone": b, "Weight": w} for b, w in zip(bones, (.65, .35) if len(bones) > 1 else (1,))], YawLimit=80, PitchLimit=45)]
+
     def machine(self, states, ways):
         """Starts in the first state."""
         names = [s["Name"] for s in states]
@@ -142,6 +161,54 @@ def paces(ways, step=1.45):
     return out
 
 
+def roaming(g, said, clips):
+    """The graph of creature.py. said: goes, [(clip, (metres per second ahead, to the left))], the first one standing; air: a clip or None; acts:
+    [(parameter, clip, the bones it takes or None for the whole body)]; deaths: [(parameter, clip)]; look: the bones that turn to where it looks."""
+    still, *ways = said["goes"]
+    lines = {}                                               # by direction: clips of the same one take over from each other as it speeds up
+    for name, v in ways:
+        lines.setdefault(round(math.degrees(math.atan2(v[1], v[0]))), []).append((name, math.hypot(*v)))
+    points = [(still[0], clips[still[0]][0], (0, 0), 1.0)]
+    for way, some in lines.items():
+        a = math.radians(way)
+        points += [(name, clips[name][0], (pace * fast * INCH * math.cos(a), -pace * fast * INCH * math.sin(a)), round(fast, 3)) for name, pace, fast in paces(some)]
+    if len(lines) > 2:
+        move = g.roams(g.boolean("move_x", "Float", least=-1000, most=1000), g.boolean("move_y", "Float", least=-1000, most=1000), points)
+    else:
+        move = g.blends(g.boolean("move_groundspeed", "Float", most=1000), [(n, c, round(v[0], 1), f) for n, c, v, f in points if v[0] >= 0])
+    if said["look"]:
+        yaw, pitch = (g.boolean(p, "Float", least=-180, most=180) for p in ("aim_head_yaw", "aim_head_pitch"))
+        move += g.looks(move[-1], said["look"], yaw, pitch, g.boolean("aim_head_weight", "Float"))
+    states, leads = [g.state("Move", move, 0, 0)], []
+    ends = [(f"Dead{i}" if i else "Dead", clip, g.boolean(asked)) for i, (asked, clip) in enumerate(said["deaths"])]
+    wholes = [(f"Act {clip}", clip, g.boolean(asked)) for asked, clip, bones in said["acts"] if not bones]
+    overs = [(clip, g.boolean(asked)) for asked, clip, bones in said["acts"] if bones]
+    others = ["Move"]
+    if said["air"]:
+        ground = g.boolean("b_grounded", yes=True)
+        states.append(g.state("Air", g.plays(clips[said["air"]][0], True), 340, -140))
+        leads += [g.when("Move", "Air", ground, False, .12), g.when("Air", "Move", ground, True, .15)]
+        others.append("Air")
+    for i, (title, clip, asked) in enumerate(wholes):
+        states.append(g.state(title, g.plays(clips[clip][0]), 340, 140 * i))
+        leads += [g.when("Move", title, asked, seconds=.1), g.ends(title, "Move")]
+        others.append(title)
+    for i, (title, clip, asked) in enumerate(ends):
+        states.append(g.state(title, g.plays(clips[clip][0]), 680, 140 * i))
+        leads = [g.when(o, title, asked, seconds=.1) for o in others] + leads + [g.when(title, "Move", asked, False, .4)]
+    base = g.machine(states, leads)
+    if not overs:
+        return g.text(base)
+    # what plays over the walk; it stops at once for a fall
+    states, leads = [g.state("None", None, 0, 0)], []
+    for i, (clip, asked) in enumerate(overs):
+        states.append(g.state(clip, g.plays(clips[clip][0]), 340, 140 * i, f"only_{clip}"))
+        leads += [g.when(clip, "None", dead, seconds=.05) for _, _, dead in ends] + [g.when("None", clip, asked, seconds=.1), g.ends(clip, "None")]
+    machine = g.machine(states, leads)
+    layer = g.node("StateMachineLayerNode", 0, 200, StateMachine=g.out(machine), BlendMode="Overlay", IsSynchronized=False, IgnoreEvents=False)
+    return g.text(base, machine, layer, g.node("LayerBlendNode", 170, 0, Base=g.out(base), Layers=[g.out(layer, "Layer")], OnlySampleBaseRootMotion=True))
+
+
 def written(said, model, skel, clips):
     """The .ag of what a recipe asks. said: ("play", clip) or ("toggle", parameter, clip when it turns true, clip when it turns false),
     or ("gestures", [(parameter, clip)]) over the graph of the human,
@@ -164,6 +231,8 @@ def written(said, model, skel, clips):
             states.append(g.state("Attack", g.plays(clips[attack][0]), 340, 0))
             leads += [g.when("Move", "Attack", asked, seconds=.1), g.ends("Attack", "Move")] + [g.when("Attack", title, dead) for _, title, dead in ends]
         return g.text(g.machine(states, leads))
+    if said[0] == "creature":
+        return roaming(g, said[1], clips)
     if said[0] == "gestures":
         asked = [g.boolean(p) for p, _ in said[1]]
         human = human_controls(g)
@@ -202,6 +271,37 @@ def worn(name, model, human, ag):
             "BoneMergeTarget": {"_type": "component", "component_id": id("renderer"), "go": id("object"), "component_type": "SkinnedModelRenderer"}}
     return json.dumps({"RootObject": thing("object", name, drawn, children=[thing("garment", name, over)]), "ResourceVersion": 2, "ShowInMenu": False, "MenuPath": None,
                        "MenuIcon": None, "DontBreakAsTemplate": False, "__references": [], "__version": 2}, indent=2) + "\n"
+
+
+def player(root, name, model, ag, size, speeds):
+    """The prefab of a player whose body is this model: the PlayerController of s&box moves it and says to its graph how it goes. root: templates/player.json;
+    size: (its width, its height) in metres; speeds: of its walk and its run, in metres per second."""
+    def id(what):
+        return str(uuid.uuid5(SPACE, f"{model} player {what}"))
+    text = json.dumps(root)
+    for old in dict.fromkeys(re.findall(r'"__guid": "([^"]+)"', text)):
+        text = text.replace(old, id(old))
+    root = json.loads(text)
+    wide, high = size[0] * INCH, size[1] * INCH
+    parts = {c["__type"].split(".")[-1]: c for o in (root, *root["Children"]) for c in o["Components"]}
+    root["Components"] = [c for c in root["Components"] if c["__type"] != "Sandbox.Dresser"]
+    root["Name"] = name
+    parts["PlayerController"].update(BodyHeight=round(high, 1), BodyRadius=round(wide / 2, 1), DuckedHeight=round(high * .6, 1), EyeDistanceFromTop=round(high * .1, 1), WalkSpeed=round(speeds[0] * INCH),
+                                     RunSpeed=round(speeds[1] * INCH), DuckedSpeed=round(speeds[0] * INCH * .5), CameraOffset=f"{high * 2.2 + wide:.0f},0,{high * .15:.0f}")
+    parts["Rigidbody"]["MassCenterOverride"] = f"0,0,{high / 2:.0f}"
+    body = parts["SkinnedModelRenderer"]
+    for k in ("AnimationGraph", "BodyGroups"):
+        body.pop(k, None)
+    body.update(Model=model, Animation={"Graph": ag})
+    r = wide / 2 * .707
+    parts["CapsuleCollider"].update(Radius=round(r, 1), Start=f"0,0,{max(high - r, r):.1f}", End=f"0,0,{max(high / 2, r):.1f}")
+    parts["BoxCollider"].update(Center=f"0,0,{high / 4:.1f}", Scale=f"{wide / 2:.1f},{wide / 2:.1f},{high / 2:.1f}")
+    return root
+
+
+def packed(root):
+    """An object as the text of a prefab."""
+    return json.dumps({"RootObject": root, "ResourceVersion": 2, "ShowInMenu": False, "MenuPath": None, "MenuIcon": None, "DontBreakAsTemplate": False, "__references": [], "__version": 2}, indent=2) + "\n"
 
 
 def prefab(name, model, ag):

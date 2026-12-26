@@ -8,13 +8,14 @@ This page is enough for an object built from parts (crate, can, barrel, furnitur
 |---|---|
 | `moving` | a lid, a door, a lever: parts that move, played by AnimGraph 2 |
 | `scan` | a statue, a rock, a trophy: a finished model from elsewhere made into a prop, and Tripo (optional, paid) |
+| `characters` | a robot or a creature with its own skeleton: any number of legs, arms, wheels; walks, runs, falls, playable |
 | `clothes` | a garment or a gesture for the s&box human |
 | `scenes` | a whole place to walk in |
 | `animals` | a four-legged animal, only from generated pictures |
 | `settings` | `forge.json`: folder, prefix, your own shader |
 | `bevel`, `sweep`, `mark`... | one function: its arguments and what it does. Ask this rather than reading the code |
 
-It does not make human characters or held weapons: say so rather than trying. `README.md` is the same in French, for people: no need to read it.
+It does not make human bodies (only clothes and gestures for the one of s&box) or held weapons: say so rather than trying. `README.md` is the same in French, for people: no need to read it.
 
 ## Install
 
@@ -119,7 +120,7 @@ def make(f, colour="4a5238"):
 - Real objects are made of parts: seams, rims, bolts, hinges, battens. Model those, and leave the grain and scratches to the textures.
 - Boards and bags are never identical: use `f.random` for differences of a millimetre or two.
 - Two surfaces in the same plane flicker: move one by a millimetre.
-- Before starting, read the one example nearest to your object, not all of them, in `recipes/`: `weapon_crate.py` (boards and `PARTS`), `jerrycan.py` (sheet metal), `water_pump.py` (joined shapes, sketches), `barrel.py` (ready-made shapes), `sandbag_wall.py`, `chest.py` (opens).
+- Before starting, read the one example nearest to your object, not all of them, in `recipes/`: `weapon_crate.py` (boards and `PARTS`), `jerrycan.py` (sheet metal), `water_pump.py` (joined shapes, sketches), `barrel.py` (ready-made shapes), `sandbag_wall.py`, `chest.py` (opens), `robot.py` and `crawler.py` (characters).
 
 ## Errors
 
