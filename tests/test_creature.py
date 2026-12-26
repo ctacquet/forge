@@ -11,8 +11,10 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 import numpy as np  # noqa: E402
 
 import creature  # noqa: E402
+import fall  # noqa: E402
 import graph  # noqa: E402
 import rig  # noqa: E402
+from beast import Said  # noqa: E402
 from test_rig import links  # noqa: E402
 
 
@@ -42,6 +44,16 @@ def roller():
     c.wheel("big", (-.2, .25, .2), .2)
     c.wheel("small", (.25, .2, .1), .1)
     return c
+
+
+def mixed(own, one, two):
+    """The pose half way between two."""
+    out = {}
+    for bone in own.names[1:]:
+        (a, m), (b, n) = (p.get(bone, ((0, 0, 0), (0, 0, 0))) for p in (one, two))
+        a, b = (np.array(v) if np.ndim(v) == 2 else rig.turned(v) for v in (a, b))
+        out[bone] = a @ fall.turning(fall.turned_by((a.T @ b)[None])[0] / 2), (np.array(m, float) + n) / 2
+    return out
 
 
 def placed(c, clip, t, bone, point):
@@ -94,9 +106,34 @@ class Movements(unittest.TestCase):
                     pace = np.diff(soles, axis=0)[down, :2] * 120 / clip.seconds + (ahead, left)
                     self.assertLess(np.median(np.linalg.norm(pace, axis=1)), most, (name, leg.key))
 
+    def test_the_ways_are_at_the_same_pace(self):
+        for make in (biped, crawler):
+            c = make()
+            c.walk(.8)
+            self.assertEqual(len(c.goes), 8)
+            self.assertEqual(len({round(c.rig.clips[n].seconds, 6) for n in c.goes}), 1)
+
+    def test_two_ways_mixed_do_not_slide(self):
+        """What s&box does between two ways: every joint half way between the two clips. Not from the side to behind it: the hips of two legs change side there."""
+        for make in (biped, crawler):
+            c = make()
+            c.walk(1.0)
+            for one, two in (("walk", "walk_front_left"), ("walk_front_left", "walk_left"), ("walk_back_left", "walk_back")):
+                a, b = c.rig.clips[one], c.rig.clips[two]
+                want = (np.array(c.goes[one]) + c.goes[two]) / 2
+                poses = [c.rig.world(Said(mixed(c.rig, a.pose(t), b.pose(t)))) for t in np.linspace(0, 1, 49)]
+                slides = []
+                for leg in c.legs:
+                    i = c.rig.index(leg.bones[-1])
+                    under = [leg.sole + (leg.toe, 0, 0), leg.sole - (leg.heel, 0, 0), leg.sole] if leg.held else [leg.sole]
+                    at = np.array([[p[i] + r[i] @ (q - c.rig.at[i]) for q in under] for p, r in poses])
+                    low = at[..., 2].argmin(1)
+                    slides += [np.linalg.norm((at[f + 1, k] - at[f, k])[:2] * 48 / a.seconds + want) for f, k in enumerate(low[:-1]) if at[f, k, 2] < .02]
+                self.assertLess(np.median(slides), .1, (one, two))
+
     def test_four_ways(self):
         c = biped()
-        c.walk(1.0)
+        c.walk(1.0, ways=4)
         self.assertEqual({n: tuple(round(x, 6) + 0 for x in v) for n, v in c.goes.items()}, {"walk": (1, 0), "walk_back": (-1, 0), "walk_left": (0, 1), "walk_right": (0, -1)})
 
     def test_wheels_turn_as_they_go(self):
@@ -175,6 +212,7 @@ class Files(unittest.TestCase):
         self.assertNotIn("Sandbox.Dresser", text)
         said = next(c for c in root["Components"] if c["__type"].endswith("PlayerController"))
         self.assertEqual((said["WalkSpeed"], said["RunSpeed"]), (49, 134))
+        self.assertIn('"BrakePower": 0.25', text)
 
 
 if __name__ == "__main__":

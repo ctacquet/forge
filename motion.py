@@ -18,7 +18,8 @@ def film(ob, kit, links, views, full):
     rest, rig = pack.points(ob), kit.rig
     # the same gait to the sides and backwards: six pictures of it are enough, and none of a shape being worked on
     aside = {c.name for c in rig.clips.values() if c.name.endswith(("_back", "_left", "_right")) and c.name.rpartition("_")[0] in rig.clips}
-    seen = [c for c in rig.clips.values() if full or c.name not in aside]
+    between = {c.name for c in rig.clips.values() if c.name.endswith(("_front_left", "_front_right", "_back_left", "_back_right"))}
+    seen = [c for c in rig.clips.values() if c.name not in between and (full or c.name not in aside)]
     for c in seen:
         n = max(6, min(MOST, round(c.seconds * SHOTS))) if full and c.name not in aside else 6
         times = [i / n if c.loop else i / (n - 1) for i in range(n)]        # a loop: its end is its start, once is enough

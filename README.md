@@ -213,7 +213,7 @@ c.leg("leg", [(0, .14, .95), (.05, .16, .52), (-.05, .16, .12), (0, .16, 0)], to
 c.arm("arm", [(0, .28, 1.45), (-.04, .36, 1.15), (.06, .38, .88), (.08, .38, .72)])
 c.part(cuisse, "paint", "c98a1b", bone="leg_1")              # dite à gauche, faite des deux côtés
 c.act("greet", 2, [(0, {}), (.5, dict(arm_r=(.15, -.45, 1.75))), (2, {})])      # un geste à soi : la main va à cette place
-c.moves(walk=1.25, run=3.4)                                  # repos, marche et course dans quatre directions, saut, coup, deux chutes
+c.moves(walk=1.25, run=3.4)                                  # repos, marche et course dans huit directions, saut, coup, deux chutes
 ```
 
 - Autant de jambes et d'articulations que voulu, `wheel` pour une roue, `tail` pour une antenne ou une queue, `piston` pour un vérin qui suit ses deux bouts.

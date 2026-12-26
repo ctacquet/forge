@@ -108,10 +108,10 @@ class Graph:
                                 Points=[{"Name": name, "Position": f"{a:.1f},{b:.1f}", "Graph": self.result(self.plays(clip, True, fast)), "Input": NONE} for name, clip, (a, b), fast in points])]
 
     def looks(self, pose, bones, yaw, pitch, weight):
-        """The head turned where the player looks; bones: the head first, then what helps it."""
+        """The head turned where the player looks; bones: the head first, all the way, then what helps it, a part of the way."""
         said = [self.number(p, 300 + 80 * i) for i, p in enumerate((yaw, pitch, weight))]
         return [*said, self.node("LookAtNode", 170, 0, Input=self.out(pose), Yaw=self.out(said[0], "Value"), Pitch=self.out(said[1], "Value"), Weight=self.out(said[2], "Value"),
-                                 ReferenceBone=bones[0], ReferenceAngles="0,0,0", Bones=[{"Bone": b, "Weight": w} for b, w in zip(bones, (.65, .35) if len(bones) > 1 else (1,))], YawLimit=80, PitchLimit=45)]
+                                 ReferenceBone=bones[0], ReferenceAngles="0,0,0", Bones=[{"Bone": b, "Weight": w} for b, w in zip(bones, (1, .35) if len(bones) > 1 else (1,))], YawLimit=80, PitchLimit=45)]
 
     def machine(self, states, ways):
         """Starts in the first state."""
@@ -288,6 +288,9 @@ def player(root, name, model, ag, size, speeds):
     root["Name"] = name
     parts["PlayerController"].update(BodyHeight=round(high, 1), BodyRadius=round(wide / 2, 1), DuckedHeight=round(high * .6, 1), EyeDistanceFromTop=round(high * .1, 1), WalkSpeed=round(speeds[0] * INCH),
                                      RunSpeed=round(speeds[1] * INCH), DuckedSpeed=round(speeds[0] * INCH * .5), CameraOffset=f"{high * 2.2 + wide:.0f},0,{high * .15:.0f}")
+    parts["PlayerController"]["JumpSpeed"] = round(parts["PlayerController"]["JumpSpeed"] * min(1.2, high / 72) ** .5)      # a small one jumps less high
+    # at 1, the controller holds back whoever goes slower than about 47 inches per second, while telling the graph the speed that was asked: feet slide
+    next(c for c in root["Components"] if "BrakePower" in c)["BrakePower"] = .25
     parts["Rigidbody"]["MassCenterOverride"] = f"0,0,{high / 2:.0f}"
     body = parts["SkinnedModelRenderer"]
     for k in ("AnimationGraph", "BodyGroups"):

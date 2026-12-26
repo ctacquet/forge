@@ -27,11 +27,11 @@ c.moves(walk=1.25, run=3.4)                                  # last: it falls on
 
 ## Look
 
-`look NAME` films each movement in `.forge/NAME_clips.png`. Look at the feet, at parts that go through each other, and at the end of both falls. The backward and sideways gaits are filmed by `make` only.
+`look NAME` films each movement in `.forge/NAME_clips.png`. Look at the feet, at parts that go through each other, and at the end of both falls. The backward and sideways gaits are filmed by `make` only, the diagonal ones never.
 
 ## In the game
 
 - `NAME_player.prefab` is a player: put it in the scene and press play. In a Forge scene: `s.player(0, 0, body="NAME")`.
 - The PlayerController of s&box says by itself how it goes and where it looks. The rest is yours: `Renderer.Animation.Parameters.Trigger( "b_attack" );`, `b_greet` or any other `act`.
-- `Set( "b_dead", true )` makes it fall where it stands, `b_dead_run` at a run. The ground is taken as flat.
+- `Set( "b_dead", true )` makes it fall where it stands, `b_dead_run` at a run. The ground is taken as flat. Cut the controls then (`UseInputControls = false`): the PlayerController would go on moving it. After a fall at a run the body lies up to 2 m ahead of its collider.
 - For a creature that you move yourself, use `NAME.prefab` and set `move_x` (ahead) and `move_y` (to the right), in inches per second.
