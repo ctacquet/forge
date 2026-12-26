@@ -495,7 +495,7 @@ glyphs.forEach(([call, a, b, art]) => {
   const shots = [['clearing', ['The clearing', 'La clairière']], ['jacket', ['Jacket', 'Veste']], ['chest', ['Chest', 'Coffre']], ['boar', ['Boar', 'Sanglier']], ['sandbags', ['Sandbags', 'Sacs']]];
   const twins = {                                               // the pictures that also exist as img/game-NAME-tripo.webp, and who did what in them
     clearing: ['Boar, crate, barrel, chest and sandbags started as Tripo models. The jacket and the scene are by Forge sbox.', 'Sanglier, caisse, tonneau, coffre et sacs sont partis de modèles Tripo. La veste et la scène sont de Forge sbox.'],
-    chest: ['Tripo for the outside. Forge sbox for the inside, the hinges and the opening. 11,703 triangles.', "Tripo pour l'extérieur. Forge sbox pour l'intérieur, les charnières et l'ouverture. 11 703 triangles."],
+    chest: ['Tripo for the outside. Forge sbox for the inside, the hinges and the opening. 11,679 triangles.', "Tripo pour l'extérieur. Forge sbox pour l'intérieur, les charnières et l'ouverture. 11 679 triangles."],
     boar: ['Tripo for the shape and the coat. Forge sbox for the skeleton and the movements. About 19,500 triangles.', 'Tripo pour la forme et le pelage. Forge sbox pour le squelette et les mouvements. Environ 19 500 triangles.'],
     sandbags: ['Tripo for the shape, 992,066 triangles brought down to 15,500 by Forge sbox.', 'Tripo pour la forme, 992 066 triangles ramenés à 15 500 par Forge sbox.']
   };
