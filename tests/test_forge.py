@@ -18,6 +18,7 @@ import audit  # noqa: E402
 import common  # noqa: E402
 import compare  # noqa: E402
 import page  # noqa: E402
+import slivers  # noqa: E402
 import words  # noqa: E402
 
 
@@ -274,6 +275,17 @@ class Forge(unittest.TestCase):
         said = json.loads(re.search(r'id="model">(.*?)</script>', text, re.S).group(1))
         self.assertEqual((said["about"], said["size"], said["tris"], list(said["hulls"])), ("</script>", [1, 2, 3], 12, [""]))
         self.assertEqual(set(base64.b64decode(said["mesh"]["colour"])), {255, 0})
+
+    def test_slivers(self):
+        """A piece that no pixel falls in takes the pixel of the face beside it, turned the same way; a piece that has pixels is left alone."""
+        points = np.array([(0, 0, 0), (1, 0, 0), (1, 1, 0), (1, .001, 0), (0, 0, -1), (9, 9, 9)], float)
+        corner = np.array([(0, 1, 2), (0, 1, 3), (0, 1, 4)])                      # a face, a sliver in the same plane, a face at a right angle
+        uv = np.array([[(.1, .1), (.4, .1), (.4, .4)], [(.6, .61), (.9, .61), (.9, .611)], [(.1, .6), (.4, .6), (.4, .9)]])
+        to, of = slivers.lent(uv, points, corner, [[0], [1], [2]], 64)
+        self.assertEqual(set(of), {int(.2 * 64) * 64 + int(.3 * 64)})
+        self.assertIn(int(.61 * 64) * 64 + int(.75 * 64), to)
+        self.assertEqual(set(to // 64), {38, 39})
+        self.assertEqual(len(slivers.lent(uv[[0, 2]], points, corner[[0, 2]], [[0], [1]], 64)[0]), 0)
 
     def test_templates(self):
         """Every blank of a template is one that pack.write fills."""

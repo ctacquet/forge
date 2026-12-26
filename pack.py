@@ -17,6 +17,7 @@ import hair
 import looks
 import person
 import scan
+import slivers
 import unfold
 import views
 from kit import RecipeError, link
@@ -230,6 +231,7 @@ def bake(ob, materials, folder, key, size, maps):
     sc = bpy.context.scene
     sc.render.engine, sc.cycles.device, sc.cycles.use_denoising = "CYCLES", "CPU", False
     sc.render.bake.margin = max(4, size // 128)
+    thin = unfold.thin(ob.data, size)
     for which in maps:
         kind, samples = MAPS[which]
         im = bpy.data.images.new(f"{key}_{which}", size, size, alpha=False)
@@ -241,6 +243,7 @@ def bake(ob, materials, folder, key, size, maps):
             m.node_tree.nodes.active = n
         sc.cycles.samples = samples
         bpy.ops.object.bake(type=kind)
+        slivers.fill(im, thin)
         im.filepath_raw, im.file_format = str(folder / f"{key}_{which}.png"), "PNG"
         im.save()
 

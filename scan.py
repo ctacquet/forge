@@ -8,6 +8,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 import looks
+import slivers
 import unfold
 from blend import tree
 
@@ -133,6 +134,7 @@ def repaint(ob, solid, pixels, maps):
         bpy.ops.uv.select_all(action="SELECT")
         bpy.ops.uv.pack_islands(margin=4 / pixels, rotate=True, rotate_method="CARDINAL")
         bpy.ops.object.mode_set(mode="OBJECT")
+    thin = unfold.thin(me, pixels)
     source = bpy.data.objects.new("source", solid.source)
     bpy.context.scene.collection.objects.link(source)
     source.select_set(True)
@@ -167,6 +169,7 @@ def repaint(ob, solid, pixels, maps):
         for reach in (.02 * long, .006 * long):              # from far, so that nothing stays black; then from near, or a fold takes the colour of the one beside it
             bpy.ops.object.bake(type="NORMAL" if which == "normal" else "EMIT", use_selected_to_active=True, cage_extrusion=reach,
                                 max_ray_distance=reach * 2, margin=max(4, pixels // 128), use_clear=reach > .01 * long, **how)
+        slivers.fill(im, thin)
         got[which] = im
     bpy.data.objects.remove(source)
     me.uv_layers.active = me.uv_layers["UVMap"]

@@ -3,6 +3,8 @@ Runs in Blender."""
 import numpy as np
 from bpy_extras.mesh_utils import mesh_linked_uv_islands
 
+import slivers
+
 
 def crossing(t):
     """The pairs (n, 2) of flat triangles that cover each other; those that only share an edge or a corner do not. t: (faces, 3, 2)."""
@@ -61,6 +63,15 @@ def layers(faces, uv, corner):
             out[i] = k
             todo += [(j, k) for j in beside[i] if out[j] < 0]
     return out
+
+
+def thin(me, size):
+    """What slivers.fill paints on a picture of the layout in use, `size` pixels wide."""
+    uv, corner, points = np.empty(len(me.loops) * 2), np.empty(len(me.loops), int), np.empty(len(me.vertices) * 3)
+    me.uv_layers.active.data.foreach_get("uv", uv)
+    me.loops.foreach_get("vertex_index", corner)
+    me.vertices.foreach_get("co", points)
+    return slivers.lent(uv.reshape(-1, 3, 2), points.reshape(-1, 3), corner.reshape(-1, 3), [list(i) for i in mesh_linked_uv_islands(me)], size)
 
 
 def apart(me, step=10.0):
