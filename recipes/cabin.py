@@ -81,7 +81,7 @@ def window(f):
     wide, low, high = 1.00, .98, 2.02
     clad(f, (wide, low, high))
     paint = cased(f, wide, low, high)
-    f.part(f.box(.176, wide + .26, .034, at=(.040, 0, low - .022), name="sill").bevel(.005), **paint, dust=.9, moss=.25, name="sill", on="frame")
+    f.part(f.box(.176, wide + .26, .034, at=(.040, 0, low - .022), name="sill").bevel(.005), **paint, dust=.7, moss=.25, name="sill", on="frame")
     w, h, z = wide - .05, high - low - .038, low + .013
     for s in (-1, 1):
         f.part(f.box(.036, .05, h, at=(0, s * (w / 2 - .025), z), name="stile").bevel(.003, 1), **paint, name="stile", on="sill")
