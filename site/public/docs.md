@@ -1,44 +1,49 @@
 # Forge sbox: guide for AI assistants
 
-Forge sbox turns a short Python recipe into a prop for s&box: shape, five baked textures with wear, collision, distance versions, `.vmdl` and `.vmat`. Parts can move: lids, doors, levers, played by AnimGraph 2. It drives Blender without a window. MIT licence: the tool, its example recipes and the props it makes may be used in commercial games.
+Forge sbox turns a short Python recipe into a prop for s&box: shape, five baked textures with wear, collision, distance versions, `.vmdl` and `.vmat`. It drives Blender without a window. MIT licence: the tool, its example recipes and the props it makes may be used in commercial games.
 
-It makes objects built from parts (crates, cans, barrels, furniture, pumps, sandbags, chests that open). It also makes four-legged animals, but only from generated pictures: read `ANIMALS.md` (https://forge.ctacquet.com/animals.md) first. It does not make human characters or held weapons: say so rather than trying. It does dress the s&box human and gives it gestures, and it writes whole scenes: see "Clothes and gestures" and "A place to walk in". For a fixed sculpted object (a statue, a rock, a trophy), a finished model from elsewhere can be turned into a prop: see "A finished model, and Tripo".
+This page is enough for an object built from parts (crate, can, barrel, furniture, pump, sandbags). Read more only when the object needs it, with `python ../forge help WORD`:
 
-`README.md` (in French) holds every detail. This file is enough for most props.
+| Word | When |
+|---|---|
+| `moving` | a lid, a door, a lever: parts that move, played by AnimGraph 2 |
+| `scan` | a statue, a rock, a trophy: a finished model from elsewhere made into a prop, and Tripo (optional, paid) |
+| `clothes` | a garment or a gesture for the s&box human |
+| `scenes` | a whole place to walk in |
+| `animals` | a four-legged animal, only from generated pictures |
+| `settings` | `forge.json`: folder, prefix, your own shader |
+| `bevel`, `sweep`, `mark`... | one function: its arguments and what it does. Ask this rather than reading the code |
+
+It does not make human characters or held weapons: say so rather than trying. `README.md` is the same in French, for people: no need to read it.
 
 ## Install
 
 1. Blender (tried with 5.2) and Python 3.10 or newer. On Windows the newest Blender in `Program Files` is found by itself; elsewhere set the `BLENDER` variable to the program. Ask the person before installing Blender.
 2. `git clone https://github.com/ctacquet/forge ../forge` from the project's folder: beside the s&box project, not inside it.
-3. `pip install -r ../forge/requirements.txt` (numpy, scipy, Pillow).
-4. Try it from the project's folder: `python ../forge look weapon_crate`.
+3. `pip install -r ../forge/requirements.txt`, then try `python ../forge look weapon_crate`.
 
 ## Commands
 
-Run them from the s&box project (the folder that holds the `.sbproj`), or add `--project <folder>`.
+`python ../forge ...`, from the s&box project (the folder that holds the `.sbproj`), or with `--project <folder>`. Exit code 1: a model has an error.
 
 | Command | Does |
 |---|---|
-| `python ../forge list` | the recipes and their variants |
-| `python ../forge look NAME` | shape, checks and picture, no textures, nothing written in `Assets`; under a minute |
-| `python ../forge look NAME --draw` | also a dimensioned drawing, `.forge/NAME.svg` |
-| `python ../forge make NAME` | everything, written in `Assets/models/props/NAME/`; a few minutes |
-| `python ../forge make NAME:VARIANT` | one variant; `NAME:all` for the recipe and all of them |
-| `python ../forge make NAME --out FOLDER` | the same, elsewhere |
-| `python ../forge scene NAME` | a playable `.scene` from `forge/scenes/NAME.py`: ground, grass, light, weather, and the props already made |
-| `python ../forge check` | checks the models of the project, without Blender |
-| `python ../forge rule "..."` | records a correction from the person; without text, prints them all; with `--here`, for this project only |
-| `python ../forge tripo` | whether this person uses Tripo (optional); `tripo yes`, `tripo no` or `tripo forget` saves it on their computer |
-
-The exit code is 1 when a model has an error. The picture is `.forge/NAME.png` in the project.
+| `list` | the recipes and their variants |
+| `look NAME` | shape, checks and picture, no textures, nothing written in `Assets`; under a minute |
+| `make NAME` | everything, written in `Assets/models/props/NAME/` (or `--out FOLDER`); a few minutes |
+| `NAME:VARIANT`, `NAME:all` | one variant; the recipe and all of them, with one picture of them together: open only that one |
+| `--page` | with `look` or `make`: also `.forge/NAME.html`, the model to turn round in a browser, one file that works offline and can be sent |
+| `--draw` | with `look` or `make`: also a dimensioned drawing, `.forge/NAME.svg` |
+| `check` | checks the models of the project, without Blender |
+| `rule "..."` | records a correction from the person; without text, prints them all; with `--here`, for this project only |
 
 ## How to work
 
 1. Run `rule` without text and read what it prints: the corrections to respect, and the world of the game if it is known.
-2. Ask what is missing, once (see "Questions before the first shape").
-3. Write `SIZE` and the `PARTS` list first, then the shapes, in `forge/NAME.py` of the s&box project.
-4. Run `look`. Correct every error, starting with the first. Then **open the picture and look at it**: the checks do not judge beauty. Do not ask yourself whether it is good: name the worst defect, in one sentence that says where it is, correct that one, and look again. Usual suspects: proportions, a plain block where the real object has a mechanism, a part that hides a marking or holds on nothing, sharp edges without a bevel.
-5. After three tries, show the person the picture and name the worst defect that is left, instead of going on.
+2. Ask what is missing, once (see below).
+3. Write `SIZE` and the `PARTS` list first, then the shapes, in `forge/NAME.py` of the s&box project. Afterwards edit only the lines that change.
+4. Run `look`. Correct every error, starting with the first, before opening any picture. Then **open `.forge/NAME.png` and look at it**: the checks do not judge beauty. Do not ask yourself whether it is good: name the worst defect, in one sentence that says where it is, correct that one, and look again. Usual suspects: proportions, a plain block where the real object has a mechanism, a part that hides a marking or holds on nothing, sharp edges without a bevel.
+5. After three tries, show the person the picture (or the `--page`) and name the worst defect that is left, instead of going on.
 6. `make` replaces the model of the same name in `Assets`, which may reach players at the next publication. Run it when the person agrees with the shape. Then open the picture again: it now shows the textures, so name the worst defect once more.
 7. When the person corrects something, record it at once with `rule`, written as what to do next time: `rule "Handles are round, never square"`.
 
@@ -52,13 +57,13 @@ Ask only what the request does not say and you cannot look up. One message, five
 - **Condition**: new, used or rusty, and where. What happened to this object? A dent or a missing latch says more than "realistic".
 - **What makes it recognisable**: two or three details, and the exact words written on it.
 
-**The world of the game** is asked once per project, with the first object, as one of the five questions: place, period, general condition, what to avoid. Record the answer with `rule --here "World: ..."`. After that a request of one line is enough, and you ask only about the object itself.
+**The world of the game** is asked once per project, with the first object, as one of the five questions: place, period, general condition, what to avoid. Record the answer with `rule --here "World: ..."`. After that you ask only about the object itself.
 
 **No photo?** If the person has an image generator, offer them this request, once per view, changing the view and the name:
 
 > The [object], seen exactly from the front, flat like a technical drawing, without perspective. The whole object, centred, on a plain white background. Even light, no cast shadow, nothing else in the picture.
 
-One view per picture, never several on a sheet. A generated picture gives a shape, not true dimensions: `SIZE` still comes from the real object.
+One view per picture. A generated picture gives a shape, not true dimensions: `SIZE` still comes from the real object.
 
 ## Write a recipe
 
@@ -108,24 +113,24 @@ def make(f, colour="4a5238"):
 - `f.hull(...)`: the collision, one convex shape per solid. Keep to a few boxes.
 - `assert f.clearance(a, b) > .002, "message"`; `f.swing_clear(a, b, origin, axis, deg)` and `f.slide_clear(a, b, way, dist)` give the smallest gap during a movement.
 
-### Parts that move
+### What makes a prop look right
 
-```python
-f.bone("lid", at=(-.286, 0, .36), apart=True)       # turns about this point; everything else follows "root", which stays still
-f.part(stave, "wood", bone="lid")                    # the part follows the bone, and so does its collision: f.hull(shape, bone="lid")
-f.clip("open", .9, {"lid": [(0, (0, 0, 0)), (.9, (0, -107, 0))]})      # seconds, then degrees about x, y, z
-f.clip("close", .7, {"lid": [(0, (0, -107, 0)), (.7, (0, 0, 0))]})
-f.toggle("b_open", on="open", off="close")           # or f.play("spin") for a clip that never stops
-```
+- Bevel nearly every edge (2 to 6 mm on metal, 4 mm on boards): light catches it and wear settles there.
+- Real objects are made of parts: seams, rims, bolts, hinges, battens. Model those, and leave the grain and scratches to the textures.
+- Boards and bags are never identical: use `f.random` for differences of a millimetre or two.
+- Two surfaces in the same plane flicker: move one by a millimetre.
+- Before starting, read the one example nearest to your object, not all of them, in `recipes/`: `weapon_crate.py` (boards and `PARTS`), `jerrycan.py` (sheet metal), `water_pump.py` (joined shapes, sketches), `barrel.py` (ready-made shapes), `sandbag_wall.py`, `chest.py` (opens).
 
-- `apart=True` for what uncovers an inside (lid, door, drawer): the faces hidden under it are kept, and painted as if it were open.
-- To slide instead of turning: `{"drawer": dict(move=[(0, (0, 0, 0)), (1, (.3, 0, 0))])}`, in metres. `f.bone(name, at, parent="lid")` hangs a bone on another.
-- `f.clip(..., loop=True)` must end where it starts: a jump is an error. A part that dips under the ground is a warning.
-- Look at `.forge/NAME_clips.png` (six moments of each clip) and `.forge/NAME_CLIP.gif`.
-- Put `NAME.prefab` in the scene. In the game: `Renderer.Animation.Parameters.Set( "b_open", true );`. The older `Renderer.Set( ... )` does nothing here.
-- Full example: `recipes/chest.py`.
+## Errors
 
-### Clothes and gestures
+An error names the part or the line. What is not obvious: `touches nothing` is a piece in mid-air; `flickers`, two surfaces in the same place; `inside out`, a piece turned the wrong way; `meant`, a size other than `SIZE`; `the result leaks`, two shapes that share a face: move one by a millimetre. Warnings are worth reading, but do not stop anything.
+
+In s&box, look at the prop in a scene with a sky: without reflections, metal is black.
+
+The topics that `help WORD` prints follow, one after the other; `animals` is at https://forge.ctacquet.com/animals.md.
+
+<!-- help clothes -->
+# Clothes and gestures
 
 The body stays the s&box one, read from the installed game: Forge sbox only writes the garment and the gestures. Read `recipes/field_jacket.py` before starting.
 
@@ -142,35 +147,26 @@ b.gesture("wave", 2.4, [(0, {}), (.5, dict(right=(.2, -.3, 1.64), right_fist=0))
 - It also writes a `.clothing` file and a `.prefab`, the dressed human.
 - Never copy the body or any other file of the game into a repository or a site.
 
-### A place to walk in
-
-`make` the props first, then `python ../forge scene NAME`.
+<!-- help moving -->
+# Parts that move
 
 ```python
-"""A camp in the rain."""
-
-
-def scene(s):
-    s.ground(size=70, hills=1.1, flat=[(0, 0, 4.6)])     # metres; flat: places kept level
-    s.sky("sunrise")                                     # day, overcast, sunrise, night
-    s.put("chest", 1.9, -.4, turn=200, clear=(.60, .95))   # clear: no grass through the bottom of the open chest
-    s.grass(per_m2=9)
-    s.rain(.5)                                           # or s.snow()
-    s.player(-4.5, -3, turn=35)
-    s.camera(-6.9, -6.2, up=1.7, look=(-.8, 1.0, .8))
+f.bone("lid", at=(-.286, 0, .36), apart=True)       # turns about this point; everything else follows "root", which stays still
+f.part(stave, "wood", bone="lid")                    # the part follows the bone, and so does its collision: f.hull(shape, bone="lid")
+f.clip("open", .9, {"lid": [(0, (0, 0, 0)), (.9, (0, -107, 0))]})      # seconds, then degrees about x, y, z
+f.clip("close", .7, {"lid": [(0, (0, -107, 0)), (.7, (0, 0, 0))]})
+f.toggle("b_open", on="open", off="close")           # or f.play("spin") for a clip that never stops
 ```
 
-Heights are above the ground, so nothing floats on a slope. Full example: `scenes/clearing.py`. Only `sunrise` has been looked at in s&box so far.
+- `apart=True` for what uncovers an inside (lid, door, drawer): the faces hidden under it are kept, and painted as if it were open.
+- To slide instead of turning: `{"drawer": dict(move=[(0, (0, 0, 0)), (1, (.3, 0, 0))])}`, in metres. `f.bone(name, at, parent="lid")` hangs a bone on another.
+- `f.clip(..., loop=True)` must end where it starts: a jump is an error. A part that dips under the ground is a warning.
+- Look at `.forge/NAME_clips.png` (six moments of each clip) and `.forge/NAME_CLIP.gif`.
+- Put `NAME.prefab` in the scene. In the game: `Renderer.Animation.Parameters.Set( "b_open", true );`. The older `Renderer.Set( ... )` does nothing here.
+- Full example: `recipes/chest.py`.
 
-### What makes a prop look right
-
-- Bevel nearly every edge (2 to 6 mm on metal, 4 mm on boards): light catches it and wear settles there.
-- Real objects are made of parts: seams, rims, bolts, hinges, battens. Model those, and leave the grain and scratches to the textures.
-- Boards and bags are never identical: use `f.random` for differences of a millimetre or two.
-- Two surfaces in the same plane flicker: move one by a millimetre.
-- Good examples to read before starting: `recipes/weapon_crate.py` (boards and `PARTS`), `recipes/jerrycan.py` (sheet metal), `recipes/water_pump.py` (joined shapes, sketches), `recipes/barrel.py` (ready-made shapes), `recipes/sandbag_wall.py`.
-
-## A finished model, and Tripo
+<!-- help scan -->
+# A finished model, and Tripo
 
 `f.scan` turns a finished model with its textures (glb, gltf, fbx, obj) into a prop: fewer triangles, right size, its colours, shine and fine relief painted again on the light shape, then the same collision, distance versions and checks as any recipe. The file goes in `forge/ref/`.
 
@@ -210,25 +206,28 @@ Measure the joints on the scan itself, from the side and from the front: they mu
 
 Before a model goes in a published game, the person checks that their Tripo plan allows commercial use. The same goes for the licence of any other downloaded model.
 
-## Errors
+<!-- help scenes -->
+# A place to walk in
 
-| Message | Meaning |
-|---|---|
-| `touches nothing` | a piece in mid-air |
-| `stands ... mm off` | a part does not reach the one that holds it |
-| `flickers` | two surfaces in the same place |
-| `inside out` | a piece turned the wrong way |
-| `meant` | wrong size compared with `SIZE` |
-| `PARTS: no ...` | a planned part is missing |
-| `marking ... falls on the model` | a marking beside the object |
-| `the cut by ... removes nothing` | the cutting shape misses |
-| `moved or bent after f.scan` | place a scan with its own `turn=` and `at=` |
-| `the result leaks` | two shapes share a face: move one by a millimetre |
+`make` the props first, then `python ../forge scene NAME`: it writes a playable `.scene` from `forge/scenes/NAME.py`.
 
-Warnings (too many triangles, stretched texture, collision far from the drawing) are worth reading, but do not stop anything.
+```python
+"""A camp in the rain."""
 
-## Project settings
+
+def scene(s):
+    s.ground(size=70, hills=1.1, flat=[(0, 0, 4.6)])     # metres; flat: places kept level
+    s.sky("sunrise")                                     # day, overcast, sunrise, night
+    s.put("chest", 1.9, -.4, turn=200, clear=(.60, .95))   # clear: no grass through the bottom of the open chest
+    s.grass(per_m2=9)
+    s.rain(.5)                                           # or s.snow()
+    s.player(-4.5, -3, turn=35)
+    s.camera(-6.9, -6.2, up=1.7, look=(-.8, 1.0, .8))
+```
+
+Heights are above the ground, so nothing floats on a slope. Full example: `scenes/clearing.py`. Only `sunrise` has been looked at in s&box so far.
+
+<!-- help settings -->
+# Project settings
 
 Optional `forge.json` beside the `.sbproj`: `folder` (where models go, `models/props` by default), `prefix` (start of the names), `material` (your own `.vmat` template), `metal` (`false` if your shader ignores metal), `recipes` (`forge` by default). See `examples/own_shader/`.
-
-In s&box, look at the prop in a scene with a sky: without reflections, metal is black.

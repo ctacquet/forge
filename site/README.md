@@ -13,7 +13,7 @@ En ligne : https://forge.ctacquet.com (Cloudflare Pages, projet `forge-sbox`). C
 - `data.py` : refait les modèles du site à partir de ceux que `make` a écrits dans un projet ; `--pump` refait les pièces de la pompe.
   `--rig` y ajoute les os, les mouvements et le poil d'un modèle qui bouge (coffre, sanglier), que `rigged()` de `viewer.js` joue.
 - `stamp.py` : **à lancer avant chaque envoi.** Change l'adresse des fichiers (`?v=...`) : les navigateurs les gardent 4 heures, et un ancien script avec la nouvelle page la casse.
-- `docs.py` : recopie `AGENTS.md` dans `public/docs.md`, `ANIMALS.md` dans `public/animals.md` (la page y lit aussi les demandes à copier) et `public/llms-full.txt`, la doc que lisent les IA. À relancer après un changement de `AGENTS.md` ou d'une recette d'exemple.
+- `docs.py` : recopie `AGENTS.md` et les sujets de `guide/` dans `public/docs.md`, `ANIMALS.md` dans `public/animals.md` (la page y lit aussi les demandes à copier) et `public/llms-full.txt`, la doc que lisent les IA. À relancer après un changement de `AGENTS.md`, de `guide/` ou d'une recette d'exemple.
 
 La photo du jerrycan n'y est pas, sa licence n'a pas été lue : seuls les contours mesurés sont montrés.
 Les polices (licence OFL) et three.js (MIT) gardent leur texte de licence à côté d'eux.
