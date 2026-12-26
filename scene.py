@@ -308,9 +308,11 @@ class Scene:
                                                Orthographic=False, Priority=1, RenderExcludeTags="", RenderTags="", TargetEye="None", Viewport="0,0,1,1", ZFar=20000, ZNear=4),
                  self.part("Tonemapping", ExposureCompensation=(self.sky_said or {}).get("open", 0)), turn=turn, tags="maincamera")
 
-    def player(self, x, y, turn=0.0, third=True, wears=("shirt/tshirt/tshirt", "trousers/jeans/jeans", "shoes/boots/army_boots")):
+    def player(self, x, y, turn=0.0, third=True, wears=("shirt/tshirt/tshirt", "trousers/jeans/jeans", "shoes/boots/army_boots"), body=None):
         """The s&box human with its own controller: walks, runs, jumps. wears: clothes that come with s&box, or the name of one made with Forge;
-        nothing in it: what the player chose in their own s&box."""
+        nothing in it: what the player chose in their own s&box. body: the name of a creature made with Forge, to play as it instead."""
+        if body:
+            return self.played(body, x, y, turn, third)
         root = self.renewed(json.loads((HERE / "templates" / "player.json").read_text(encoding="utf-8")))
         root.update(Name="Player", Tags="player", Position=said(np.array([x, y, self.height(x, y) + .05]) * INCH), Rotation=said(spin(turn)))
         root["Components"][0]["ThirdPerson"] = third
@@ -326,6 +328,19 @@ class Scene:
                     body.pop("AnimationGraph", None)
                     body["Animation"] = {"Graph": own.replace(".clothing", ".ag")}
                 dresser["Clothing"].append({"Clothing": own if "/" not in w else f"models/citizen_clothes/{w}.clothing", "Tint": .5})
+        self.objects.append(root)
+        self.walks = root
+        return root
+
+    def played(self, body, x, y, turn, third):
+        """The player as a creature: what `make` wrote for it."""
+        key = self.project.prefix + body
+        file = self.project.assets and self.project.assets / self.project.folder / key / f"{key}_player.prefab"
+        if not file or not file.exists():
+            raise SceneError(f"player: {body} is not made yet, or is not a creature: make {body} first")
+        root = self.renewed(json.loads(file.read_text(encoding="utf-8"))["RootObject"])
+        root.update(Name="Player", Tags="player", Position=said(np.array([x, y, self.height(x, y) + .05]) * INCH), Rotation=said(spin(turn)))
+        root["Components"][0]["ThirdPerson"] = third
         self.objects.append(root)
         self.walks = root
         return root

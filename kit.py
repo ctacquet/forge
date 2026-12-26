@@ -14,6 +14,7 @@ from mathutils import Matrix, Vector, noise
 
 import beast
 import blend
+import creature
 import flesh
 import gaps
 import held
@@ -663,10 +664,11 @@ class Kit:
             raise RecipeError(f"load {file}: {s.leaks()} edges stay open or have more than two faces, even once repaired: close it in Blender first")
         return s
 
-    def scan(self, file, size, tris=3000, turn=0, at=(0, 0, 0), name=None):
+    def scan(self, file, size, tris=3000, turn=0, at=(0, 0, 0), name=None, calm=0):
         """A finished model of `ref/`, from Tripo or elsewhere, brought down to `tris` triangles. Give it to `part` with the look "scan": it keeps its own
         colours, shine and fine relief. size: its longest side in metres, or (x, y, z) to stretch it to those; turn: degrees round z, its front to +x;
-        at: where its foot stands. Place it here: moved afterwards, it would lose its textures."""
+        at: where its foot stands. Place it here: moved afterwards, it would lose its textures. calm: for a model whose hair, scales or bark are sculpted
+        (Tripo H3.5), metres, .004 to .010: what is finer leaves the shape and stays in the relief of the texture, instead of splinters."""
         new = self._opened(file, "scan")
         meshes = [o for o in new if o.type == "MESH" and len(o.data.polygons)]
         if not meshes:
@@ -677,7 +679,10 @@ class Kit:
         scan.placed(full, size, turn, at)
         s = object.__new__(Solid)                           # its faces already look the right way: `Solid` would guess again, wrongly on an open one
         s.name, s.me = name or Path(file).stem, bpy.data.meshes.new(name or Path(file).stem)
-        s._set(scan.welded(full)).decimate(tris)
+        s._set(scan.welded(full))
+        if calm:
+            s.me = scan.calmed(s.me, calm)
+        s.decimate(tris)
         s.source = full
         return s
 
@@ -1075,6 +1080,12 @@ class Kit:
         if s.leaks():
             raise RecipeError(f"{name}: {s.leaks()} edges stay open: a cut goes along the edge of a zone, move it a little")
         return s
+
+    def creature(self, body, tip=None, machine=True):
+        """A character that is not the s&box human, with any skeleton: creature.py. body: the place of its first bone, between the hips. machine: stiff
+        parts that turn on each other (a robot), or, when False, a skin that bends (an alien). Then its bones: leg, arm, tail, wheel, piston, bone;
+        its shape: part, hull; its movements: moves, or idle, walk, run, jump, attack, act, death, play."""
+        return creature.Creature(self, body, tip, machine)
 
     def _plays(self, *clips):
         for c in clips:

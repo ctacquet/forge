@@ -257,6 +257,33 @@ def run():
             with self.assertRaisesRegex(K.RecipeError, "moved or bent"):
                 pack.assemble(f, "ball", .01, False)
 
+        def test_scan_calm(self):
+            """A ball covered with fine spikes: reduced as it is it keeps them; calmed, it is one smooth closed skin of the same size."""
+            import bmesh
+            f, folder = self.f, Path(self.folder.name)
+            bm = bmesh.new()
+            bmesh.ops.create_uvsphere(bm, u_segments=96, v_segments=48, radius=1)
+            for i, v in enumerate(bm.verts):
+                if i % 7 == 0:
+                    v.co *= 1.06
+            me = bpy.data.meshes.new("spiky")
+            bm.to_mesh(me)
+            bm.free()
+            K.link(me, "spiky")
+            bpy.ops.export_scene.gltf(filepath=str(folder / "spiky.glb"))
+            for o in list(bpy.data.objects):
+                bpy.data.objects.remove(o)
+
+            def rough(s):
+                c = sum((v.co for v in s.me.vertices), s.me.vertices[0].co * 0) / len(s.me.vertices)
+                far = [(v.co - c).length for v in s.me.vertices]
+                return max(far) - min(far)
+            raw, calm = f.scan("spiky.glb", 2, tris=3000), f.scan("spiky.glb", 2, tris=3000, calm=.08)
+            self.assertLess(rough(calm), rough(raw) * .6)
+            self.assertLessEqual(len(K.triangles(calm)), 3000)
+            self.assertEqual((calm.leaks(), len(bpy.data.objects)), (0, 0))
+            self.near(calm.size(), (2, 2, 2), .12)
+
         def test_scan_beside_another_surface(self):
             """A green ball under a red cap that floats close above it: each keeps its own colour, and a very coarse shape has no black spot."""
             import bmesh

@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import numpy as np  # noqa: E402
 
+import graph  # noqa: E402
 import scene  # noqa: E402
 from rig import INCH, turned  # noqa: E402
 
@@ -38,6 +39,18 @@ class Scenes(unittest.TestCase):
     def test_turns(self):
         for yaw, pitch, roll in ((90, 0, 0), (0, 30, 0), (0, 0, 40), (35, -20, 10)):
             np.testing.assert_allclose(matrix(scene.spin(yaw, pitch, roll)), turned((roll, pitch, yaw)), atol=1e-9)
+
+    def test_playing_as_a_creature(self):
+        with self.assertRaisesRegex(scene.SceneError, "make robot first"):
+            self.s.player(0, 0, body="robot")
+        folder = self.assets / "models/props/robot"
+        folder.mkdir(parents=True)
+        source = json.loads((ROOT / "templates" / "player.json").read_text(encoding="utf-8"))
+        root = graph.player(source, "robot", "models/props/robot/robot.vmdl", "models/props/robot/robot.ag", (.5, 2.0), (1.25, 3.4))
+        (folder / "robot_player.prefab").write_text(graph.packed(root), encoding="utf-8")
+        said = json.dumps(self.s.player(1, 2, body="robot"))
+        self.assertIn("robot.vmdl", said)
+        self.assertNotIn(root["__guid"], said)           # a second one in the scene is another object
 
     def test_flat_places_are_level(self):
         land = scene.Ground(60, 1.5, 5, [(5, 5, 3)], 1)

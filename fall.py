@@ -76,28 +76,34 @@ def reach(points, most=70):
 HARDER = (1, .85, 1.15, .7, .55, 1.3, .4)      # the pushes that are tried in turn: each shape rolls its own way
 
 
-def fallen(make, how, shots):
-    """The first push after which the animal lies flat on its side without having gone over its back, as (Fall, its pictures); or the nearest to that."""
+def on_its_side(made):
+    """How far an animal is from lying flat on its side without having gone over its back."""
+    last, over = made[-1][1][0], min(r[0][2, 2] for _, r in made)
+    return max(0, .95 - abs(last[2, 1])) + max(0, -.45 - over) + max(0, abs(last[2, 0]) - .2)
+
+
+def fallen(make, how, shots, wrong=None):
+    """The first push after which it lies as it should, as (Fall, its pictures); or the nearest to that. wrong: how far the pictures are from it."""
     best = None
     for k in HARDER:
         one = make()
         made = one.run(how["seconds"], shots, how["lets"], how["aims"], [(b, a, z, tuple(k * v for v in f)) for b, a, z, f in how["pushes"]])
-        last, over = made[-1][1][0], min(r[0][2, 2] for _, r in made)
-        wrong = max(0, .95 - abs(last[2, 1])) + max(0, -.45 - over) + max(0, abs(last[2, 0]) - .2)
-        if best is None or wrong < best[0]:
-            best = wrong, one, made
-        if not wrong:
+        off = (wrong or on_its_side)(made)
+        if best is None or off < best[0]:
+            best = off, one, made
+        if not off:
             break
     return best[1:]
 
 
 class Fall:
     """bones: rig.Rig; skin: {bone: its points at rest}; start: a clip-like whose pose(0) is where it begins; speed: metres per second forward;
-    tall: metres up to its hips. Inside, all is at the size of TALL."""
+    tall: metres up to its hips. Inside, all is at the size of TALL.
+    holds: for what is not a four-legged animal, its bones and, for each, how it holds: dict(names, low, high, full, limp, mass, grip)."""
 
-    def __init__(self, bones, skin, start, weight=90.0, speed=0.0, tall=TALL):
+    def __init__(self, bones, skin, start, weight=90.0, speed=0.0, tall=TALL, holds=None):
         self.big = tall / TALL
-        self.names = [n for n in bones.names if n != "root"]
+        self.names = holds["names"] if holds else [n for n in bones.names if n != "root"]
         n = len(self.names)
         self.kind = [m.rsplit("_", 1)[0] if m[-2:] in ("_l", "_r") else m for m in self.names]
         self.up = [self.names.index(bones.names[bones.up[bones.index(m)]]) if bones.up[bones.index(m)] else -1 for m in self.names]
@@ -111,7 +117,7 @@ class Fall:
             j = i
             while j >= 0:
                 self.above[i, j], j = 1, self.up[j]
-        self.mass = weight * np.array([MASS[k] for k in self.kind])
+        self.mass = weight * (holds["mass"] if holds else np.array([MASS[k] for k in self.kind]))
         self.mass *= weight / self.mass.sum()
         self.centre, self.inertia, self.touch, self.touch_of = np.zeros((n, 3)), np.zeros((n, 3)), [], []
         for i, m in enumerate(self.names):
@@ -128,8 +134,9 @@ class Fall:
             self.touch.append(points)
             self.touch_of += [i] * len(points)
         self.touch, self.touch_of = np.concatenate(self.touch), np.array(self.touch_of)
-        self.grip = np.array([.95 if k in ("hand", "foot") else .62 for k in self.kind])[self.touch_of]
-        self.low, self.high = (np.radians([[s[e] for s in STOPS.get(k, ((0, 0),) * 3)] for k in self.kind]) for e in (0, 1))
+        self.grip = (holds["grip"] if holds else np.array([.95 if k in ("hand", "foot") else .62 for k in self.kind]))[self.touch_of]
+        self.low, self.high = (holds["low"], holds["high"]) if holds else (np.radians([[s[e] for s in STOPS.get(k, ((0, 0),) * 3)] for k in self.kind]) for e in (0, 1))
+        self.full, self.limp = (holds["full"], holds["limp"]) if holds else (np.array([t.get(k, 0) for k in self.kind], float) for t in (HOLD, LIMP))
         self.v = np.zeros(3 + 3 * n)                                # of the first bone, then how fast each joint turns, in the axes of the world
         self.v[0] = speed / math.sqrt(self.big)
         self.free = np.array([p >= 0 for p in self.up])
@@ -212,7 +219,6 @@ class Fall:
         bent = turned_by(np.einsum("nji,njk->nik", self.r[np.array(self.up)], self.r))
         stand = np.where(self.free[:, None], bent, 0)
         self.low, self.high = np.minimum(self.low, stand), np.maximum(self.high, stand)      # a gallop may stretch a leg further: it does not snap back
-        full, limp = (np.array([t.get(k, 0) for k in self.kind], float) for t in (HOLD, LIMP))
         times = np.array([lets.get(m, lets.get(k, (0, .3))) for m, k in zip(self.names, self.kind)], float)
         self.level()
         out, t = [], 0.0
@@ -222,7 +228,7 @@ class Fall:
                 span = seconds / (shots - 1) * (1 - k)
                 many = max(1, math.ceil(span / STEP))
                 for _ in range(many):
-                    self.now(t, span / many, full, limp, times, stand, aims, pushes, damping)
+                    self.now(t, span / many, self.full, self.limp, times, stand, aims, pushes, damping)
                     t += span / many
             out.append((self.o * self.big, self.r.copy()))
         return out

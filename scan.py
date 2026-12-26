@@ -85,6 +85,19 @@ def welded(me, crumb=.02):
     return bm
 
 
+def calmed(me, fine):
+    """The same shape without what is finer than `fine`: tufts and scales melt into one closed skin, which the relief of the source is painted on."""
+    ob = bpy.data.objects.new("calm", me)
+    bpy.context.scene.collection.objects.link(ob)
+    skin = ob.modifiers.new("skin", "REMESH")
+    skin.mode, skin.voxel_size = "VOXEL", fine
+    soft = ob.modifiers.new("soft", "SMOOTH")
+    soft.factor, soft.iterations = .5, 4
+    made = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bpy.data.objects.remove(ob)
+    return made
+
+
 def astray(solid):
     """Whether the light shape left its source behind: it was moved or bent after `scan`, and its textures would land beside it."""
     t = tree(solid.source)

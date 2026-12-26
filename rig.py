@@ -44,7 +44,7 @@ class Clip:
         """{bone: (degrees, metres)} at t, from 0 (start) to 1 (end)."""
         if callable(self.moves):
             said = self.moves(t)
-            return {b: v if isinstance(v[0], (tuple, list)) else (v, (0, 0, 0)) for b, v in said.items()}
+            return {b: v if isinstance(v, tuple) and np.ndim(v[0]) else (v, (0, 0, 0)) for b, v in said.items()}
         out = {}
         for bone, keys in self.moves.items():
             keys = keys if isinstance(keys, dict) else {"rot": keys}
@@ -55,7 +55,7 @@ class Clip:
 class Rig:
     def __init__(self):
         self.names, self.up, self.at, self.tip, self.apart, self.girth = ["root"], [-1], [np.zeros(3)], [None], [False], [0.0]
-        self.clips, self.graph = {}, None
+        self.clips, self.graph, self.masks = {}, None, {}       # masks: name -> the bones that a movement played over another one takes
         self.rest, self.unit, self.body = None, INCH, None      # a skeleton of somebody else's (person.py): how its bones are turned at rest, and its skin
 
     def adopt(self, names, up, at, rest, body, unit):

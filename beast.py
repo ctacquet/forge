@@ -176,14 +176,16 @@ class Beast:
             return None, None
         return np.concatenate(points), tuple(np.concatenate([a[k] for a in links]) for k in (0, 1))
 
-    def tumble(self, name, how, start, speed, seconds, points, links):
-        seconds = seconds or how["seconds"] * math.sqrt(self.tall / fall.TALL)
+    def tumble(self, name, how, start, speed, seconds, points, links, own=None, tall=None, wrong=None, after=None):
+        """own, wrong: see fall.py; after: what is done to each picture at the end."""
+        tall = tall or self.tall
+        seconds = seconds or how["seconds"] * math.sqrt(tall / fall.TALL)
         shots = round(seconds * rig.RATE) + 1
         skin = {}
         if points is not None:
             most = links[0][np.arange(len(points)), links[1].argmax(1)]
             skin = {self.rig.names[i]: points[most == i] for i in np.unique(most)}
-        one, made = fall.fallen(lambda: fall.Fall(self.rig, skin, Said(start), speed=speed, tall=self.tall), how, shots)
+        one, made = fall.fallen(lambda: fall.Fall(self.rig, skin, Said(start), speed=speed, tall=tall, holds=own), how, shots, wrong)
         poses = one.poses(made)
         if points is not None:                           # a skin that bends goes a little lower than the solid pieces that were dropped
             deep = np.array([max(0.0, -self.rig.posed(points, links, Said(p), 0)[:, 2].min()) for p in poses])
@@ -193,6 +195,7 @@ class Beast:
             for i, p in enumerate(poses):
                 turn, (x, y, z) = p["body"]
                 p["body"] = (turn, (x, y, z + float(pull @ most[np.clip(i + near, 0, shots - 1)])))
+        poses = [after(p) for p in poses] if after else poses
         self.add(name, seconds, lambda t: poses[round(t * (shots - 1))])
 
     def play(self):

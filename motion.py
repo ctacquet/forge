@@ -16,10 +16,13 @@ WAY = (1, -1.25, .6)
 
 
 def film(ob, kit, links, views, full):
-    """clip_<name>_<number>.png for each clip. The camera takes in the whole movement and does not follow it."""
+    """clip_<name>_<number>.png for each clip; the clips it drew. The camera takes in the whole movement and does not follow it."""
     rest, rig = pack.points(ob), kit.rig
-    for c in rig.clips.values():
-        n = max(6, min(MOST, round(c.seconds * SHOTS))) if full else 6
+    # the same gait to the sides and backwards: six pictures of it are enough, and none of a shape being worked on
+    aside = {c.name for c in rig.clips.values() if c.name.endswith(("_back", "_left", "_right")) and c.name.rpartition("_")[0] in rig.clips}
+    seen = [c for c in rig.clips.values() if full or c.name not in aside]
+    for c in seen:
+        n = max(6, min(MOST, round(c.seconds * SHOTS))) if full and c.name not in aside else 6
         times = [i / n if c.loop else i / (n - 1) for i in range(n)]        # a loop: its end is its start, once is enough
         made = [rig.posed(rest, links, c, t) for t in times]
         body = kit.wearer and [rig.posed(kit.wearer.points, (kit.wearer.index, kit.wearer.weight), c, t) for t in times]
@@ -48,6 +51,7 @@ def film(ob, kit, links, views, full):
         pack.place(kit.fringe[0], kit.fringe[1]["points"])
     if kit.wearer:
         pack.place(kit.wearer.shown, kit.wearer.points)
+    return seen
 
 
 WIDE, HIGH = 480, 270           # the picture of a player: what a hand holds is judged there
@@ -122,3 +126,4 @@ def in_hands(ob, kit, links, views, full):
     for o in (eye, ground, *drawn.values(), *(x for x in sc.objects if x.type == "LIGHT")):
         bpy.data.objects.remove(o)
     pack.place(ob, rest)
+    return list(view.clips.values())

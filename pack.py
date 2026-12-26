@@ -1,4 +1,5 @@
 """From the parts of a recipe to what the game loads: one mesh, its maps, its collision, its .vmat and .vmdl. Runs in Blender."""
+import json
 import math
 import random
 from pathlib import Path
@@ -526,7 +527,7 @@ def moving(ob, kit, key, assets, folder, links, wears=None, cards=None):
             p, f = hair.fewer(cards, one)
             dmx.mesh(out / f"{key}_hair{n}.dmx", f"{key}_hair", rig.bones(), p * INCH, cards["normals"], cards["uv"], f, cards["links"], f"{key}_hair")
     skel = person.SKEL if kit.wearer else f"{at}.skel"
-    files = {} if kit.wearer else {f"{key}.skel": graph.skeleton(f"{at}.dmx")}
+    files = {} if kit.wearer else {f"{key}.skel": graph.skeleton(f"{at}.dmx", rig.masks, rig.names)}
     clips = {}
     for c in rig.clips.values():
         rig.write_clip(out / f"{key}_{c.name}.dmx", c)
@@ -540,6 +541,9 @@ def moving(ob, kit, key, assets, folder, links, wears=None, cards=None):
     elif rig.graph:
         files[f"{key}.ag"] = graph.written(rig.graph, f"{at}.vmdl", f"{at}.skel", clips)
         files[f"{key}.prefab"] = graph.prefab(key, f"{at}.vmdl", f"{at}.ag")
+        if rig.graph[0] == "creature":                   # and one to play as
+            root = json.loads((TEMPLATES / "player.json").read_text(encoding="utf-8"))
+            files[f"{key}_player.prefab"] = graph.packed(graph.player(root, f"{key}_player", f"{at}.vmdl", f"{at}.ag", rig.graph[1]["size"], rig.graph[1]["speeds"]))
     return files
 
 
