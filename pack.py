@@ -2,6 +2,7 @@
 import json
 import math
 import random
+import re
 from pathlib import Path
 from string import Template
 
@@ -675,6 +676,15 @@ def moving(ob, kit, key, assets, folder, links, wears=None, cards=None):
     return files
 
 
+def pushed(model):
+    """A .vmdl whose collision is one hull per piece instead of a mesh: only hulls have a weight, for what falls and is picked up."""
+    mesh = "maxMeshVertices = 0\n\t\t\t\t\t\tqemError = 0.0"
+    if model.count(mesh) != 1:
+        raise ValueError("this .vmdl has no collision mesh")
+    hull = ("faceMergeAngle = 10.0", "maxHullVertices = 0", 'import_mode = "HullPerElement"', 'optimization_algorithm = "QEM"')
+    return model.replace('"PhysicsMeshFile"', '"PhysicsHullFile"').replace(mesh, "\n\t\t\t\t\t\t".join(hull))
+
+
 def in_hands(ob, kit, key, assets, folder, links):
     """What an object for the hands has more: its first person (a second model that has the bones of the arms, its clips, its graph) and three prefabs."""
     hand, out, view = kit.hand, assets / folder, f"{key}_v"
@@ -684,6 +694,7 @@ def in_hands(ob, kit, key, assets, folder, links):
     dmx.mesh(out / f"{view}.dmx", key, rig.bones(), corner[:, :3] * INCH, corner[:, 5:], corner[:, 3:5], by_material(ob, kit, key, index, kept), (bones[which], pulls[which]), key)
     said = dict(key=view, folder=folder, surface="default", hair_mesh="", lods="", hair_material="", hair_shown="")
     model = blocks("rigged.vmdl", **said, each=[]).replace(f'from = "{view}.vmat"', f'from = "{key}.vmat"').replace(f'to = "{folder}/{view}.vmat"', f'to = "{folder}/{key}.vmat"')
+    model = re.sub(r"\t\t\t\{\n\t\t\t\t_class = \"LODGroupList\".*?\n\t\t\t\},\n", "", model, flags=re.S)          # seen from one distance only
     files, clips = {f"{view}.vmdl": model, f"{view}.skel": graph.skeleton(f"{at}.dmx")}, {}
     for c in rig.clips.values():
         rig.write_clip(out / f"{view}_{c.name}.dmx", c)
@@ -743,7 +754,7 @@ def write(ob, kit, key, assets, folder, surface, material, links=None, wears=Non
     said = dict(key=key, folder=folder, surface=surface)
     solid = solid_text(kit, key)                         # first: it makes the box of a recipe without hull
     if kit.hand:                                         # on the ground and in the hand of others, it is a prop like another
-        files = {f"{key}.vmdl": blocks("model.vmdl", **said), **in_hands(ob, kit, key, assets, folder, links)}
+        files = {f"{key}.vmdl": pushed(blocks("model.vmdl", **said)), **in_hands(ob, kit, key, assets, folder, links)}
     elif links:
         solids = list(dict.fromkeys(kit.hull_bones))
         at = f"{folder}/{key}"

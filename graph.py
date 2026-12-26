@@ -93,9 +93,9 @@ class Graph:
         return [asked, self.node("Blend1DNode", Parameter=self.out(asked, "Value"), Loop=loop,
                                  Points=[{"Name": name, "Value": value, "Graph": self.result(self.plays(clip, loop))} for name, clip, value in (("Rest", rest, 0), ("Other", other, 1))])]
 
-    def ends(self, was, then, seconds=.2):
-        """Goes from a state to another when its clip is over."""
-        asked = self.node("StateCompletedConditionNode", AtClipEnd=False)
+    def ends(self, was, then, seconds=.2, last=False):
+        """Goes from a state to another when its clip is over, or `seconds` before. last: only at its very end, which leaves another way out the time to be asked."""
+        asked = self.node("StateCompletedConditionNode", AtClipEnd=last)
         return {"From": was, "To": then, "Graph": {"Version": 1, "nodes": [asked, self.leads("TransitionNode", f"{was} to {then}", condition=self.out(asked), seconds=seconds)]}}
 
     def blends(self, parameter, points):
@@ -278,11 +278,11 @@ def in_hands(g, actions, clips):
     blows = [("fire", "fire")] if "fire" in clips else [("swing", "swing_back")] if "swing" in clips else [("use", None)] if "use" in clips else []
     for first, second in blows:                          # two states that hand over to each other: a second shot starts at once
         states.append(g.state("Attack", pose(first), 340, 0))
-        leads.append(g.ends("Attack", "Hold", .15))
+        leads.append(g.ends("Attack", "Hold", .15, True))
         busy.append("Attack")
         if second:
             states.append(g.state("Again", pose(second), 340, 200))
-            leads += [g.ends("Again", "Hold", .15), g.when("Attack", "Again", on("b_attack"), seconds=.03), g.when("Again", "Attack", on("b_attack"), seconds=.03)]
+            leads += [g.ends("Again", "Hold", .15, True), g.when("Attack", "Again", on("b_attack"), seconds=.03), g.when("Again", "Attack", on("b_attack"), seconds=.03)]
             busy.append("Again")
         leads += [g.when(s, "Attack", on("b_attack"), seconds=.03 if first == "fire" else .08) for s in (*calm, "Deploy")]
     if "dry" in clips:
@@ -398,6 +398,7 @@ def prefab(name, model, ag, lights=()):
 
 
 # ---- what a hand holds
+OUT = (-.27060, -.27060, -.65328, .65328)               # cases fly to the right and up: s&box throws them along x
 ARMS_SHOWN = 21                                          # the body groups of the arms that s&box's own weapons ask for
 
 
@@ -442,7 +443,7 @@ def effects(p, muzzle, eject):
 def ends_of(p, muzzle, eject, off=(0, 0, 0)):
     """The places of the flash and of the cases, in metres on the object, as children."""
     made = [(n, [(v - o) * INCH for v, o in zip(at, off)]) for n, at in (("muzzle", muzzle), ("eject", eject)) if at is not None]
-    return [p.thing(n, n, at=at) for n, at in made]
+    return [p.thing(n, n, at=at, turn=OUT if n == "eject" else (0, 0, 0, 1)) for n, at in made]
 
 
 def view_prefab(name, model, ag, arms, muzzle, eject):

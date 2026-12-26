@@ -474,6 +474,11 @@ def run():
             ob, _ = pack.assemble(f, "gun", 64, False)
             links = f.rig.weights(pack.points(ob), pack.points(ob, "owner"), [p["bone"] for p in f.parts])
             files = pack.in_hands(ob, f, "gun", assets, folder, links)
+            self.assertNotIn("LODGroupList", files["gun_v.vmdl"])
+            self.assertEqual(files["gun_v.vmdl"].count("{"), files["gun_v.vmdl"].count("}"))
+            ground = pack.pushed(pack.blocks("model.vmdl", key="gun", folder=folder, surface="metal"))           # a mesh has no weight: it would float
+            self.assertIn('"PhysicsHullFile"', ground)
+            self.assertNotIn("qemError", ground)
             made = {f"{folder}/{n}" for n in files} | {str(p.relative_to(assets)) for p in assets.rglob("*.dmx")}
             for n, text in files.items():
                 for said in re.findall(rf"{folder}/[\w.]+", text):

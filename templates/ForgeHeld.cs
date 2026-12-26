@@ -77,7 +77,7 @@ public class ForgeHeld : BaseCombatWeapon
 
 		_waiting = false;
 		if ( Kind == Does.Swing )
-			ShootBullet( distance: Reach, radius: 8f, damage: BlowDamage, force: BlowForce );
+			ImpactEffect( ShootBullet( distance: Reach, radius: 8f, damage: BlowDamage, force: BlowForce ) );
 		else
 			OnUsed?.Invoke( this );
 	}
@@ -100,6 +100,9 @@ public class ForgeHeld : BaseCombatWeapon
 		if ( !ViewModel.IsValid() ) return;
 
 		var player = Owner;
+
+		// the arms of the first person are not for a camera that stands behind the player
+		camera.RenderExcludeTags.Set( "firstperson", player is { ThirdPerson: true } );
 		var speed = player.IsValid() && player.IsOnGround ? player.Velocity.WithZ( 0 ).Length : 0f;
 		var sprints = speed > 150f && Input.Down( "run" ) && _busy > .4f && !IsAiming;
 
