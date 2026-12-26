@@ -30,6 +30,7 @@ Idle, deploy, holster, sprint and aim are always there. A key of `action` may sa
 - Seen thirty centimetres from the eye: `DENSITY = 3200` to `5000`, `WEAR_WIDTH = .0015`, bevels of .5 to 2 mm, 5,000 to 10,000 triangles.
 - **Open `.forge/NAME_held.png`**: in the first person, aimed or striking, both sides of the hand, and a body carrying it. Then `NAME_clips.png` and `NAME_CLIP.gif`. Usual suspects: a finger through the object, a hand too low, an object that fills the view (`view=(x, y, z)`, the grip from the eye; `tilt=`).
 - Written: `NAME.vmdl` (on the ground, and in the hand of others), `NAME_v.*` (the first person), `NAME_vm.prefab`, `NAME_wm.prefab`, and `NAME.prefab`, the one to use. `Code/ForgeHeld.cs` is put once in the project: it is yours to change.
-- In the game: `NAME.prefab` in `StartingItems` of a `BaseInventoryComponent` on the player. Damage, ammunition and rate are on the prefab; for a flask, `ForgeHeld.OnUsed` is called at the sip. It drives `b_attack`, `b_reload`, `b_sprint` and `ironsights` by itself.
+- To try it: `s.player(0, 0, third=False, holds=("service_pistol", "hatchet"))` in a scene (`help scenes`).
+- In the game: `NAME.prefab` in `StartingItems` of a `BaseInventoryComponent` on the player. Damage, ammunition and rate are on the prefab; for a flask, `ForgeHeld.OnUsed` is called at the sip. The keys 1 to 9 change objects (`SlotKeys`). It drives `b_attack`, `b_reload`, `b_sprint` and `ironsights` by itself.
 - Sounds are not made: give `AttackSound` and the others on the prefab.
 - Examples: `recipes/service_pistol.py`, `recipes/hatchet.py`, `recipes/canteen.py`.

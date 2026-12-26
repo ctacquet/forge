@@ -216,7 +216,7 @@ h.reload("magazine", way=(-.21, 0, -1), out=.13, seconds=1.8)
 - Sortes : `pistol`, `smg`, `rifle`, `shotgun`, `melee`, `melee_two_handed`, `item`. Pour les armes longues, `left=(x, y, z)` dit où va la main gauche.
 - Mouvements : **`fire`**, **`reload`**, **`swing`** (frapper), **`use`** (boire, utiliser), **`action`** (le sien). Tenir, sortir, ranger, courir et viser sont toujours faits.
 - Images en plus : `.forge/<nom>_held.png` (ce que voit le joueur, la main des deux côtés, le corps qui porte l'objet) et les films des mouvements.
-- Dans le jeu : mettre `<nom>.prefab` dans `StartingItems` d'un `BaseInventoryComponent` sur le joueur. `make` dépose une fois `Code/ForgeHeld.cs` dans le projet : balancement, visée, coup et utilisation. Dégâts, munitions et cadence se règlent sur le prefab. Les sons restent à donner.
+- Dans le jeu : mettre `<nom>.prefab` dans `StartingItems` d'un `BaseInventoryComponent` sur le joueur. `make` dépose une fois `Code/ForgeHeld.cs` dans le projet : balancement, visée, coup et utilisation. Dégâts, munitions et cadence se règlent sur le prefab. Les sons restent à donner. Pour essayer dans une scène Forge : `s.player(0, 0, third=False, holds=("service_pistol", "hatchet"))`, les touches 1 et 2 changent d'objet.
 - Exemples : `service_pistol`, `hatchet`, `canteen`.
 
 ## Un lieu à parcourir
@@ -262,7 +262,7 @@ Le 25/12/2026, même moteur : `jerrycan`, `jerrycan:rusty` et `barrel` compilent
 Le même jour : `jerrycan` et `weapon_crate` avec leurs marquages, lisibles, à l'endroit et sur les bons côtés. Les textures fines arrivent avec un léger retard : une capture prise trop tôt est floue.
 Le même jour : `chest` s'ouvre et se ferme, sa collision suit le couvercle ; `boar` marche, court, charge et meurt sans que ses pieds glissent, son poil est découpé, et ses versions de loin gardent des mèches entières. La scène `clearing` s'ouvre et se joue telle que Forge l'écrit : herbe partout sauf dans le coffre, joueur habillé qui marche, court et fait ses gestes.
 Le même jour : `field_jacket` sur l'humain, sans trou ni peau qui traverse ; ses trois gestes se jouent une fois chacun pendant que les jambes marchent. Pas vu : la veste sur le corps féminin, ni ses versions de loin.
-Pas encore vu dans s&box : les cordes de `barrel` et `weapon_crate` avec le tissu plus fin, les ciels `day`, `overcast` et `night`, `water_pump`, `basket`, `tarp`, `cover`, un marquage fait d'un logo, et ces objets avec un shader à soi.
+Pas encore vu dans s&box : les armes et objets en main, les cordes de `barrel` et `weapon_crate` avec le tissu plus fin, les ciels `day`, `overcast` et `night`, `water_pump`, `basket`, `tarp`, `cover`, un marquage fait d'un logo, et ces objets avec un shader à soi.
 
 s&box ne signale pas un nom de réglage faux dans un `.vmat` : il compile, et la texture manque sans un mot. Après un changement de `templates/`, regarder le modèle dans le moteur, dans une scène avec un ciel (sans reflets, le métal est noir).
 

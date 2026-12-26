@@ -28,6 +28,9 @@ public class ForgeHeld : BaseCombatWeapon
 	/// <summary>Horizontal field of view the object is drawn for, whatever the player's own is.</summary>
 	[Property] public float ViewField { get; set; } = 80f;
 
+	/// <summary>The keys 1 to 9 change what is in the hands. Turn it off when your game has its own way.</summary>
+	[Property] public bool SlotKeys { get; set; } = true;
+
 	/// <summary>What shows while nobody holds it.</summary>
 	[Property] public GameObject Dropped { get; set; }
 
@@ -60,6 +63,15 @@ public class ForgeHeld : BaseCombatWeapon
 
 	protected override void Think()
 	{
+		if ( SlotKeys && Inventory.IsValid() )
+		{
+			for ( var i = 0; i < 9; i++ )
+			{
+				if ( Input.Pressed( $"Slot{i + 1}" ) && Inventory.GetSlot( i ) is { } other && other != this )
+					Inventory.Switch( other );
+			}
+		}
+
 		if ( IsReloading ) _busy = 0;
 		if ( !_waiting || _effect > 0 ) return;
 

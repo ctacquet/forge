@@ -308,11 +308,11 @@ class Scene:
                                                Orthographic=False, Priority=1, RenderExcludeTags="", RenderTags="", TargetEye="None", Viewport="0,0,1,1", ZFar=20000, ZNear=4),
                  self.part("Tonemapping", ExposureCompensation=(self.sky_said or {}).get("open", 0)), turn=turn, tags="maincamera")
 
-    def player(self, x, y, turn=0.0, third=True, wears=("shirt/tshirt/tshirt", "trousers/jeans/jeans", "shoes/boots/army_boots"), body=None):
+    def player(self, x, y, turn=0.0, third=True, wears=("shirt/tshirt/tshirt", "trousers/jeans/jeans", "shoes/boots/army_boots"), body=None, holds=()):
         """The s&box human with its own controller: walks, runs, jumps. wears: clothes that come with s&box, or the name of one made with Forge;
-        nothing in it: what the player chose in their own s&box. body: the name of a creature made with Forge, to play as it instead."""
+        nothing in it: what the player chose in their own s&box. body: the name of a creature made with Forge, to play as it instead. holds: what it carries, objects made with f.held: the keys 1, 2, 3 change them."""
         if body:
-            return self.played(body, x, y, turn, third)
+            return self.carries(self.played(body, x, y, turn, third), holds)
         root = self.renewed(json.loads((HERE / "templates" / "player.json").read_text(encoding="utf-8")))
         root.update(Name="Player", Tags="player", Position=said(np.array([x, y, self.height(x, y) + .05]) * INCH), Rotation=said(spin(turn)))
         root["Components"][0]["ThirdPerson"] = third
@@ -330,6 +330,20 @@ class Scene:
                 dresser["Clothing"].append({"Clothing": own if "/" not in w else f"models/citizen_clothes/{w}.clothing", "Tint": .5})
         self.objects.append(root)
         self.walks = root
+        return self.carries(root, holds)
+
+    def carries(self, root, holds):
+        """Gives a player the objects of its hands."""
+        if holds:
+            items = []
+            for name in holds:
+                key = self.project.prefix + name
+                file = f"{self.project.folder}/{key}/{key}.prefab"
+                if self.project.assets and not (self.project.assets / file).exists():
+                    self.missing.append(name)
+                items.append({"_type": "gameobject", "prefab": file})
+            root["Components"].append({"__type": "Sandbox.BaseInventoryComponent", "__guid": self.id("inventory"), "__enabled": True, "UsesLoadout": True, "GiveOnStart": True,
+                                       "Behaviour": "Hotbar", "MaxSlots": max(6, len(items)), "PickupMode": "Touch", "PickupRadius": 48, "StartingItems": items, "StartingAmmo": []})
         return root
 
     def played(self, body, x, y, turn, third):

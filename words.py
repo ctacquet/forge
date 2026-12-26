@@ -8,7 +8,7 @@ HERE = Path(__file__).resolve().parent
 CODE = {"kit.py": {"Kit": "f.", "Solid": "solid."}, "sketch.py": {"Sketch": "sketch."}, "person.py": {"Person": "person."}, "beast.py": {"Beast": "animal."}, "creature.py": {"Creature": "creature."}, "held.py": {"Held": "held."},
         "scene.py": {"Scene": "s."}}
 INNER = {"bm", "leaks", "repair", "volume", "area", "filled", "limits", "arm", "posed", "zone", "stand", "step", "surface", "tumble", "gait",
-         "id", "part", "teeth", "fill", "earth", "renewed", "weather", "text", "write", "played"}      # not for recipes; `part` of a scene only
+         "id", "part", "teeth", "fill", "earth", "renewed", "weather", "text", "write", "played", "carries"}      # not for recipes; `part` of a scene only
 ONLY = {"Creature": {"bone", "leg", "arm", "tail", "wheel", "piston", "part", "hull", "long", "hang", "idle", "walk", "run", "gait", "jump", "act", "attack", "death", "play", "moves"},
         "Held": {"fire", "reload", "swing", "use", "action"}}      # what a recipe uses of it
 
