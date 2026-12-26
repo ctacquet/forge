@@ -913,10 +913,11 @@ class Kit:
             raise RecipeError(f"scatter: only {len(out)} of {count} {solid.name} fit {gap} m apart")
         return out
 
-    def plant(self, height, width, kind="tree", leaf=None, colour="4a6a2a", tip="8a9a45", bark="5d4f40", trunk=None, size=None, count=None, droop=None, seed=1, moss=0.0, at=(0, 0, 0)):
+    def plant(self, height, width, kind="tree", leaf=None, colour="4a6a2a", tip="8a9a45", bark="5d4f40", trunk=None, size=None, count=None, droop=None, seed=1, moss=0.0, wind=1.0, at=(0, 0, 0)):
         """A whole plant, its leaves moved by the wind of the game; it adds its parts and its collision (the foot of the trunk) by itself.
         kind: tree, fir or bush; leaf: broad, long or needle; colour, tip: the darkest and the palest leaves; trunk: its radius, in metres;
-        size, count: how long a sprig of leaves is, and how many; droop: how much they hang."""
+        size, count: how long a sprig of leaves is, and how many; droop: how much they hang;
+        wind: how easily it moves, 2 twice as much, 0 still."""
         if kind not in plant.HABITS:
             raise RecipeError(f"plant: kind is {', '.join(plant.HABITS)}, not {kind}")
         leaf = leaf or ("needle" if kind == "fir" else "broad")
@@ -928,19 +929,19 @@ class Kit:
         size = size or (min(.75, .10 + .065 * height) if kind != "bush" else min(.42, .10 + .16 * height))
         count = count or max(60, min(1100, round({"bush": 1.6, "tree": 1.35, "fir": 2.4}[kind] * math.pi * width * height / size ** 2)))
         made, cards = plant.fitted(kind, height, width, trunk, dict(kind=leaf, size=size, count=count, droop=droop if droop is not None else .10 if kind == "fir" else .22), seed)
-        points, faces, uv, grain, wind = plant.wood(made)
+        points, faces, uv, grain, tints = plant.wood(made)
         off = np.array(at, float)
         s = object.__new__(Solid)
         s.name, s.me = "wood", bpy.data.meshes.new("wood")
         s.me.from_pydata((points + off).tolist(), [], faces)
-        for name, values in (("grain", grain), ("wind", wind)):
+        for name, values in (("grain", grain), ("wind", tints)):
             s.me.attributes.new(name, "FLOAT_VECTOR", "POINT").data.foreach_set("vector", values.astype(np.float32).ravel())
         s.me.attributes.new("strip", "FLOAT_VECTOR", "CORNER").data.foreach_set("vector", np.c_[uv, uv[:, 0] * 0].astype(np.float32).ravel())
         self.part(s, "bark", bark, wear=0, dirt=.35, moss=moss, name="wood", on="ground", smooth=60)
         self.parts[-1]["sways"] = True
         for k in ("points", "roots"):
             cards[k] = cards[k] + off
-        self.leaves = dict(cards, picture=plant.picture(leaf, colour, tip, seed), pale=tip, height=height)
+        self.leaves = dict(cards, picture=plant.picture(leaf, colour, tip, seed), pale=tip, height=height, wind=wind)
         self.hull(self.cyl(trunk * (1.25 if kind != "bush" else 1.6), min(height * (.45 if kind != "bush" else .30), 3.0), at=at, segs=8))
         return s
 

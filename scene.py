@@ -182,7 +182,7 @@ class Scene:
         power, up, round_, clear = (d if v is None else v for v, d in ((strength, power), (height, up), (way, round_), (far, clear)))
         self.sky_said = dict(kind=kind, up=up, way=round_, open=open_)
         self.add("Sky", (0, 0, 20), self.part("SkyBox2D", SkyMaterial=SKIES[kind], SkyIndirectLighting=True, Tint="1,1,1,1"))
-        self.add("Sun", (0, 0, 20), self.part("DirectionalLight", LightColor=said([c * power * 2 for c in lin(colour)] + [1]), Shadows=True, SkyColor="0,0,0,1", FogMode="Enabled", FogStrength=1),
+        self.add("Sun", (0, 0, 20), self.part("DirectionalLight", LightColor=said([c * power * 2 for c in lin(colour)] + [1]), Shadows=True, SkyColor="0,0,0,0", FogMode="Enabled", FogStrength=1),
                  turn=spin(round_ + 180, up))
         self.add("Haze", (0, 0, 0), self.part("Fog", FogEnabled=True, DistanceEnabled=True, Mode="Exponential", StartDistance=round(clear * .04 * INCH), AttenuationDistance=round(clear * 1.04 * INCH),
                                              MaximumOpacity=.92, ColorSource="SceneSky", SunLightingEnabled=True, SkyAffect=0))
@@ -257,7 +257,7 @@ class Scene:
         lows = [self.height(p + i * grid / 2, q + j * grid / 2) for p, q in squares for i in (-1, 1) for j in (-1, 1)] or [self.height(x, y)]
         if max(lows) - min(lows) > .06:
             raise SceneError(f"the ground is not level under {name or kit}: ground(flat=[({x:g}, {y:g}, {math.hypot(len(rows), wide) * grid / 4 + 1:.0f})])")
-        self.cleared += [(p, q, turn, grid, grid) for p, q in squares]
+        self.cleared += [(p, q, turn, grid + 2 * LEAN, grid + 2 * LEAN) for p, q in squares]
         first, base = len(self.objects), max(lows)
         for piece, a, b, more in todo:
             if piece != "wall" and piece not in pieces:

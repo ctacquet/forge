@@ -4,7 +4,7 @@
 	"shader"		"shaders/glass.shader"
 	"F_DO_NOT_CAST_SHADOWS"		"1"
 	"AlbedoAbsorption"		"1.000"
-	"g_flBlurAmount"		"0.300"
+	"g_flBlurAmount"		"0.080"
 	"g_flRefractionStrength"		"1.005"
 	"g_flTintColor"		"[1.000000 1.000000 1.000000 0.000000]"
 	"TextureColor"		"${folder}/${key}_color.png"

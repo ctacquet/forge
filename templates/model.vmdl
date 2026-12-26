@@ -63,7 +63,7 @@
 						auto_max_error = 0.02
 						auto_lock_border_vertices = false
 						auto_permissive_simplification = true
-						auto_protect_uv_seams = true
+						auto_protect_uv_seams = false
 						auto_prune_isolated_components = false
 						meshes = [  ]
 					},
@@ -75,7 +75,7 @@
 						auto_max_error = 0.08
 						auto_lock_border_vertices = false
 						auto_permissive_simplification = true
-						auto_protect_uv_seams = true
+						auto_protect_uv_seams = false
 						auto_prune_isolated_components = true
 						meshes = [  ]
 					},

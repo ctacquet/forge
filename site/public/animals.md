@@ -12,7 +12,7 @@ Two 16:9 pictures, in 4K if possible (2K is enough for a small animal), on a pla
 1. **the body**: side, front, back and top, the same animal at the same scale, and three close-ups of the coat;
 2. **the head**: side, three-quarter, front and top, with the first sheet given as a reference so that it stays the same animal.
 
-Any access to Nano Banana 3 will do (Gemini, an API, ElevenLabs...). In December 2026 a 4K picture costs 6 to 8 cents on ElevenLabs. **An AI that follows this guide asks the person before spending anything.**
+Any access to Nano Banana 3 will do (Gemini, an API, ElevenLabs...). A subscription that already includes it comes first: the Gemini app gives up to 2K, in 16:9, at no extra cost. For 4K, count 6 to 8 cents a picture on ElevenLabs in December 2026. **An AI that follows this guide asks the person before spending anything.**
 
 The body (replace what is between brackets):
 

@@ -11,9 +11,9 @@
 	"g_flNormalVariation"		"0.000"
 	"g_flMinRoughness"		"0.500"
 	"g_flEdgeFrequency"		"1.000"
-	"g_flEdgeAmplitude"		"0.300"
+	"g_flEdgeAmplitude"		"${edge}"
 	"g_flBranchFrequency"		"0.500"
-	"g_flBranchAmplitude"		"0.600"
+	"g_flBranchAmplitude"		"${branch}"
 	"g_flSwayStrength"		"${sway}"
 	"g_flSwaySpeed"		"1.000"
 }

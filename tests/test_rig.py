@@ -93,6 +93,17 @@ class Moves(unittest.TestCase):
         self.assertGreater(w[0][index[0] == 2].sum(), .9)
         self.assertLess(w[1][index[1] == 2].sum(), .3)
 
+    def test_what_is_behind_its_joint_stays_with_the_bone_before(self):
+        def share(ahead):
+            r = rig.Rig()
+            r.bone("neck", (0, 0, 0), tip=(.2, 0, 0))
+            r.bone("head", (.2, 0, 0), parent="neck", tip=(.5, 0, -.2), girth=.1, ahead=ahead)
+            index, w = r.weights(np.array([[.1, 0, .2], [.25, 0, .2]]), np.zeros(2, int), [("neck", "head")])
+            return (w * (index == 2)).sum(1)
+        self.assertGreater(share(None)[0], .5)
+        self.assertLess(share((1, 0, 0))[0], .2)
+        self.assertAlmostEqual(share((1, 0, 0))[1], share(None)[1])
+
     def test_quaternions(self):
         for rot in ((0, 0, 0), (180, 0, 0), (0, -107, 0), (20, 30, 200)):
             m = rig.turned(rot)
@@ -196,12 +207,13 @@ class Beasts(unittest.TestCase):
             self.assertLess(np.abs(places[-1] - places[-2]).max(), .002, f"{name} does not end still")
             self.assertGreater(abs(clip.pose(1)["body"][0][0]), 60, f"{name} is not on its side")
             first = beast.Said({}) if name == "death" else self.rig.clips["run"]
-            np.testing.assert_allclose(places[0][1:, :2], self.rig.world(first, .45)[0][1:, :2], atol=1e-6)
+            trunk = [self.rig.index(n) for n in ("body", "hips", "chest", "neck", "head", "tail")]           # the legs start folded, see below
+            np.testing.assert_allclose(places[0][trunk, :2], self.rig.world(first, .45)[0][trunk, :2], atol=1e-6)
             for f in range(clip.frames):
                 for bone, (turn, _) in clip.pose(f / (clip.frames - 1)).items():
                     low, high = fall.STOPS.get(bone[:-2] if bone[-2:] in ("_l", "_r") else bone, ((-181,) * 3, (181,) * 3))[1] if bone != "body" else (-181, 181)
-                    drawn = clip.pose(0)[bone][0][1]
-                    low, high = min(low, drawn), max(high, drawn)
+                    drawn = [clip.pose(0)[bone][0][1], first.pose(.45).get(bone, ((0, 0, 0),))[0][1]]
+                    low, high = min(low, *drawn), max(high, *drawn)
                     self.assertTrue(low - 14 < turn[1] < high + 14, f"{name} {bone}: {turn[1]:.0f} degrees")
 
     def test_the_same_fall_twice_and_a_quicker_one_for_a_small_animal(self):
@@ -217,6 +229,35 @@ class Beasts(unittest.TestCase):
             a, b, small = made(1), made(1), made(.25)
         self.assertEqual(a.pose(1), b.pose(1))
         self.assertAlmostEqual(small.seconds, a.seconds / 2, places=6)
+
+    def test_a_run_that_falls_does_not_cross_its_legs_through_the_ground(self):
+        self.b.run(.60, .5)
+        self.b.death()
+        run, falls = self.rig.clips["run"], self.rig.clips["death_run"]
+        deep = []
+        for phase in np.arange(0, 1, .125):              # half way into the game's change of clip, from any moment of the run
+            a, b = run.pose((phase + .06 / run.seconds) % 1), falls.pose(.06 / falls.seconds)
+            half = {}
+            for n in set(a) | set(b):
+                (p, x), (q, y) = (said.get(n, ((0, 0, 0), (0, 0, 0))) for said in (a, b))
+                u, _, v = np.linalg.svd(sum(r if np.ndim(r) == 2 else rig.turned(r) for r in (p, q)))
+                half[n] = (u @ v, (np.array(x) + y) / 2)
+            places, turns = self.rig.world(beast.Said(half))
+            deep.append(min((places[k] + turns[k] @ (p[3] - self.rig.at[k]))[2] for names, _, p in self.b.legs.values() for k in [self.rig.index(names[2])]))
+        self.assertGreater(np.mean(deep), -.04)
+
+    def test_of_two_falls_the_one_that_does_not_throw_its_legs_up(self):
+        class Lying:
+            names, touch, touch_of, big = ("foot_l", "foot_r", "hand_l", "hand_r"), np.zeros((4, 3)), np.arange(4), 1.0
+
+            def __init__(self, high):
+                self.high = high
+
+            def run(self, seconds, shots, lets, aims, pushes):
+                side = rig.turned((90, 0, 0))
+                return [(np.array([[0, 0, z]] * 4), np.array([side] * 4)) for z in (0, self.high, .05)]
+        tries = [Lying(z) for z in (.4, .3, .05, .02)]
+        self.assertIs(fall.fallen(iter(tries).__next__, dict(seconds=1, lets={}, aims=(), pushes=()), 3)[0], tries[2])
 
     def test_its_graph(self):
         self.b.idle()
@@ -263,6 +304,8 @@ class Skin(unittest.TestCase):
         self.assertGreater(share[0].get("head", 0), .6)
         self.assertGreater(share[1].get("chest", 0) + share[1].get("body", 0), .5)
         self.assertGreater(share[2].get("arm_l", 0) + share[2].get("fore_l", 0), .9)
+        nape, w = r.weights(np.array([(.27, 0, .90)]), np.zeros(1, int), [b.bones])            # above the neck: a head thrown up does not fold it
+        self.assertLess(w[nape == r.index("head")].sum(), .3)
 
 
 class Hair(unittest.TestCase):

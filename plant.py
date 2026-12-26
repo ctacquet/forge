@@ -351,12 +351,17 @@ def picture(kind, colour, tip, seed=1):
 
 # ---- the wind
 
+# The wind of s&box is a setting of the engine, r_world_wind_strength: 40, which the shader gets as 0.4, too weak for the 0 to 1 its editor offers here.
+# So the leaves (EDGE) and the branches (BRANCH) go further: about 1 cm at 40, and a branch sweeps 5 cm in a gale of 150.
+EDGE, BRANCH = 3.0, 4.0
+
+
 def sway(height):
-    """How hard the whole plant leans (g_flSwayStrength): its top goes about 1.5 % of its height aside in a fresh wind."""
-    return round(min(25.0, max(1.0, math.sqrt(height * .015 * 39.37 / 6.5) / (height * 39.37 * 1e-4))), 2)
+    """How hard the whole plant leans (g_flSwayStrength): its top swings about 1 % of its height each way in the wind s&box has by itself."""
+    return round(min(25.0, max(1.0, math.sqrt(height * .010 * 39.37 / 1.5) / (height * 39.37 * 1e-4))), 2)
 
 
-def blown(points, normals, colours, time, wind=(5.0, 0, 0), strength=1.0, speed=1.0, edge=(1.0, .3), branch=(.5, .6)):
+def blown(points, normals, colours, time, wind=(.4, 0, 0), strength=1.0, speed=1.0, edge=(1.0, EDGE), branch=(.5, BRANCH)):
     """Where foliage.shader puts points (inches) at a time: to check here what the game will do. edge, branch: (frequency, amplitude)."""
     p, wind = np.array(points, float), np.array(wind, float)
     force = np.linalg.norm(wind)

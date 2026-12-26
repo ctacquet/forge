@@ -604,7 +604,8 @@ def shown_leaves(kit, folder, key):
 def growing(ob, kit, key, assets, folder):
     """What a plant has more: its meshes, near and far, with the colours that the wind reads, and its two materials."""
     out, wind = assets / folder, points(ob, "wind")
-    sway = plant.sway(kit.leaves["height"])
+    blow = kit.leaves["wind"]
+    sway = min(25.0, plant.sway(kit.leaves["height"]) * blow ** .5)
     for n, (share, one, larger) in enumerate(((1, 1, 1), *((s, o, w) for _, s, o, w in PLANT))):
         if n:
             c, f, near, kept, less = lesser(ob, share)
@@ -618,12 +619,12 @@ def growing(ob, kit, key, assets, folder):
         colours = np.concatenate([np.c_[wind[near], np.ones(len(near))], l["colours"]])
         dmx.mesh(out / f"{key}{n or ''}.dmx", key, [], np.concatenate([c[:, :3], l["points"]]) * INCH, np.concatenate([c[:, 5:], l["normals"]]),
                  np.concatenate([c[:, 3:5], l["uv"]]), sets, None, key, colours)
-    said = dict(key=key, folder=folder, sway=f"{sway:.3f}", pale=" ".join(f"{v:.3f}" for v in looks.rgb(kit.leaves["pale"])[:3]))
+    said = dict(key=key, folder=folder, sway=f"{sway:.3f}", edge=f"{plant.EDGE * blow:.3f}", branch=f"{plant.BRANCH * blow:.3f}", pale=" ".join(f"{v:.3f}" for v in looks.rgb(kit.leaves["pale"])[:3]))
     return {f"{key}_{w}.vmat": Template((TEMPLATES / f"{w}.vmat").read_text(encoding="utf-8")).substitute(said) for w in ("wood", "leaves")}
 
 
 # from which size on screen, share of the triangles of the wood, one sprig in how many, how much larger
-PLANT = ((12.0, .5, 2, 1.35), (30.0, .2, 5, 2.0))
+PLANT = ((35.0, .5, 2, 1.3), (80.0, .25, 3, 1.65))
 PLANT_MESH = HAIR_MESH.replace("$at_$name.dmx", "$at$n.dmx").replace("$name", "lod$n")
 
 
