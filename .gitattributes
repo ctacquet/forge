@@ -1,5 +1,4 @@
 # Left out of the zip of a release: what only serves to develop the tool, and RULES.md, so that a new version put over the old one keeps the person's own rules.
-/site export-ignore
 /tests export-ignore
 /.github export-ignore
 /.gitattributes export-ignore
