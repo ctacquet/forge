@@ -25,9 +25,9 @@
   <h2>[[Or run it yourself||Ou lance-le toi-même]]</h2>
   <div class="narrow">
 
-      <p>[[From your s&amp;box project's folder:||Depuis le dossier de ton projet s&amp;box :]]</p>
-      <div class="cmd"><pre id="cmd" tabindex="0">git clone https://github.com/ctacquet/forge ../forge
-pip install -r ../forge/requirements.txt
+      <p>[[Download <a href="https://github.com/ctacquet/forge/releases/latest/download/forge.zip">forge.zip</a> (about 3 MB) and unzip it beside your s&amp;box project, not inside it. It holds one folder, <code>forge</code>.||Télécharge <a href="https://github.com/ctacquet/forge/releases/latest/download/forge.zip">forge.zip</a> (environ 3 Mo) et décompresse-le à côté de ton projet s&amp;box, pas dedans. Il contient un seul dossier, <code>forge</code>.]]</p>
+      <p>[[Then, from your s&amp;box project's folder:||Ensuite, depuis le dossier de ton projet s&amp;box :]]</p>
+      <div class="cmd"><pre id="cmd" tabindex="0">pip install -r ../forge/requirements.txt
 python ../forge look weapon_crate
 python ../forge make weapon_crate</pre><button type="button" data-copy="cmd"></button></div>
       <dl class="cmds">
@@ -44,6 +44,7 @@ python ../forge make weapon_crate</pre><button type="button" data-copy="cmd"></b
       </dl>
       <p class="small">[[Two words to add after <code>look</code> or <code>make</code>: <code>--page</code> writes a web page with the model to turn round, <code>--draw</code> a drawing with its sizes.||Deux mots à ajouter après <code>look</code> ou <code>make</code> : <code>--page</code> écrit une page web avec le modèle à tourner, <code>--draw</code> un plan coté.]]</p>
       <p class="small">[[<code>make</code> replaces the model of the same name in <code>Assets/</code>. With <code>--out folder</code> it writes elsewhere.||<code>make</code> remplace le modèle du même nom dans <code>Assets/</code>. Avec <code>--out dossier</code>, il écrit ailleurs.]]</p>
+      <p class="small">[[For a <a href="https://github.com/ctacquet/forge/releases">new version</a>, unzip it over the old folder: your corrections stay.||Pour une <a href="https://github.com/ctacquet/forge/releases">nouvelle version</a>, décompresse-la par-dessus l'ancien dossier : tes corrections restent.]]</p>
     
   </div>
 </section>

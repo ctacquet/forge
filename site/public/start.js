@@ -8,8 +8,8 @@ import { $, el, press, T } from './common.js';
   const draw = () => {
     const what = wish.value.trim().replace(/\.$/, '') || '...';
     $('prompt').textContent = T([
-      `Install Forge sbox if it isn't there yet: clone https://github.com/ctacquet/forge next to this s&box project, then install its requirements.txt.\nRead its AGENTS.md and follow it.\nThen make this prop for my game: ${what}.\nIf something that matters is missing, ask me before you model.\nWork with "look" until there are no errors and the picture is right, show me the picture, and run "make" once I agree.`,
-      `Installe Forge sbox s'il n'est pas encore là : clone https://github.com/ctacquet/forge à côté de ce projet s&box, puis installe son requirements.txt.\nLis son AGENTS.md et suis-le.\nFabrique ensuite cet objet pour mon jeu : ${what}.\nS'il manque quelque chose d'important, demande-moi avant de modéliser.\nTravaille avec « look » jusqu'à ce qu'il n'y ait plus d'erreur et que l'image soit bonne, montre-moi l'image, et lance « make » quand je suis d'accord.`]);
+      `Install Forge sbox if it isn't there yet: download https://github.com/ctacquet/forge/releases/latest/download/forge.zip and unzip it next to this s&box project, then install its requirements.txt.\nRead its AGENTS.md and follow it.\nThen make this prop for my game: ${what}.\nIf something that matters is missing, ask me before you model.\nWork with "look" until there are no errors and the picture is right, show me the picture, and run "make" once I agree.`,
+      `Installe Forge sbox s'il n'est pas encore là : télécharge https://github.com/ctacquet/forge/releases/latest/download/forge.zip et décompresse-le à côté de ce projet s&box, puis installe son requirements.txt.\nLis son AGENTS.md et suis-le.\nFabrique ensuite cet objet pour mon jeu : ${what}.\nS'il manque quelque chose d'important, demande-moi avant de modéliser.\nTravaille avec « look » jusqu'à ce qu'il n'y ait plus d'erreur et que l'image soit bonne, montre-moi l'image, et lance « make » quand je suis d'accord.`]);
   };
   wish.oninput = () => { which = -1; press($('chips'), null); draw(); };
   wish.value = T(wishes[which]);

@@ -25,7 +25,7 @@ It does not make human bodies (only clothes and gestures for the one of s&box): 
 ## Install
 
 1. Blender (tried with 5.2) and Python 3.10 or newer. On Windows the newest Blender in `Program Files` is found by itself; elsewhere set the `BLENDER` variable to the program. Ask the person before installing Blender.
-2. `git clone https://github.com/ctacquet/forge ../forge` from the project's folder: beside the s&box project, not inside it.
+2. Download https://github.com/ctacquet/forge/releases/latest/download/forge.zip (about 3 MB) and unzip it in the folder that holds the s&box project, beside the project and not inside it: the zip holds one folder, so `../forge/AGENTS.md` must then exist. To update, unzip the newer one over it: `RULES.md`, the person's corrections, is not in the zip and stays.
 3. `pip install -r ../forge/requirements.txt`, then try `python ../forge look weapon_crate`.
 
 ## Commands
