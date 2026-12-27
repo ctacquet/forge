@@ -7,8 +7,10 @@ Pour les objets fixes, ceux dont des pièces bougent (coffre, porte, levier), le
 ## Installer
 
 - Blender (essayé avec 5.2) : le plus récent de `Program Files` est pris tout seul, sinon la variable `BLENDER` donne le chemin de `blender.exe`.
-- `git clone https://github.com/ctacquet/forge`, à côté du dossier du projet s&box.
-- `pip install -r requirements.txt` (numpy, scipy, Pillow), avec Python 3.10 ou plus.
+- Télécharger [forge.zip](https://github.com/ctacquet/forge/releases/latest/download/forge.zip) (environ 3 Mo) et le décompresser à côté du dossier du projet s&box : il contient un seul dossier, `forge`.
+- Pour une [nouvelle version](https://github.com/ctacquet/forge/releases), décompresser son zip par-dessus l'ancien dossier. `RULES.md`, où sont tes corrections, n'est pas dans le zip : il reste.
+- `pip install -r forge/requirements.txt` (numpy, scipy, Pillow), avec Python 3.10 ou plus.
+- Pour modifier l'outil lui-même : `git clone --depth 1 https://github.com/ctacquet/forge`. Publier une version : onglet Actions du dépôt, « Release », « Run workflow ».
 
 ## Utiliser
 

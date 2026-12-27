@@ -1,0 +1,25 @@
+# Publishes a version: Actions > Release > Run workflow, then its number. People download forge.zip, which holds one folder, forge/.
+name: Release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Number, such as 1.0.0"
+        required: true
+      notes:
+        description: "What is new, in a sentence or two"
+        default: ""
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git archive --format=zip --prefix=forge/ -o forge.zip HEAD
+          gh release create "v$VERSION" forge.zip --target "$GITHUB_SHA" --title "Forge $VERSION" --notes "$NOTES"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          NOTES: ${{ inputs.notes }}
