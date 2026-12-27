@@ -10,7 +10,7 @@ Pour les objets fixes, ceux dont des pièces bougent (coffre, porte, levier), le
 - Télécharger [forge.zip](https://github.com/ctacquet/forge/releases/latest/download/forge.zip) (environ 3 Mo) et le décompresser à côté du dossier du projet s&box : il contient un seul dossier, `forge`.
 - Pour une [nouvelle version](https://github.com/ctacquet/forge/releases), décompresser son zip par-dessus l'ancien dossier. `RULES.md`, où sont tes corrections, n'est pas dans le zip : il reste.
 - `pip install -r forge/requirements.txt` (numpy, scipy, Pillow), avec Python 3.10 ou plus.
-- Pour modifier l'outil lui-même : `git clone --depth 1 https://github.com/ctacquet/forge`. Publier une version : onglet Actions du dépôt, « Release », « Run workflow ».
+- Pour modifier l'outil lui-même : `git clone --depth 1 https://github.com/ctacquet/forge`. Chaque envoi sur `main` publie une version tout seul, d'après les messages de commit (voir `CLAUDE.md`).
 
 ## Utiliser
 

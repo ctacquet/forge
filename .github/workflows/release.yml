@@ -1,25 +1,37 @@
-# Publishes a version: Actions > Release > Run workflow, then its number. People download forge.zip, which holds one folder, forge/.
+# Every push to main publishes a release when it changes something for the people who use the tool, if the tests pass.
+# release.sh reads its number from the commit messages. People download forge.zip, which holds one folder, forge/.
 name: Release
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Number, such as 1.0.0"
-        required: true
-      notes:
-        description: "What is new, in a sentence or two"
-        default: ""
 permissions:
   contents: write
+concurrency: release
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: |
+        with:
+          fetch-depth: 0
+      - id: next
+        run: |
+          version=$(bash .github/release.sh)
+          echo "version=$version" | tee -a "$GITHUB_OUTPUT"
+      - if: steps.next.outputs.version
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - if: steps.next.outputs.version
+        run: |
+          pip install -q -r requirements.txt pytest
+          python -m pytest -q tests
+      - if: steps.next.outputs.version
+        run: |
           git archive --format=zip --prefix=forge/ -o forge.zip HEAD
-          gh release create "v$VERSION" forge.zip --target "$GITHUB_SHA" --title "Forge $VERSION" --notes "$NOTES"
+          gh release create "v$VERSION" forge.zip --target "$GITHUB_SHA" --title "Forge $VERSION" --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
-          NOTES: ${{ inputs.notes }}
+          VERSION: ${{ steps.next.outputs.version }}
