@@ -152,7 +152,7 @@ def make(f):
 - **`hull(...)`** : la collision, une enveloppe convexe par appel.
 - **`mark("CAL .50", at, facing, height=.03)`** : un texte peint au pochoir dans la texture, usé et rouillé avec l'objet, sans un triangle de plus. `at` est son milieu, sur la surface ; `facing` le côté d'où on le lit (`front`, `back`, `left`, `right`, `top`) ; `height` la hauteur d'une majuscule. `\n` va à la ligne, `rot` tourne, `stencil=False` ôte les ponts du pochoir, `on="body"` ne peint que ces pièces. Un logo : `mark(image="logo.png", ...)`, et une police : `font="x.ttf"`, fichiers rangés dans `ref/` à côté de la recette.
 - **`PARTS`** : la liste des pièces, écrite avant de modeler. Une ligne chacune : nom, nombre, taille d'une seule, milieu de l'ensemble, couleur, matière (`None` : non précisé). `look` et `make` disent la pièce oubliée (erreur), et celle qui n'a pas la taille, la place ou la matière prévue, ou qui n'était pas dans la liste (avertissement).
-- **Variantes** : `make(f, colour="4a5238", rust=.35)` et `VARIANTS = {"rusty": dict(rust=1)}`. Les noms en minuscules vont à `make`, ceux en majuscules remplacent un réglage (`SIZE`, `TRIS`, `SEED` pour une autre usure).
+- **Variantes** : `make(f, colour="4a5238", rust=.35)` et `VARIANTS = {"rusty": dict(rust=1)}`. Les noms en minuscules vont à `make`, ceux en majuscules remplacent un réglage (`SIZE`, `TRIS`, `SEED` pour une autre usure). `box:red` et une recette `box_red` écriraient le même modèle : Forge s'arrête et demande de renommer l'un des deux.
 - Autres réglages : `CLOSE = [(x, y, z, largeur)]` (choisir les gros plans), `WEAR_WIDTH` (largeur de l'usure), `HANGS = True` (objet suspendu ou en morceaux : ne pas chercher de pièce en l'air).
 
 ## Verre, lumière, mousse

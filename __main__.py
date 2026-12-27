@@ -387,13 +387,15 @@ def main(args):
         print(f"{len(rules)} rules learnt from corrections, to respect: `rule` prints them")
     elif rules:
         print("rules learnt from corrections, to respect:\n" + "\n".join(rules))
-    bad, made = False, {}
+    bad, made, todo = False, {}, []
     for n in a.names:
         recipe, _, which = n.partition(":")
-        every = [recipe, *(f"{recipe}:{v}" for v in getattr(project.recipe(recipe)[1], "VARIANTS", {}))] if which == "all" else [n]
-        for one in every:
-            bad |= build(project, one, a.order == "make", assets, a.fresh, a.draw, a.page)
-            made.setdefault(recipe, []).append(project.prefix + one.replace(":", "_"))
+        todo += [recipe, *(f"{recipe}:{v}" for v in getattr(project.recipe(recipe)[1], "VARIANTS", {}))] if which == "all" else [n]
+    for one in todo:                                        # all of them first: nothing is written when one has to be renamed
+        project.alone(one)
+    for one in todo:
+        bad |= build(project, one, a.order == "make", assets, a.fresh, a.draw, a.page)
+        made.setdefault(one.partition(":")[0], []).append(project.prefix + one.replace(":", "_"))
     for recipe, keys in made.items():
         if len(keys) > 1:
             together(project, recipe, keys)

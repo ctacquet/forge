@@ -164,6 +164,24 @@ class Forge(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 common.variant(module, "can", which)
 
+    def test_two_models_of_one_name(self):
+        """box:red and box_red write the same files: refused both ways, capitals or not. The project's recipe wins over an example's variant."""
+        root = Path(self.folder.name).resolve()
+        (root / "a.sbproj").write_text("{}")
+        (root / "forge").mkdir()
+        for name, text in (("box", 'VARIANTS = {"red": {}, "Blue": {}, "sand": {}}'), ("box_red", ""), ("box_blue", ""), ("broken_red", "("), ("barrel_old", "")):
+            (root / f"forge/{name}.py").write_text(text)
+        project = common.Project(root)
+        for name, other in (("box:red", "box_red"), ("box_red", "box:red"), ("box:Blue", "box_blue"), ("box_blue", "box:Blue"), ("barrel:old", "barrel_old")):
+            with self.assertRaisesRegex(SystemExit, f"{other} writes the same model"):
+                project.alone(name)
+        for name in ("box", "box:sand", "barrel_old", "barrel", "jerrycan:red", "nothing"):
+            project.alone(name)
+        examples = common.Project()
+        for name, path in examples.recipes().items():
+            for which in ("", *common.variant_names(path)):
+                examples.alone(f"{name}:{which}" if which else name)
+
     def test_rules(self):
         """Kept in order, one line each, the project's own after those of every project."""
         root = Path(self.folder.name).resolve()

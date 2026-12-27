@@ -1,4 +1,5 @@
 """The s&box project Forge sbox works for: its settings (forge.json), its recipes, its surfaces."""
+import ast
 import datetime
 import importlib.util
 import inspect
@@ -75,6 +76,21 @@ def load(path):
     return module
 
 
+def variant_names(path):
+    """The names in the VARIANTS of a recipe, read without running it; none when it cannot be read."""
+    try:
+        body = ast.parse(Path(path).read_text(encoding="utf-8")).body
+    except SyntaxError:
+        return []
+    for step in body:
+        if isinstance(step, ast.Assign) and any(getattr(t, "id", None) == "VARIANTS" for t in step.targets):
+            if isinstance(step.value, ast.Dict):
+                return [k.value for k in step.value.keys if isinstance(k, ast.Constant)]
+            if isinstance(step.value, ast.Call):
+                return [k.arg for k in step.value.keywords if k.arg]
+    return []
+
+
 def variant(module, name, which=None):
     """(what `make` is given, the settings) of a recipe or of one of its VARIANTS: small letters go to `make`, capitals replace a setting."""
     how = {k: v for k, v in vars(module).items() if k.isupper()}
@@ -137,6 +153,23 @@ class Project:
     def recipes(self):
         """name -> file; a recipe of the project wins over the example of the same name."""
         return {p.stem: p for folder in self.sources for p in sorted(folder.glob("*.py"))}
+
+    def alone(self, name):
+        """Stops when another recipe or variant writes the same model as `box` or `box:red`: one would replace the other without a word.
+        A recipe of the project may take the name of an example's variant: it wins, as it does over an example of its own name."""
+        known = self.recipes()
+        recipe, _, which = name.partition(":")
+        recipe = recipe if recipe in known else recipe.removeprefix(self.prefix)
+        if recipe not in known:
+            return                                       # `recipe` says so better
+        target, example = f"{recipe}_{which}" if which else recipe, known[recipe].parent == HERE / "recipes"
+        for other, path in known.items():
+            if not example and path.parent == HERE / "recipes":
+                continue
+            twins = [other] + [f"{other}:{v}" for v in variant_names(path)]
+            for twin in twins:
+                if twin.replace(":", "_", 1).lower() == target.lower() and twin != (f"{recipe}:{which}" if which else recipe):      # Windows does not tell A from a
+                    sys.exit(f"FAIL {name}: {twin} writes the same model, {self.prefix}{target}, and one would replace the other: rename one of the two")
 
     def recipe(self, name):
         """(file, module) of a recipe, its surface checked."""
