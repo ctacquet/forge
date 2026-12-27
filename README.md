@@ -21,11 +21,12 @@ python ../forge make jerrycan:rusty      une variante (jerrycan_rusty) ; jerryca
 python ../forge look jerrycan --draw     en plus, un plan coté : .forge/jerrycan.svg
 python ../forge make jerrycan --page     en plus, une page web : .forge/jerrycan.html
 python ../forge make jerrycan --out X    la même chose dans le dossier X
+python ../forge render jerrycan          une belle image du modèle fini, à montrer ; --film turn : un film
 python ../forge check                    contrôle les modèles du projet, sans Blender
 python ../forge check jerrycan a.obj     contrôle ceux-là
 python ../forge lod                      règle à nouveau les versions de loin des modèles déjà faits, sans les refaire
 python ../forge list                     les recettes et leurs variantes
-python ../forge help bevel               une fonction, ou un sujet du guide : moving, scan, characters, clothes, held, building, plants, scenes, animals, settings
+python ../forge help bevel               une fonction, ou un sujet du guide : moving, scan, characters, clothes, held, building, plants, scenes, animals, render, settings
 python ../forge rule "..."               note une correction, relue avant chaque objet ; sans texte, les affiche
 python ../forge tripo                    Tripo est-il utilisé ici ? tripo yes, tripo no ou tripo forget : enregistre le choix ; tripo h3.5 ou tripo h3.1 : le modèle
 python ../forge bones boar.glb 1.54 90   les articulations d'un modèle tout fait qui doit bouger, en lignes à mettre dans sa recette (demande SkinTokens)
@@ -36,6 +37,24 @@ D'ailleurs : `--project <dossier du .sbproj>`.
 Images dans `.forge/<nom>.png` du projet (ignoré par git) : deux vues, l'objet à côté d'un joueur de 1,8 m avec sa collision en orange, deux gros plans là où il y a le plus de détails, et la forme nue avec ses arêtes. Toujours les ouvrir : les contrôles ne jugent pas la beauté. Plusieurs variantes à la fois donnent aussi une planche `<nom>_variants.png`.
 
 `--page` range l'objet dans un seul fichier `.forge/<nom>.html`, d'un à quelques Mo : il s'ouvre dans un navigateur, sans connexion, et s'envoie à quelqu'un qui n'a ni Blender ni s&box. On y tourne l'objet, on voit sa forme nue, sa collision, une personne de 1,80 m à côté, et on joue ses mouvements. Avec `look`, l'objet n'a que des couleurs unies ; avec `make`, ses textures. Un vêtement y est montré seul, sans corps ni gestes : ceux-là appartiennent au jeu.
+
+## De belles images et des films
+
+`render` dessine un modèle fini pour le montrer : un site, une page de boutique, une icône, une bande-annonce. Il lit les fichiers du jeu (`.vmdl`, `.vmat`) : le modèle peut donc venir d'ailleurs que de Forge sbox, et un `.glb`, un `.fbx` ou un `.obj` marche aussi.
+
+```
+python ../forge render chest --quality draft              un essai, petit et rapide
+python ../forge render chest --set dusk                   1920x1080, dehors, au soleil couchant
+python ../forge render chest --film turn                  un tour complet de 6 s, qui boucle (.mp4)
+python ../forge render chest --film open,close            ses mouvements, l'un après l'autre
+python ../forge render lantern chest jerrycan:rusty       côte à côte, de gauche à droite
+python ../forge render chest --set clear --size 512x512   sans fond, pour une icône (film : .webm)
+```
+
+- **Décors** (`--set`) : `studio` (gris clair), `dark` (noir, éclairé par derrière), `day` et `dusk` (dehors), `clear` (transparent). La lumière et le cadrage suivent la taille du modèle.
+- **Finesse** (`--quality`) : `draft`, `good`, `best`. **Vue** (`--view`) : `hero`, `front`, `back`, `left`, `right`, `top`, ou deux angles, `--view=-38,14`. **Redresser** un modèle couché : `--pose=0,90,0`.
+- Tout va dans `.forge/renders/`. La carte graphique sert si Blender en trouve une ; sans elle, une image prend quelques minutes et un film des heures. Un film arrêté reprend où il en était, avec la même commande.
+- Le reste des réglages : `help render`.
 
 ## Demander un objet à une IA
 

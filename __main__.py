@@ -5,8 +5,10 @@
   python <forge> check [name ...]       what is wrong with models (all those of the project's props folder without a name; a .vmdl or .obj path works too)
   python <forge> lod [name ...]         sets again from where the lighter versions of models already made are drawn, and how far they may stray, without making them again
   python <forge> scene clearing         a place to walk in, from scenes/*.py: ground, grass, light, weather, and the models made before
+  python <forge> render NAME [NAME ...]  a picture to show, of finished models: a recipe already made, any model of the project, or a .vmdl, .glb, .fbx, .obj file (`help render`)
+  python <forge> render NAME --film turn    a film: a full turn, or the movements of the model by name (open, or open,close)
   python <forge> list                   the recipes and their variants
-  python <forge> help WORD              one topic of the guide (moving, scan, characters, clothes, building, plants, scenes, animals, pictures, settings) or one function (bevel, sweep, mark...)
+  python <forge> help WORD              one topic of the guide (moving, scan, characters, clothes, building, plants, scenes, animals, pictures, render, settings) or one function (bevel, sweep, mark...)
   python <forge> rule "..."             records a correction for every project (--here: for this one only); without text, prints them all
   python <forge> tripo [yes|no|forget]  whether you use Tripo (optional, paid) for the shapes Forge sbox cannot build; without a word, says what is saved
   python <forge> tripo [h3.5|h3.1]      which Tripo model to use: h3.5 (the finest) unless you choose the other
@@ -320,7 +322,7 @@ def bones(project, words):
 
 def main(args):
     ap = argparse.ArgumentParser(prog="forge", usage=__doc__)
-    ap.add_argument("order", choices=("look", "make", "scene", "check", "lod", "list", "help", "rule", "tripo", "bones", "skintokens"))
+    ap.add_argument("order", choices=("look", "make", "render", "scene", "check", "lod", "list", "help", "rule", "tripo", "bones", "skintokens"))
     ap.add_argument("names", nargs="*")
     for option in ("--project", "--config", "--out"):
         ap.add_argument(option)
@@ -328,6 +330,11 @@ def main(args):
     ap.add_argument("--draw", action="store_true")
     ap.add_argument("--page", action="store_true")
     ap.add_argument("--here", action="store_true")
+    for option, kind, usual in (("--film", str, None), ("--size", str, "1920x1080"), ("--view", str, "hero"), ("--skin", str, None), ("--fps", float, 30), ("--seconds", float, None), ("--zoom", float, 1.0), ("--pose", str, "0,0,0")):
+        ap.add_argument(option, type=kind, default=usual)
+    ap.add_argument("--set", choices=common.SETS, default="studio")
+    ap.add_argument("--quality", choices=tuple(common.QUALITY), default="good")
+    ap.add_argument("--cpu", action="store_true")
     a = ap.parse_intermixed_args(args)
     if a.order == "help":
         import words
@@ -357,6 +364,16 @@ def main(args):
         return bones(project, a.names)
     if a.order in ("check", "lod"):
         return check(project, a.names, a.order == "lod")
+    if a.order == "render":
+        import render
+        if not a.names:
+            sys.exit("render what? the name of a model, or a .vmdl, .glb, .fbx or .obj file")
+        try:
+            print("\n".join(render.make(project, a.names, blender(), a.film, a.set, a.size, a.quality, a.view, a.fps, a.seconds, a.skin, a.out, a.cpu, a.zoom, a.pose)[1]))
+        except render.AssetError as e:
+            print(f"FAIL render: {e}")
+            return True
+        return False
     if not a.names:
         sys.exit("which recipe? " + ", ".join(project.recipes()))
     if a.order == "scene":

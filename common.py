@@ -13,6 +13,12 @@ SURFACES = {"cardboard", "ceramic", "default", "dirt", "fabric", "flesh", "glass
             "rubber", "wood", "wood.sheet"}
 
 
+# `render`: its sets, and how finely it draws
+SETS = ("studio", "dark", "day", "dusk", "clear")
+QUALITY = {"draft": dict(samples=32, noise=.1, bounces=4, scale=.5), "good": dict(samples=256, noise=.02, bounces=8, scale=1),
+           "best": dict(samples=1024, noise=.006, bounces=12, scale=1)}
+
+
 RULES = """# Rules learnt from corrections
 
 One line per correction the person made, written as what to do next time. Read before each new object: `rule` prints them, and so does the first `look` of an object.

@@ -16,6 +16,7 @@ This page is enough for an object built from parts (crate, can, barrel, furnitur
 | `scenes` | a whole place to walk in |
 | `animals` | a four-legged animal, only from generated pictures |
 | `pictures` | a reference, an icon or a ground texture from an image generator: the request, and what to check |
+| `render` | a fine picture or a film of a finished model, to show it: site, icon, trailer |
 | `settings` | `forge.json`: folder, prefix, your own shader |
 | `bevel`, `sweep`, `mark`... | one function: its arguments and what it does. Ask this rather than reading the code |
 
@@ -39,6 +40,7 @@ It does not make human bodies (only clothes and gestures for the one of s&box): 
 | `NAME:VARIANT`, `NAME:all` | one variant; the recipe and all of them, with one picture of them together: open only that one |
 | `--page` | with `look` or `make`: also `.forge/NAME.html`, the model to turn round in a browser, one file that works offline and can be sent |
 | `--draw` | with `look` or `make`: also a dimensioned drawing, `.forge/NAME.svg` |
+| `render NAME` | a picture to show, or a film with `--film turn` or `--film CLIP`, of any finished model; try `--quality draft` first |
 | `check` | checks the models of the project, without Blender |
 | `lod` | sets again the far versions of the models of the project (or of `NAME`), without making them again: for those made before 26/12/2026 |
 | `rule "..."` | records a correction from the person; without text, prints them all; with `--here`, for this project only |
