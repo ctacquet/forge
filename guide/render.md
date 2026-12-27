@@ -25,7 +25,7 @@ python ../forge render path/to/model.vmdl                 also .glb, .gltf, .fbx
 | `--out`, `--cpu` | another folder; not the graphics card |
 
 - **Always start with `--quality draft`** and open the picture. Films last: a film is as many pictures as it has frames, 180 for a turn.
-- **Time**: it uses the graphics card when Blender finds one, and says which. On a processor alone a `good` picture takes minutes and a film hours: warn the person first. A film that was stopped goes on from its last frame when the same command is given again.
+- **Time**: it uses the graphics card when Blender finds one, and says which. At 1920x1080, `good`: 5 s a picture and 2 s a frame on an RTX 4080 SUPER. On a processor alone a picture takes minutes and a film hours: warn the person first. A film that was stopped goes on from its last frame when the same command is given again.
 - Light, shadows and camera follow the size of the model: a cup and a truck are lit alike. Films have motion blur.
 - The lamp of a model with `f.light` lights the picture too.
 - A material whose shader is not one of s&box is drawn from its colour, relief, roughness and metal pictures; its own effects are not. A picture that is missing is a warning.

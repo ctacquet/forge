@@ -430,13 +430,14 @@ def dressed(place, mid, r, way):
         for e in edges:
             e.light_linking.receiver_collection = lit
     else:
-        around = math.atan2(flat.x, flat.y)              # the sun of the sky is turned from +y, clockwise
-        high, aside, strength = (36, -62, .11) if place == "day" else (5, -112, .3)
+        around = math.atan2(flat.x, flat.y)              # the sun of the sky is turned from +y, clockwise; it lights the front of what is seen from the usual side
+        high, aside, strength = (36, 48, .11) if place == "day" else (5, 72, .3)
         sky(high, around - math.radians(aside), strength)
         ground(4000, earth(r))
     for o in scene.objects:
         if o.type == "LIGHT" and o.data.type == "POINT":
-            o.data.energy = 9 * r * r                    # as large as the set, like the other lights
+            own = max(Vector(c).length for q in family(o.parent) if q.type == "MESH" for c in q.bound_box)
+            o.data.energy = 9 * r * min(r, own)          # follows the set, like the other lights, and the model that carries it
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
     scene.view_settings.exposure = 0
