@@ -1,6 +1,6 @@
 """Reads a finished model of s&box from its own files, for `render`: .vmdl, .vmat, .obj and .dmx, made by Forge sbox or not. Plain Python, no Blender.
 
-Everything comes back in metres, x forward, z up. Only what a player sees up close: the nearest version, the first choice of each body group.
+Everything comes back in metres, x forward, z up. Only what a player sees up close: the nearest version, the first choice of each body group that draws something.
 """
 import json
 import re
@@ -248,7 +248,8 @@ def model(path, assets, skin=None):
     hidden = set()
     for group in nodes(tree, "BodyGroup"):
         choices = [set(c.get("meshes", ())) for c in nodes(group.get("children", []), "BodyGroupChoice")]
-        hidden |= set().union(*choices[1:]) - choices[0] if choices else set()
+        shown = next((c for c in choices if c), set())   # hair and beards begin with "off"
+        hidden |= set().union(*choices) - shown
     files = [f for f in files if f.get("name") not in hidden]
     skins = {g.get("name", ""): g for g in nodes(tree, "MaterialGroup")}
     if skin and skin not in skins:

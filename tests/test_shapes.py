@@ -610,6 +610,29 @@ def run():
             root = json.loads((out / "p/k/k.prefab").read_text())["RootObject"]
             self.assertEqual(root["Children"][0]["Components"][0]["Radius"], 118)
 
+        def test_picture_and_movement_to_show(self):
+            """`render`: a red box that goes from left to right in front of nothing."""
+            import shot
+            corners = [(x, y, z) for x in (-.1, .1) for y in (-.1, .1) for z in (0, .2)]
+            faces = [(0, 1, 3), (0, 3, 2), (4, 6, 7), (4, 7, 5), (0, 4, 5), (0, 5, 1), (2, 3, 7), (2, 7, 6), (0, 2, 6), (0, 6, 4), (1, 5, 7), (1, 7, 3)]
+            file, out = Path(self.folder.name) / "a.npz", Path(self.folder.name) / "a.png"
+            turn = [(0, 0, 0, 1)] * 2
+            np.savez(file, **{"0_v": np.array(corners), "0_faces": np.array(faces), "0_wears": np.zeros(12, int), "0_who": np.zeros((8, 1), int), "0_much": np.ones((8, 1)), "times": np.array([0, 1.0]),
+                              "move/position/root": np.array([(0, -.5, 0), (0, .5, 0)]), "move/orientation/root": np.array(turn, float)})
+            paint = shot.grey() | dict(maps={"color": [.8, .02, .02]})
+            job = dict(models=[dict(name="a", pieces=[dict(paints=[paint], bones=[("root", -1, (0, 0, 0), (0, 0, 0, 1))])], arrays=str(file), moves=True, lamps=[])], wide=64, high=32, place="clear", turn=0, rise=0,
+                       zoom=1, pose=[0, 0, 0], film=None, frames=10, fps=10, cpu=True, loops=False, samples=4, noise=.1, bounces=2, out=str(out), folder="")
+            shot.shoot(job)
+            im = bpy.data.images.load(str(out))
+            seen = np.array(im.pixels[:]).reshape(32, 64, 4)
+            self.assertGreater(seen[:, :20, 3].max(), .99)              # there at the start, and the whole way fits
+            self.assertEqual(seen[:, 32:, 3].max(), 0)
+            r, g = (seen[..., i][seen[..., 3] > .99].mean() for i in (0, 1))
+            self.assertGreater(r, 2 * g)
+            bpy.context.scene.frame_set(10)
+            self.assertAlmostEqual(shot.cloud([o for o in bpy.data.objects if o.name == "a_pivot"])[0][:, 1].max(), 1.2, 3)      # they are lined up from 0
+            self.assertAlmostEqual(shot.cloud([o for o in bpy.data.objects if o.name == "a_pivot"])[0][:, 1].min(), 1.0, 3)
+
     return unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromTestCase(Shapes)).wasSuccessful()
 
 

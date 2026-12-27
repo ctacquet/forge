@@ -130,6 +130,14 @@ class Render(unittest.TestCase):
         self.assertGreater(times[-1], last)
         self.assertEqual(len(times), len(bones["lid"]["position"]))
 
+    def test_body_group_that_begins_with_nothing(self):
+        text = (self.box / "box.vmdl").read_text()
+        group = """{ _class = "BodyGroupList" children = [ { _class = "BodyGroup" name = "look" children = [
+            { _class = "BodyGroupChoice" name = "off" meshes = [  ] }, { _class = "BodyGroupChoice" name = "a" meshes = [ "near", "far" ] }, { _class = "BodyGroupChoice" name = "b" meshes = [ "other" ] }, ] }, ] },
+  { _class = "AnimationList" """
+        (self.box / "box.vmdl").write_text(text.replace('{ _class = "AnimationList"', group))
+        self.assertEqual(len(self.read()["pieces"]), 1)
+
     def test_files_refused(self):
         (self.box / "box.dmx").write_bytes(b"<!-- dmx encoding keyvalues2 1 format model 1 -->\n\0rest")
         self.model("box.dmx", 1.0)
