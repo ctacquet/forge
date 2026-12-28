@@ -133,7 +133,7 @@ class Person:
         # the forearm turns with the hand, half on its way: the skin does not wring at the wrist
         turn = two.T @ three
         axis = unit(c - b)
-        angle = math.degrees(2 * math.atan2(np.array([turn[2, 1] - turn[1, 2], turn[0, 2] - turn[2, 0], turn[1, 0] - turn[0, 1]]) @ axis / 2, 1 + np.trace(turn)) if 1 + np.trace(turn) > 1e-6 else 0)
+        angle = math.degrees(2 * math.atan2(np.array([turn[2, 1] - turn[1, 2], turn[0, 2] - turn[2, 0], turn[1, 0] - turn[0, 1]]) @ axis, 1 + np.trace(turn)) if 1 + np.trace(turn) > 1e-6 else 0)
         for n, share in ((f"arm_lower_{s}_twist0", .35), (f"arm_lower_{s}_twist1", .75)):
             if n in self.names:
                 out[n] = about(axis, angle * share)

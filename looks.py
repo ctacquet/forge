@@ -284,7 +284,10 @@ def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reac
     film = 0.0
     if look in GLASS and dirt:              # on glass, dirt is what stops the light: a film of dust, thicker in the corners and where the rain ran
         film = maths("MAXIMUM", maths("MAXIMUM", grime, mud), maths("MAXIMUM", maths("MULTIPLY", runs, .9), maths("ADD", stain, dirt * .10)))
-        tone = mix(film, mix(1.0, base, (.97, .97, .96, 1.0), "MULTIPLY"), rgb("8d8571"))
+        clean = mix(1.0, base, (.97, .97, .96, 1.0), "MULTIPLY")
+        if marks:                           # the tone starts again from clean glass: so do its markings, under the film
+            clean = stamp(t, clean, marks, gone)[0]
+        tone = mix(film, clean, rgb("8d8571"))
     settled, bumps = [], None
     if moss or dust:
         sky = node("ShaderNodeSeparateXYZ")

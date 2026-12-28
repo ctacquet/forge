@@ -104,14 +104,15 @@ def grow(kind, height, width, trunk, seed=1):
 def fitted(kind, height, width, trunk, leaves, seed=1):
     """(branches, cards) of a plant that measures what was asked, its leaves included. leaves: what `hang` takes."""
     made = grow(kind, height, width, trunk, seed)
+    k = 1.0
     for _ in range(8):
+        for b in made:                                   # before the draw: the last k is still to be given, to the wood and the leaves alike
+            b["path"] = b["path"] * k
         cards = hang(made, **leaves, seed=seed)
         p = cards["points"]
         k = np.array([*(width / np.ptp(p[:, :2], axis=0)), height / p[:, 2].max()])
         if np.abs(k - 1).max() < .004:
             break
-        for b in made:
-            b["path"] = b["path"] * k
     cards["points"], cards["roots"] = cards["points"] * k, cards["roots"] * k        # the last centimetres, which a new draw would miss again
     for b in made:
         b["path"] = b["path"] * k

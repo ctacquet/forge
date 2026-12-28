@@ -30,7 +30,7 @@ class Scenes(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
         self.assets = Path(self.folder.name)
-        self.project = types.SimpleNamespace(folder="models/props", prefix="", assets=self.assets, root=None)
+        self.project = types.SimpleNamespace(folder="models/props", prefix="", assets=self.assets, work=self.assets / ".forge", root=None)
         self.s = scene.Scene(self.project, "try")
 
     def tearDown(self):
@@ -98,6 +98,25 @@ class Scenes(unittest.TestCase):
                 self.s.build("hut", bad)
         with self.assertRaises(scene.SceneError):
             self.s.build("hut", ["+-+", "|.|", "+-+"], x=17, y=0)                    # on a slope
+
+    def test_a_scene_changed_by_hand_is_kept(self):
+        def again():
+            s = scene.Scene(self.project, "try")
+            s.ground(size=20)
+            s.camera(-3, 0)
+            return s, s.write(self.assets)
+        path = again()[1]
+        self.assertIsNone(again()[0].kept)                   # as Forge wrote it: nothing to keep
+        path.write_text("placed by hand", encoding="utf-8")
+        s, _ = again()
+        self.assertEqual(s.kept.read_text(encoding="utf-8"), "placed by hand")
+        self.assertNotEqual(path.read_text(encoding="utf-8"), "placed by hand")
+
+    def test_flat_places_side_by_side_are_level(self):
+        self.s.ground(size=60, flat=[(-5, 0, 4), (5, 0, 4)])
+        for x in (-5, 5):
+            z = [float(self.s.height(x + 3.9 * np.cos(a), 3.9 * np.sin(a))) for a in np.linspace(0, 6.2, 24)]
+            self.assertLess(max(z) - min(z), .001)
 
     def test_what_is_written(self):
         s = self.s

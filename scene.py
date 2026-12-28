@@ -3,6 +3,7 @@
 `scene(s)` gets a Scene: metres, x forward, y left, z up, degrees. Heights are above the ground, so nothing floats or sinks on a slope.
 The models have to be made first (`make`): a scene only names them.
 """
+import datetime
 import json
 import math
 import re
@@ -73,8 +74,12 @@ class Ground:
     def height(self, x, y):
         x, y = np.asarray(x, float), np.asarray(y, float)
         z = self.rough(x, y)
-        for fx, fy, radius in self.flat:
-            k = np.clip((np.hypot(x - fx, y - fy) - radius) / max(radius, 3), 0, 1)
+        for i, (fx, fy, radius) in enumerate(self.flat):
+            away, band = np.maximum(np.hypot(x - fx, y - fy) - radius, 0), max(radius, 3)
+            for ox, oy, other in self.flat[:i]:              # its slope stops at the edge of those already level, unless they overlap
+                if math.hypot(fx - ox, fy - oy) >= radius + other:
+                    band = np.minimum(band, np.maximum(away + np.maximum(np.hypot(x - ox, y - oy) - other, 0), 1e-9))
+            k = np.clip(away / band, 0, 1)
             z = self.rough(fx, fy) + (z - self.rough(fx, fy)) * k * k * (3 - 2 * k)
         out = np.clip((np.hypot(x, y) / (self.size / 2) - .62) / .38, 0, 1)
         return z + self.rim * out * out * (3 - 2 * out)
@@ -87,6 +92,7 @@ class Scene:
         self.objects, self.files, self.count, self.land = [], {}, 0, None
         self.missing, self.sky_said, self.seen, self.wet = [], None, False, 0.0
         self.placed, self.cleared = [], []
+        self.kept = None                                     # the copy of a scene changed by hand, when `write` replaces one
 
     # ---- the pieces of the file
     def id(self, what=""):
@@ -316,6 +322,10 @@ class Scene:
         """Models strewn on the ground round the camera, by s&box itself (its Clutter). models: [(name or path, how often)]."""
         entries = [{"Prefab": None, "Model": m if "/" in m else f"{self.project.folder}/{self.project.prefix}{m}/{self.project.prefix}{m}.vmdl", "Weight": w, "LocalScale": 1,
                     "CastShadows": shadows, "EnablePhysics": solid} for m, w in models]
+        for m, _ in models:                                  # said at the end, as for `put`
+            key = self.project.prefix + m
+            if "/" not in m and self.project.assets and not (self.project.assets / self.project.folder / key / f"{key}.vmdl").exists():
+                self.missing.append(m)
         tile = next((t for t in (256, 512, 1024, 2048) if t * 4 >= far * INCH), 4096)
         # its Density is per ten square metres
         spread = {"Type": "SimpleScatterer", "Scale": f"{size[0]:g} {size[1]:g}", "Density": round(per_m2 * 10, 4), "PlaceOnGround": True, "HeightOffset": round(-sink * INCH, 3),
@@ -358,7 +368,7 @@ class Scene:
         eye, to = np.array([x, y, self.height(x, y) + up]), np.array([look[0], look[1], self.height(look[0], look[1]) + look[2]])
         d = to - eye
         turn = spin(math.degrees(math.atan2(d[1], d[0])), -math.degrees(math.atan2(d[2], math.hypot(d[0], d[1]))))
-        self.seen = True
+        self.seen = x, y
         self.add("Main Camera", eye, self.part("CameraComponent", BackgroundColor="0.33,0.46,0.52,1", ClearFlags="All", EnablePostProcessing=True, FieldOfView=fov, FovAxis="Horizontal", IsMainCamera=True,
                                                Orthographic=False, Priority=1, RenderExcludeTags="", RenderTags="", TargetEye="None", Viewport="0,0,1,1", ZFar=20000, ZNear=4),
                  self.part("Tonemapping", ExposureCompensation=(self.sky_said or {}).get("open", 0)), turn=turn, tags="maincamera")
@@ -422,6 +432,9 @@ class Scene:
             self.objects.remove(self.falling)
             self.falling["Position"] = said(np.array([0, 0, 9]) * INCH)
             self.walks["Children"].append(self.falling)
+        elif getattr(self, "falling", None):                 # nobody walks: it falls round the camera
+            x, y = self.seen
+            self.falling["Position"] = said(np.array([x, y, self.height(x, y) + (9 if self.falling["Name"] == "Rain" else 7)]) * INCH)
         return json.dumps({"__guid": self.id("scene"), "GameObjects": self.objects,
                            "SceneProperties": {"NetworkInterpolation": True, "TimeScale": 1, "WantsSystemScene": True, "Metadata": {"Title": self.name},
                                                "NavMesh": {"Enabled": True, "IncludeStaticBodies": True, "IncludeKeyframedBodies": True, "EditorAutoUpdate": True, "AgentHeight": 64, "AgentRadius": 16,
@@ -444,7 +457,15 @@ class Scene:
                 (out / name).write_text(v, encoding="utf-8", newline="\n")
         path = assets / "scenes" / f"{self.name}.scene"
         path.parent.mkdir(parents=True, exist_ok=True)
+        last = self.project.work / "scenes" / path.name      # what Forge wrote last time: anything else is the work of a person
+        last.parent.mkdir(parents=True, exist_ok=True)
+        (self.project.work / ".gitignore").write_text("*\n", encoding="utf-8")
+        ours = [text] + ([last.read_text(encoding="utf-8")] if last.exists() else [])
+        if path.exists() and path.read_text(encoding="utf-8", errors="replace") not in ours:
+            self.kept = last.with_name(f"{self.name}_{datetime.datetime.now():%Y%m%d_%H%M%S}.scene")
+            self.kept.write_bytes(path.read_bytes())
         path.write_text(text, encoding="utf-8", newline="\n")
+        last.write_text(text, encoding="utf-8", newline="\n")
         return path
 
 

@@ -632,6 +632,11 @@ class Kit:
         except RuntimeError as e:
             raise RecipeError(f"{what} {file}: {e}") from None
         new = [o for o in bpy.data.objects if o not in was]
+        # the ball that the glTF importer adds to draw bones is not part of the model
+        shapes = {b.custom_shape for o in new if o.type == "ARMATURE" for b in o.pose.bones if b.custom_shape}
+        new = [o for o in new if o not in shapes]
+        for o in shapes:
+            bpy.data.objects.remove(o)
         bpy.context.view_layer.update()
         return new
 
@@ -692,7 +697,9 @@ class Kit:
         p = [Vector(q) for q in path]
         if bend:
             p = rounded(p, bend)
-        d = [(p[min(i + 1, len(p) - 1)] - p[max(i - 1, 0)]).normalized() for i in range(len(p))]
+        legs = [(b - a).normalized() for a, b in zip(p, p[1:])]
+        # halfway between the two legs, whatever their lengths: the chord would lean to the long one and pinch the short one
+        d = [(legs[max(i - 1, 0)] + legs[min(i, len(legs) - 1)]).normalized() for i in range(len(p))]
         side = d[0].orthogonal().normalized()
         rings = []
         for i, (c, n) in enumerate(zip(p, d)):
@@ -847,10 +854,12 @@ class Kit:
         n = max(48, 8 * round((sx + sy) / .09))
         waves = [(rnd.randint(5, 8), rnd.uniform(0, 6.28), .6), (rnd.randint(11, 15), rnd.uniform(0, 6.28), .4)]
         long = 2 * (sx + sy)
+        corners = {round(c / long * n): c for c in (sx, sx + long / 2)}      # a point on these two as well: the others have theirs
 
         def rim(k, grow, soft):
             """A point of the box's outline, pushed out, its corners rounded; and the way out."""
-            s = (k / n * long) % long
+            s = corners.get(k, k / n * long)
+            soft = min(soft, 2 * grow)                   # rounder than that, the corners of the box would come through
             hx, hy = sx / 2, sy / 2
             for (x, y), (dx, dy), length, out in (((-hx, -hy), (1, 0), sx, (0, -1)), ((hx, -hy), (0, 1), sy, (1, 0)), ((hx, hy), (-1, 0), sx, (0, 1)), ((-hx, hy), (0, -1), sy, (-1, 0))):
                 if s <= length:
@@ -865,7 +874,7 @@ class Kit:
         rings = []
         for g in (.02, .35, .7, .93):                    # the top, from its middle
             rings.append([(q.x * g, q.y * g, sz + .003 + .003 * math.sin(3 * g + waves[0][1]) * g) for q in (rim(k, 0, soft)[0] for k in range(n))])
-        rings.append([(*rim(k, .001, soft)[0], sz - .001) for k in range(n)])
+        rings.append([(*rim(k, .001, soft)[0], sz + .001) for k in range(n)])      # over the edge of the box, not under it
         fall = sz * hang
         for i in range(1, 9):
             t, ring = i / 8, []

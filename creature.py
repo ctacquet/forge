@@ -447,7 +447,8 @@ class Creature:
             for a in self.arms:
                 bend = 1.0 if not len(a.chain.bend) else (max(1.0, math.radians(80) / a.chain.bend.max()) if quick and two else 1.12)
                 s = a.swing * swing * math.cos(w) * a.hand * (1 if two else .25)
-                arms[a.key] = ("swing", (0, s * (ahead or .4) - (10 if quick and two else 0) * a.swing, 0), 1 + a.swing * (bend - 1) - .12 * a.swing * math.cos(w) * a.hand * bend)
+                along = ahead if abs(ahead) > 1e-6 else .4      # straight to the side the cosine is not quite 0, and the arms still swing a little
+                arms[a.key] = ("swing", (0, s * along - (10 if quick and two else 0) * a.swing, 0), 1 + a.swing * (bend - 1) - .12 * a.swing * math.cos(w) * a.hand * bend)
             return self.stand({**body, **self.waves(t, 1.0, 12 if quick else 0)}, {g.key: foot(g, (t - lands[g.key]) % 1) for g in self.legs}, arms)
 
         def missing(low):

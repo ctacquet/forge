@@ -112,7 +112,18 @@ def emit(m, which):
     t = m.node_tree
     shader = next((n for n in t.nodes if n.type == "BSDF_PRINCIPLED"), None)
     out = next((n for n in t.nodes if n.type == "OUTPUT_MATERIAL" and n.is_active_output), None) or t.nodes.new("ShaderNodeOutputMaterial")
-    if shader is None:
+    if shader is None:                         # unlit: what it shines is its colour, never its roughness or its metal
+        mix = t.nodes.get("forge_mix")
+        if mix is None:                        # its own shader stays behind the mix, for the colour and the relief
+            mix = t.nodes.new("ShaderNodeMixShader")
+            mix.name = "forge_mix"
+            if out.inputs[0].links:
+                t.links.new(out.inputs[0].links[0].from_socket, mix.inputs[1])
+            t.links.new(t.nodes.new("ShaderNodeEmission").outputs[0], mix.inputs[2])
+            t.links.new(mix.outputs[0], out.inputs[0])
+        flat = 0 if which == "metal" else .8
+        mix.inputs[2].links[0].from_node.inputs[0].default_value = (flat, flat, flat, 1)
+        mix.inputs[0].default_value = 1 if which in ("rough", "metal") else 0
         return
     if which == "normal":
         t.links.new(shader.outputs[0], out.inputs[0])

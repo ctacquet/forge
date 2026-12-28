@@ -36,7 +36,7 @@ class Mesh:
                 for i in range(1, len(c) - 1):
                     tri = (c[0], c[i], c[i + 1])
                     at.append([int(a) - 1 if int(a) > 0 else len(v) + int(a) for a, _ in tri])
-                    uv.append([int(b) - 1 if b else -1 for _, b in tri])
+                    uv.append([-1 if not b else int(b) - 1 if int(b) > 0 else len(vt) + int(b) for _, b in tri])
                     mats.append(self.materials.index(mat) if mat in self.materials else -1)
         self.v = np.array(v, float).reshape(-1, 3)
         self.t = np.array(at, int).reshape(-1, 3)
@@ -96,12 +96,17 @@ def flicker(m, gap=.0006, least=4e-4):
     """Area drawn twice in the same plane, facing the same way: the two fight for the pixel and flicker. (area, a place)"""
     under = (m.n[:, 2] < -.99) & (m.p[:, :, 2].max(1) < m.v[:, 2].min() + .005)      # soles on the ground: never seen
     big = np.flatnonzero((m.area > 1e-6) & ~under)
-    key = np.c_[(m.n[big] * 50).round(), ((m.n[big] * m.p[big, 0]).sum(1) / .004).round()].astype(int)
+    deep = (m.n * m.p[:, 0]).sum(1) / .004
+    step = deep.round()
     total, place, worst = 0.0, None, 0.0
-    order = np.lexsort(key.T)
-    cut = np.flatnonzero(np.any(np.diff(key[order], axis=0), axis=1)) + 1
-    for g in np.split(big[order], cut):
-        if len(g) < 2 or len(set(m.piece[g])) < 2:
+    groups = []
+    for shift in (0, .5):      # again half a step further: two close faces may fall on either side of a rounding
+        key = np.c_[(m.n[big] * 50).round(), (deep[big] + shift).round()].astype(int)
+        order = np.lexsort(key.T)
+        cut = np.flatnonzero(np.any(np.diff(key[order], axis=0), axis=1)) + 1
+        groups += [(g, shift) for g in np.split(big[order], cut)]
+    for g, shift in groups:
+        if len(g) < 2 or len(set(m.piece[g])) < 2 or shift and not np.ptp(step[g]):
             continue
         n = m.n[g[0]]
         u = np.cross(n, (0, 0, 1) if abs(n[2]) < .9 else (1, 0, 0))
@@ -113,6 +118,8 @@ def flicker(m, gap=.0006, least=4e-4):
         for i in range(len(g) - 1):
             j = np.arange(i + 1, len(g))
             j = j[(m.piece[g[j]] != m.piece[g[i]]) & (np.abs(depth[j] - depth[i]) < gap) & np.all(lo[j] < hi[i] - 1e-4, 1) & np.all(hi[j] > lo[i] + 1e-4, 1)]
+            if shift:      # the others were counted the first time
+                j = j[step[g[j]] != step[g[i]]]
             for k in j:
                 a = overlap(flat[i], flat[k])
                 if a > 1e-6 and buried(m, (np.clip(m.p[g[i]].mean(0), m.p[g[k]].min(0), m.p[g[k]].max(0)) + n * .003)):
