@@ -113,15 +113,20 @@ def assemble(kit, key, width, baked, metal=True, seed=0):
         v = np.empty(len(me.vertices) * 3)
         me.vertices.foreach_get("co", v)
         v = v.reshape(-1, 3)
-        c = v - v.mean(0)
-        axes = np.linalg.svd(c - 0, full_matrices=False)[2]
-        g = c @ axes.T / (.45, .022, .022) + [rnd.uniform(0, 90) for _ in range(3)]
+        board = boards(me) if p["look"] == "wood" and "grain" not in me.attributes else np.zeros(len(v), int)
+        g, tone, more = np.empty_like(v), np.empty(len(v)), random.Random(1009 * (i + 1) + seed)
+        for n in range(board.max() + 1):
+            on, draw = board == n, more if n else rnd        # only the first draws from rnd: the parts that follow keep their look
+            c = v[on] - v[on].mean(0)
+            axes = np.linalg.svd(c, full_matrices=False)[2]
+            g[on] = c @ axes.T / (.45, .022, .022) + [draw.uniform(0, 90) for _ in range(3)]
+            tone[on] = draw.random()
         if "grain" not in me.attributes:                     # a plant brings its own, along each branch
             me.attributes.new("grain", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", g.ravel())
         me.attributes.new("rest", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", v.ravel())
         me.attributes.new("owner", "INT", "POINT").data.foreach_set("value", np.full(len(v), i))
         me.attributes.new("part", "INT", "FACE").data.foreach_set("value", np.full(len(me.polygons), i))
-        me.attributes.new("piece", "FLOAT", "POINT").data.foreach_set("value", np.full(len(v), rnd.random()))
+        me.attributes.new("piece", "FLOAT", "POINT").data.foreach_set("value", tone)
         if p["views"]:
             views.lay(me, p["views"])
         select(ob)
@@ -139,6 +144,22 @@ def assemble(kit, key, width, baked, metal=True, seed=0):
     m = ob.modifiers.new("tri", "TRIANGULATE")
     bpy.ops.object.modifier_apply(modifier="tri")
     return ob, set(made.values())
+
+
+def boards(me):
+    """Which connected piece each point of a mesh belongs to, from 0: a part may hold several boards."""
+    ends = np.empty(len(me.edges) * 2, int)
+    me.edges.foreach_get("vertices", ends)
+    a, b = ends.reshape(-1, 2).T
+    label = np.arange(len(me.vertices))
+    while True:                                          # the lowest number of a piece spreads along its edges
+        low, new = np.minimum(label[a], label[b]), label.copy()
+        np.minimum.at(new, a, low)
+        np.minimum.at(new, b, low)
+        new = new[new]
+        if (new == label).all():
+            return np.unique(label, return_inverse=True)[1]
+        label = new
 
 
 def plain(name, look, colour, *_, marks=(), seen=None, glow=0):
@@ -195,7 +216,7 @@ def flatten(ob):
         flat = t[island] @ np.stack((side, np.cross(out, side)), 1)
         boxes = np.ptp(flat.reshape(-1, 2) @ turns, axis=1)            # one for each turn
         uv[island] = flat @ turns[boxes.prod(1).argmin()]
-        uv[island, :, 0] += 10 * k                          # apart, or two that share an edge would join
+        uv[island] += (10 * (k % 64), 10 * (k // 64))       # apart, or two that share an edge would join; in rows: far from 0, Blender's floats round to a millimetre
     me.uv_layers.active.data.foreach_set("uv", uv.ravel())
 
 
@@ -381,7 +402,7 @@ def by_material(ob, kit, key, index, kept):
 def solid_text(kit, key, bone=None):
     """The collision, or the part of it that one bone carries."""
     if not kit.hulls:
-        box = [p["solid"].box() for p in kit.parts]
+        box = [p["solid"].box() for p in kit.parts if len(p["solid"].me.polygons)]      # as in assemble: a buried piece is empty
         lo, hi = [min(b[0][i] for b in box) for i in range(3)], [max(b[1][i] for b in box) for i in range(3)]
         kit.hull(kit.box(*(b - a for a, b in zip(lo, hi)), at=((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2])), bone="pelvis" if kit.wearer else "root")
     v, f = [], []
@@ -627,9 +648,10 @@ def moving(ob, kit, key, assets, folder, links, wears=None, cards=None):
     if cards:
         dmx.mesh(out / f"{key}_hair.dmx", f"{key}_hair", rig.bones(), cards["points"] * INCH, cards["normals"], cards["uv"], cards["triangles"], cards["links"], f"{key}_hair")
         for n, (share, one) in enumerate(FAR, 1):
-            c, f, near, _, less = lesser(ob, share)
+            c, f, near, kept, less = lesser(ob, share)
+            sets = by_material(less, kit, key, f, kept)      # glass stays glass from afar
             bpy.data.objects.remove(less)
-            dmx.mesh(out / f"{key}_body{n}.dmx", key, rig.bones(), c[:, :3] * INCH, c[:, 5:], c[:, 3:5], f, (links[0][near], links[1][near]), key)
+            dmx.mesh(out / f"{key}_body{n}.dmx", key, rig.bones(), c[:, :3] * INCH, c[:, 5:], c[:, 3:5], sets, (links[0][near], links[1][near]), key)
             p, f = hair.fewer(cards, one)
             dmx.mesh(out / f"{key}_hair{n}.dmx", f"{key}_hair", rig.bones(), p * INCH, cards["normals"], cards["uv"], f, cards["links"], f"{key}_hair")
     skel = person.SKEL if kit.wearer else f"{at}.skel"

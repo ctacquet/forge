@@ -128,6 +128,7 @@ def bones(folder, key, loops):
     joints = [e for e in all_ if e["kind"] == "DmeJoint"]
     names = [j["name"] for j in joints]
     up = {names.index(all_[c]["name"]): i for i, j in enumerate(joints) for c in j["children"]}
+    rest = {j["name"]: np.array(all_[j["transform"]]["position"], float)[TURN] / INCH for j in joints}
     clips = {}
     for path in sorted(folder.glob(f"{key}_*.anim")):
         moves = elements(path.with_suffix(".dmx"))
@@ -136,8 +137,10 @@ def bones(folder, key, loops):
             layer = moves[moves[c["log"]]["layers"][0]]
             what, values, times = c["toAttribute"], np.array(layer["values"], float), layer["times"]
             values = values[:, TURN] / INCH if what == "position" else values[:, [*TURN, 3]]
-            if np.ptp(values, 0).max() > 1e-6 or what == "orientation":
-                tracks.setdefault(moves[c["toElement"]]["name"], {})[what] = values.round(5).ravel().tolist()
+            bone = moves[c["toElement"]]["name"]
+            # left out only at its rest place, where the viewer puts it by itself: a part may be held still elsewhere
+            if what == "orientation" or np.abs(values - rest.get(bone, values[0])).max() > 1e-5:
+                tracks.setdefault(bone, {})[what] = values.round(5).ravel().tolist()
         clips[path.stem[len(key) + 1:]] = dict(times=[round(t / 10000, 4) for t in times], loop=path.stem[len(key) + 1:] in loops, bones=tracks)
     return dict(bones=[dict(name=n, up=up.get(i, -1), at=[round(all_[j["transform"]]["position"][a] / INCH, 5) for a in TURN]) for i, (n, j) in enumerate(zip(names, joints))],
                 pulls=pulls(all_), clips=clips)

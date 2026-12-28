@@ -191,11 +191,12 @@ def in_hands(project, key, views, full, assets):
     said = [f"in the hands: {project.work / f'{key}_held.png'}"]
     if full:
         code = assets.parent / "Code" / "ForgeHeld.cs"
-        if assets == project.assets and not code.exists():
+        there = any(code.parent.rglob(code.name))            # moved to a subfolder, it still counts: a second copy would not compile
+        if assets == project.assets and not there:
             code.parent.mkdir(exist_ok=True)
             shutil.copy(HERE / "templates" / "ForgeHeld.cs", code)
             said.append(f"code: {code} (yours from now on)")
-        elif not code.exists():
+        elif not there:
             said.append(f"its prefab needs {HERE / 'templates' / 'ForgeHeld.cs'} in the Code folder of the project")
         said.append(f"to hold it in the game: {key}.prefab in the StartingItems of the player's BaseInventoryComponent")
     return said
@@ -228,7 +229,11 @@ def check(project, names, mend=False):
         if not project.root:
             sys.exit("no s&box project here: use --project, or give the path of a .vmdl or .obj")
         props = project.assets / project.folder
-        files += [props / n / f"{n}.vmdl" for n in names if Path(n).suffix not in (".vmdl", ".obj")]
+        for n in names:
+            if Path(n).suffix not in (".vmdl", ".obj"):
+                n = n.replace(":", "_")                       # the name of a model, or of its recipe as `make` takes it
+                n = next((k for k in (n, project.prefix + n) if (props / k / f"{k}.vmdl").exists()), n)
+                files.append(props / n / f"{n}.vmdl")
         if not names:
             files = sorted(props.glob(f"{project.prefix}*/{project.prefix}*.vmdl"))
     bad = seen = mended = 0
@@ -241,7 +246,8 @@ def check(project, names, mend=False):
         if not drawn:
             print(f"skip {p.stem}: no .obj")
             continue
-        base = next((q for q in p.resolve().parents if q.name == "Assets"), project.assets or p.parent)
+        # `make --out` writes under a folder of any name: the one its .obj is found from, not the project's older copy
+        base = next((q for q in p.resolve().parents if q.name == "Assets" or (q / drawn).is_file()), project.assets or p.parent)
         drawn, solid = (p.resolve(), solid.resolve()) if p.suffix == ".obj" else (base / drawn, solid and base / solid)
         if not drawn.exists():
             print(f"skip {p.stem}: {drawn} is missing")
@@ -387,6 +393,8 @@ def main(args):
                 print(f"FAIL {n}: {e}")
                 return True
             print(f"ok   {n}: {len(made.objects)} objects, {len(made.files)} files in {made.base}\n     scene: {path}")
+            if made.kept:
+                print(f"     warning: {path.name} was not as Forge last wrote it, and is replaced: what it was is kept in {made.kept}")
             if made.missing:
                 print(f"     warning: not made yet, so not drawn: {', '.join(dict.fromkeys(made.missing))} (make them first)")
         return False
@@ -410,14 +418,22 @@ def main(args):
         todo += [recipe, *(f"{recipe}:{v}" for v in getattr(project.recipe(recipe)[1], "VARIANTS", {}))] if which == "all" else [n]
     for one in todo:                                        # all of them first: nothing is written when one has to be renamed
         project.alone(one)
+    import joints                                           # the first pieces must not be compared with the old ends of the next ones
+    joints.forget(project.work / "joints", {project.prefix + one.replace(":", "_") for one in todo}, {n.removesuffix(":all") for n in a.names if n.endswith(":all")})
     for one in todo:
+        key = project.prefix + one.replace(":", "_")
+        picture = project.work / f"{key}.png"
+        was = picture.stat().st_mtime_ns if picture.exists() else None
         bad |= build(project, one, a.order == "make", assets, a.fresh, a.draw, a.page)
-        made.setdefault(one.partition(":")[0], []).append(project.prefix + one.replace(":", "_"))
+        drawn = picture.exists() and picture.stat().st_mtime_ns != was      # a build that failed leaves the picture of an earlier run
+        made.setdefault(one.partition(":")[0], []).append(key if drawn else None)
     for recipe, keys in made.items():
         if len(keys) > 1:
-            together(project, recipe, keys)
+            together(project, recipe, [key for key in keys if key])
     return bad
 
 
 if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):                 # piped on Windows they are cp1252: an arrow in a rule would stop everything
+        stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     sys.exit(main(sys.argv[1:]))

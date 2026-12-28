@@ -53,8 +53,10 @@ def cut_out(picture):
     """What the object covers in a picture, cropped to it: (mask, the picture cropped alike)."""
     im = ImageOps.exif_transpose(picture)
     alpha = np.array(im.convert("RGBA"))[..., 3]
-    if (alpha < 128).mean() > .01:
-        mask = alpha >= 128
+    clear = alpha < 128
+    cut = clear.mean() > .01 or clear[[0, 0, -1, -1], [0, -1, 0, -1]].any()      # trimmed to a boxy object, only its corners are clear
+    if cut:
+        mask = ~clear
     else:
         a = np.array(im.convert("RGB")).astype(float)
         rim = np.concatenate([a[0], a[-1], a[:, 0], a[:, -1]])
@@ -70,7 +72,7 @@ def cut_out(picture):
     mask = np.isin(label, np.flatnonzero(size > size.max() * .01) + 1)
     ys, xs = np.flatnonzero(mask.any(1)), np.flatnonzero(mask.any(0))
     box = (xs[0], ys[0], xs[-1] + 1, ys[-1] + 1)
-    if mask.mean() > .97:
+    if not cut and mask.mean() > .97:
         raise Unusable("the object fills it to the edges: leave some background round it, or cut it out")
     return mask[box[1]:box[3], box[0]:box[2]], im.convert("RGB").crop(tuple(int(v) for v in box))
 

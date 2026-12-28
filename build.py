@@ -72,7 +72,7 @@ def build(source, key, folder, material, full, assets, views, values, how, seed,
         return dict(failed=str(e))
     except AssertionError as e:                          # a check of the recipe itself: its message, or its own line
         step = traceback.extract_tb(e.__traceback__)[-1]
-        return dict(failed=f"line {step.lineno}: {e or step.line}")
+        return dict(failed=f"line {step.lineno}: {str(e) or step.line}")      # an exception is always true, even without a message
     except Exception as e:
         said = slip(e, source)
         if not said:

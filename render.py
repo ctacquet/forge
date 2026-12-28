@@ -137,7 +137,7 @@ def gathered(project, names, skin, film, fps, seconds, folder):
 
 def signature(job, paths):
     """Changes with anything that changes a frame: the frames of a film that was stopped are used again only when nothing did."""
-    h = hashlib.sha256(json.dumps({k: v for k, v in job.items() if k not in ("out", "frames")}, sort_keys=True, default=str).encode())
+    h = hashlib.sha256(json.dumps({k: v for k, v in job.items() if k != "out"}, sort_keys=True, default=str).encode())      # with the number of frames: a turn is shared out between them
     for p in sorted(paths):
         h.update(Path(p).read_bytes() if p.endswith(".npz") else f"{p}{Path(p).stat().st_mtime_ns}".encode())
     for p in ("shot.py", "render.py"):

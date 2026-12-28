@@ -1,6 +1,8 @@
 """A skin painted by pictures of the real thing: each view is laid on the model from where it was seen, and they melt into each other. Runs in Blender.
 
 The pictures are flat views of one animal at a known scale (ANIMAUX.md): the model is sculpted on them first, so they fall in place."""
+import hashlib
+
 import bpy
 import numpy as np
 
@@ -133,10 +135,11 @@ def lay(me, views):
 
 def image(view):
     """Its picture for Blender, once filled."""
-    name = f"filled {view.file} {view.clear}"
+    name = f"filled {view.file} {view.clear} {view.shade} {view.rich}"      # all that changes its pixels
+    name = "filled " + hashlib.md5(name.encode()).hexdigest()       # Blender cuts long names: a long path would never be found again
     if name not in bpy.data.images:
         a = view.load()
-        im = bpy.data.images.new(name[-60:], a.shape[1], a.shape[0], float_buffer=True)
+        im = bpy.data.images.new(name, a.shape[1], a.shape[0], float_buffer=True)
         im.colorspace_settings.name = "Linear Rec.709"
         im.pixels.foreach_set(np.concatenate([a, np.ones((*a.shape[:2], 1), np.float32)], 2)[::-1].astype(np.float32).ravel())
         return im

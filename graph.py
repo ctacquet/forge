@@ -297,7 +297,10 @@ def in_hands(g, actions, clips):
         busy.append("Reload")
     for i, (clip, parameter) in enumerate(actions.items()):
         states.append(g.state(clip.capitalize(), g.plays(*clips[clip]), -340, 400 + 140 * i))
+        # a trigger does not wait for the end of the movement: a shot or a reload breaks it off, and so does putting the object away
+        leads += [g.when(clip.capitalize(), to, on(wish), seconds=.1) for to, wish in (("Attack", "b_attack"), ("Reload", "b_reload")) if to in busy]
         leads += [g.when("Hold", clip.capitalize(), on(parameter)), g.when(clip.capitalize(), "Hold", on(parameter), False) if clips[clip][1] else g.ends(clip.capitalize(), "Hold")]
+        busy.append(clip.capitalize())
     states.append(g.state("Holster", g.plays(path("holster")), 0, 400))
     leads += [g.when(s, "Holster", on("b_holster"), seconds=.1) for s in (*calm, *busy)] + [g.when("Holster", "Deploy", on("b_holster"), False, .1)]
     return g.text(g.machine(states, leads))

@@ -83,7 +83,7 @@ class Beast:
             want = sole + (ahead, 0, up) - pitch(foot) @ (sole - ankle)
             start = places[k] + turns[k] @ (top - self.rig.at[k])
             lean = math.atan2(turns[k][0, 2], turns[k][2, 2])
-            a, b = np.linalg.norm(mid - top), np.linalg.norm(ankle - mid)
+            a, b = (np.linalg.norm(v * (1, 0, 1)) for v in (mid - top, ankle - mid))      # seen from the side, as `way`: a turn about y keeps what goes sideways
             way = (want - start) * (1, 0, 1)
             far = min(max(np.linalg.norm(way), abs(a - b) + 1e-4), (a + b) * .9995)
             side = math.copysign(1, math.remainder(along(mid - top) - along(ankle - top), WAVE))      # the knee stays on its side

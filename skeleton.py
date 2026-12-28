@@ -3,6 +3,7 @@ Its bones only: Forge sbox puts its own on the model, with its own weights and m
 import json
 import os
 import shutil
+import signal
 import struct
 import subprocess
 import sys
@@ -90,9 +91,12 @@ def install(home):
         print(f"     {said}", flush=True)
         if subprocess.run([str(c) for c in command], cwd=at, env=env).returncode:
             raise SkeletonError(f"stopped at: {said}")
-    if not (repo / ".git").exists():
-        step("its code", "git", "clone", "--quiet", SOURCE, repo)
-        step("the version Forge sbox knows", "git", "-c", "advice.detachedHead=false", "checkout", "--quiet", COMMIT, at=repo)
+    head = repo / ".git" / "HEAD"
+    if not head.exists() or head.read_text(encoding="utf-8", errors="replace").strip() != COMMIT:      # the checkout writes it last: .git alone may be a download cut short
+        step("a folder for its code", "git", "init", "--quiet", repo)
+        step("its code", "git", "fetch", "--quiet", SOURCE, COMMIT, at=repo)
+        (repo / ".git" / "index.lock").unlink(missing_ok=True)                  # left by a cut, it would stop the checkout every time
+        step("the version Forge sbox knows", "git", "-c", "advice.detachedHead=false", "checkout", "--quiet", "--force", COMMIT, at=repo)
     change(repo)
     if not python(home).exists():
         step("Python 3.11", "uv", "venv", "--managed-python", "--python", "3.11", home / "venv")
@@ -107,6 +111,19 @@ def install(home):
     return home
 
 
+def stop(run):
+    """Ends it and all it started: the little server of SkinTokens would outlive it, and keep its output open."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/PID", str(run.pid), "/T", "/F"], capture_output=True)
+    else:
+        try:
+            os.killpg(run.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    run.kill()
+    run.wait()
+
+
 def find(home, model, into, draws):
     """Runs SkinTokens on a plain glb, several times in one go: it draws at random, and one skeleton in a few is poor. The files it wrote in `into`."""
     models = Path(into) / "asked"
@@ -114,12 +131,17 @@ def find(home, model, into, draws):
     for k in range(draws):
         shutil.copy(model, models / f"{k + 1}.glb")
     out = Path(into) / "found"
+    # not subprocess.run: past the time limit it ends demo.py alone, then on Windows waits without limit for the output its server still holds
+    run = subprocess.Popen([str(python(home)), "demo.py", "--input", str(models), "--output", str(out), "--use_transfer"], cwd=Path(home) / "repo", env=around(home),
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", start_new_session=True)
     try:
-        run = subprocess.run([str(python(home)), "demo.py", "--input", str(models), "--output", str(out), "--use_transfer"], cwd=Path(home) / "repo", env=around(home),
-                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600 + 600 * draws)
-        said = run.stdout + run.stderr
+        said = "".join(run.communicate(timeout=600 + 600 * draws))
     except subprocess.TimeoutExpired:
+        stop(run)
         said = "it had not finished: is the graphics card busy with a game or the editor?"
+    except BaseException:                                                       # Ctrl+C: nothing is left running either
+        stop(run)
+        raise
     files = sorted(out.rglob("*.glb"))
     if not files:
         raise SkeletonError(f"SkinTokens stopped\n{said[-2500:]}")

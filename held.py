@@ -131,7 +131,7 @@ class Shape:
         out = np.full(len(points), self.reach)
         for tree, lo, hi in self.trees:
             for i in np.flatnonzero(((points > lo) & (points < hi)).all(1)):
-                at, normal, _, far = tree.find_nearest(points[i], self.reach)
+                at, normal, _, far = tree.find_nearest(points[i])          # without a limit: the middle of a thick object is far from its faces, and still inside
                 if at is not None:
                     side = sum((p - q) * n for p, q, n in zip(points[i], at, normal))
                     out[i] = min(out[i], -far if side < 0 and self.within(tree, points[i]) else far)
@@ -391,7 +391,7 @@ class Held:
         else:
             where = self.grip if h.side == "R" else at + turn[:, 0] * PALM + out * .03
             line = shape(where + out * np.linspace(0, .08, 81)[:, None])
-            r = np.linspace(0, .08, 81)[int(np.argmax(line > 0))]          # how thick it is on that side
+            r = np.linspace(0, .08, 81)[int(np.argmax(line > 0)) if (line > 0).any() else -1]          # how thick it is on that side, 8 cm at most
             round_ = min(math.radians(205), .100 / (r + .009))             # as far round as a thumb is long
             tip = where + (r + .009) * (-out * math.cos(round_) - turn[:, 0] * math.sin(round_)) + turn[:, 1] * .028
         return h.reaching(at, turn, shape, "thumb", tip, (0, 10, 10, 0), ((-30, 45), (-5, 55), (-5, 60), (-35, 35)), spot, 8.0)

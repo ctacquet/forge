@@ -66,11 +66,28 @@ def between(a, b, c, d):
     return np.where(ok, np.linalg.norm(w + u * s[:, None] - v * t[:, None], axis=1), np.inf)
 
 
+def corners(t):
+    """One corner of each separate piece of some triangles."""
+    p, at = np.unique(t.reshape(-1, 3), axis=0, return_inverse=True)
+    at, first = at.reshape(-1, 3), np.arange(len(p))
+    while True:                                          # each point takes the lowest number of its triangles, until a piece has only one
+        low = first.copy()
+        np.minimum.at(low, at, first[at].min(1)[:, None])
+        low = low[low]
+        if (low == first).all():
+            return p[np.unique(first)]
+        first = low
+
+
 def inside(a, b):
-    """Is the first corner of a within the closed solid b? (Asked of solids that do not cross.)"""
-    p = np.repeat(a[0, :1], len(b), 0)
-    far = p + np.array([.313, .217, .925]) * (np.ptp(b, (0, 1)).max() * 4 + np.abs(b - p[0]).max())
-    return bool(crosses(p, far, b).sum() % 2)
+    """Is a piece of a within the closed solid b? One corner of each tells. (Asked of solids that do not cross.)"""
+    c = corners(a)
+    for one in c[np.all((c > b.min((0, 1))) & (c < b.max((0, 1))), 1)]:      # the others are out of its box: no need to ask
+        p = np.repeat(one[None], len(b), 0)
+        far = p + np.array([.313, .217, .925]) * (np.ptp(b, (0, 1)).max() * 4 + np.abs(b - one).max())
+        if crosses(p, far, b).sum() % 2:
+            return True
+    return False
 
 
 def clearance(a, b):

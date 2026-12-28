@@ -52,7 +52,8 @@ def make(f, wood="8a6238", metal="4c4f52", leather="4a2d1b"):
     blade.cut(f.outline(f.ellipse2d(.0150, .0112, segs=20), .1, at=(-.0060 * m.sin(m.pi * .345 / .33), 0, .345), plane="xy"))
     f.part(blade.decimate(1500), **steel)
     f.part(f.box(.0210, .0022, .0100, at=(0, 0, .3655), rot=(0, 0, 12), name="wedge"), "steel", "7b7d80", wear=.4, rust=.3)
-    f.part(f.cyl(.0032, .0350, at=(-.0290, -.0140, .3470), axis="y", segs=12, name="rivet").bevel(.0008, 1).scale(1, .8, 1), **steel)
+    # it starts at minus half its length: the same head of rivet shows on both faces
+    f.part(f.cyl(.0032, .0350, at=(-.0290, -.0175, .3470), axis="y", segs=12, name="rivet").bevel(.0008, 1).scale(1, .8, 1), **steel)
 
     f.hull(f.box(.030, .024, .36, at=(0, 0, 0)), f.box(.155, .030, .09, at=(.035, 0, .280)))
     h = f.held("melee", grip=(.0, 0, .100))

@@ -272,7 +272,7 @@ h.reload("magazine", way=(-.21, 0, -1), out=.13, seconds=1.8)
 
 ## Un lieu à parcourir
 
-`python ../forge scene clearing` écrit une scène s&box complète depuis `scenes/clearing.py` (les siennes vont dans `forge/scenes/` du projet) : sol et collines, herbe, ciel, soleil, brume, pluie, objets posés sur le sol et joueur habillé. Faire les objets avec `make` d'abord.
+`python ../forge scene clearing` écrit une scène s&box complète depuis `scenes/clearing.py` (les siennes vont dans `forge/scenes/` du projet) : sol et collines, herbe, ciel, soleil, brume, pluie, objets posés sur le sol et joueur habillé. Faire les objets avec `make` d'abord. Relancer la commande réécrit la scène : si elle a été changée dans l'éditeur, une copie est gardée dans `.forge/scenes/`.
 
 ```python
 def scene(s):

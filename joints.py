@@ -69,6 +69,13 @@ def unlike(a, b):
     return f"{many * STEP * STEP * 1e4:.0f} cm2 do not meet, near {abs(where[0]) * 100:.0f} cm from its middle and {where[1] * 100:.0f} cm up"
 
 
+def forget(folder, keys, whole=()):
+    """Drops the kept ends of the pieces about to be made again, and all those of the recipes made whole: a variant renamed since would stay for ever."""
+    for p in list(Path(folder).glob("*.json")):
+        if p.stem in keys or json.loads(p.read_text(encoding="utf-8"))["recipe"] in whole:
+            p.unlink()
+
+
 def review(folder, key, recipe, joints, solids, known):
     """(errors, warnings) of the joints of a piece, which are then kept in the folder. joints: [dict(name, at, way, wider)]; known: the recipes that exist."""
     folder, errors, warnings = Path(folder), [], []

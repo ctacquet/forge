@@ -101,7 +101,7 @@ def material(said):
         lit = node("VectorMath", "MULTIPLY", glow, node("VectorMath", "MULTIPLY", tint.outputs[2], said["shine"]).outputs[0]).outputs[0]
         put("Emission Color", lit)
         put("Emission Strength", said["shines"])
-        off = node("Math", "MULTIPLY", node("LightPath").outputs["Is Shadow Ray"], node("Math", "GREATER_THAN", node("RGBToBW", None, glow).outputs[0], .05).outputs[0]).outputs[0]
+        off = node("Math", "MULTIPLY", node("LightPath").outputs["Is Shadow Ray"], node("Math", "GREATER_THAN", node("RGBToBW", None, glow if hasattr(glow, "node") else (*glow, 1)).outputs[0], .05).outputs[0]).outputs[0]
         L.new(node("MixShader", None, off, b.outputs[0], node("BsdfTransparent").outputs[0]).outputs[0], N["Material Output"].inputs[0])      # a flame does not hide the lamp inside it
     if said["thin"]:                                     # leaves: the light goes through
         through = node("BsdfTranslucent", None, tone).outputs[0]
@@ -262,9 +262,10 @@ def opened(said, pose):
     else:
         bpy.ops.import_scene.gltf(filepath=path)
     new = [o for o in bpy.data.objects if o not in before]
+    shapes = {b.custom_shape for o in new if o.type == "ARMATURE" for b in o.pose.bones if b.custom_shape}      # the glTF importer draws bones with a hidden sphere of 1 m: not the model
     pivot, hold = stood(said["name"], pose, 90)          # their front looks at -y, ours at x
     for o in new:
-        if o.type in ("LIGHT", "CAMERA"):
+        if o in shapes or o.type in ("LIGHT", "CAMERA"):
             bpy.data.objects.remove(o)
         elif not o.parent:
             o.parent = hold
@@ -299,10 +300,11 @@ def cloud(pivots, most=6000):
     return made
 
 
-def lined_up(pivots, seen, side):
+def lined_up(pivots, seen, side, turns=False):
     """On the ground, from left to right in the picture, in the order they were named. side: to the right of the picture; seen: the points of each through the film."""
     x, side = 0.0, np.array(side)
-    wide = [np.ptp(p @ side) for p in seen]
+    # models that turn need room for the whole circle they sweep, not only for their width at the start
+    wide = [2 * np.linalg.norm((p - (p.min(0) + p.max(0)) / 2)[:, :2], axis=1).max() if turns else np.ptp(p @ side) for p in seen]
     for pivot, p, w in zip(pivots, seen, wide):
         lo, hi = p.min(0), p.max(0)
         middle = (lo + hi) / 2
@@ -566,7 +568,7 @@ def shoot(job):
         return [np.concatenate([e[i] for e in every]) for i in range(len(pivots))]
     a, b = math.radians(job["turn"]), math.radians(job["rise"])
     way = Vector((math.cos(b) * math.cos(a), math.cos(b) * math.sin(a), math.sin(b)))
-    lined_up(pivots, through(), (-math.sin(a), math.cos(a), 0))
+    lined_up(pivots, through(), (-math.sin(a), math.cos(a), 0), job["film"] == "turn")
     bpy.context.view_layer.update()
     clouds = through()
     if job["film"] == "turn":
