@@ -2,6 +2,7 @@
 
   python <forge> look jerrycan          shape, checks and a picture, in seconds (nothing written in Assets)
   python <forge> make jerrycan          everything, in the project's Assets, and the picture
+  python <forge> back jerrycan [3]      puts back the recipe of its best try against the pictures of the real thing, or of try 3
   python <forge> check [name ...]       what is wrong with models (all those of the project's props folder without a name; a .vmdl or .obj path works too)
   python <forge> lod [name ...]         sets again from where the lighter versions of models already made are drawn, and how far they may stray, without making them again
   python <forge> scene clearing         a place to walk in, from scenes/*.py: ground, grass, light, weather, and the models made before
@@ -16,7 +17,8 @@
   python <forge> skintokens [install FOLDER|yes FOLDER|no|forget]   SkinTokens (optional, free, NVIDIA card, 10 GB) finds those joints; without a word, says what is saved
 
 A variant is <recipe>:<variant>, and <recipe>:all makes the recipe and each of them. With pictures of the real thing in ref/ beside the recipe,
-`look` and `make` also measure the difference and write a brief for a reviewer; --fresh counts the tries from one again, and repeats the warnings already given.
+`look` and `make` also measure the difference and write a brief for a reviewer; each try is kept with its recipe, and
+`back` returns to the best one. --fresh counts the tries from one again, and repeats the warnings already given.
 --draw also writes .forge/<name>.svg: front, right side and top, hidden edges dashed, with the sizes.
 --page also writes .forge/<name>.html: the model to turn round in a browser, in one file that works offline and can be sent.
 
@@ -173,7 +175,7 @@ def build(project, name, full, assets, fresh=False, draw=False, page=False):
         if did["held"]:
             films = in_hands(project, key, Path(views), full, assets) + films
         renders = {v: Path(views) / f"flat_{v}.png" for v in flats}
-        for line in compare.review(project, key, stem, out / f"{key}.obj", renders, picture, full, fresh):
+        for line in compare.review(project, source.stem + (f":{which}" if which else ""), key, stem, source, out / f"{key}.obj", renders, picture, full, fresh, bad):
             print(f"     {line}")
     maps = f", maps {did['pixels']} px" if full else ""
     if page:
@@ -358,9 +360,23 @@ def bones(project, words):
     return False
 
 
+def back(project, words):
+    """`back NAME [TRY]`: an earlier recipe instead of the present one. True when it failed."""
+    import compare
+    if len(words) > 2 or words[1:] and not words[1].isdigit():
+        sys.exit("back NAME, or back NAME TRY with the number of a try")
+    name, _, which = words[0].partition(":")
+    source = project.recipes().get(name) or project.recipes().get(name.removeprefix(project.prefix))      # not project.recipe(): the present one may be broken
+    if not source:
+        sys.exit(f"no recipe {name}")
+    said = compare.back(project, words[0], project.prefix + source.stem + (f"_{which}" if which else ""), source, int(words[1]) if words[1:] else None)
+    print(said)
+    return said.startswith("FAIL")
+
+
 def main(args):
     ap = argparse.ArgumentParser(prog="forge", usage=__doc__)
-    ap.add_argument("order", choices=("look", "make", "render", "scene", "check", "lod", "list", "help", "rule", "tripo", "bones", "skintokens"))
+    ap.add_argument("order", choices=("look", "make", "back", "render", "scene", "check", "lod", "list", "help", "rule", "tripo", "bones", "skintokens"))
     ap.add_argument("names", nargs="*")
     for option in ("--project", "--config", "--out"):
         ap.add_argument(option)
@@ -414,6 +430,8 @@ def main(args):
         return False
     if not a.names:
         sys.exit("which recipe? " + ", ".join(project.recipes()))
+    if a.order == "back":
+        return back(project, a.names)
     if a.order == "scene":
         import scene
         for n in a.names:

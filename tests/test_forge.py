@@ -146,6 +146,61 @@ class Forge(unittest.TestCase):
             with self.assertRaises(compare.Unusable):
                 compare.cut_out(im)
 
+    def test_inside(self):
+        """A panel 5 cm lower than on the picture, then none at all: the outline sees nothing, the lines inside say where and how far."""
+        def model(z):
+            return audit.Mesh(self.obj(box(-.5, 0, 0, 1, .5, 2), *([box(-.25, -.05, z, .5, .1, .5)] if z else [])))
+        im = self.picture((100, 100, 299, 499))
+        ImageDraw.Draw(im).rectangle((150, 200, 249, 299), fill=(130, 160, 120))         # 50 cm wide, from 1 m to 1.5 m
+        for z, wanted in ((1, None), (.95, r"x -0\.2\d+ to 0\.2\d+, z 0\.9\d+ to 1\.4\d+ would .* x [+-]0\.0[01]\d, z \+0\.0[45]\d"), (0, r"the model lacks: x -0\.2\d+ to 0\.2\d+, z (0\.99|1\.0)\d* to 1\.(49|50)")):
+            match, said, _, _, alike, within, _ = compare.against(model(z), "right", im)
+            self.assertGreater(match, .98)
+            self.assertEqual(said, [])
+            if wanted:
+                self.assertRegex(" / ".join(within), wanted)
+            else:
+                self.assertEqual(within, [])
+                self.assertGreater(alike, .7)
+
+    def test_the_best_try(self):
+        def best(*tries):
+            return compare.verdict([dict(scores=dict(front=f, right=r), inside={}, bad=bad) for f, r, bad in tries])
+        self.assertEqual(best((.90, .90, False), (.92, .90, False)), (1, ""))
+        kept, why = best((.90, .90, False), (.99, .88, False))                          # the front is better, the side is spoilt
+        self.assertEqual((kept, why), (0, "worse: right 90.0% -> 88.0%"))
+        self.assertEqual(best((.90, .90, False), (.99, .99, True)), (0, "it has an error"))
+        self.assertEqual(best((.90, .90, True)), (None, "it has an error"))
+        self.assertEqual(best((.90, .90, False), (.92, .898, False), (.94, .896, False))[0], 1)      # small losses do not add up
+
+    def test_tries_and_back(self):
+        root = Path(self.folder.name)
+        recipe, picture = root / "can.py", root / "can.front.png"
+        picture.write_bytes(b"one")
+
+        class Project:
+            work = root / ".forge"
+
+        def look(text, score, **how):
+            recipe.write_text(text, encoding="utf-8")
+            tries = compare.Tries(Project.work, "can", [picture], **how)
+            n = tries.add(recipe, dict(front=score), False)
+            return n, " / ".join(tries.said(n, "can"))
+        self.assertIn("no try to go back to", compare.back(Project, "can", "can", recipe))
+        self.assertEqual(look("a", .90)[0], 1)
+        self.assertIn("try 2 is the best so far / go on", look("b", .95)[1])
+        self.assertEqual(look("b", .95)[0], 2)                                          # the same recipe is the same try
+        self.assertIn("try 2 stays the best (worse: front 95.0% -> 80.0%): `back can`", look("c", .80)[1])
+        self.assertIn("is try 2 again", compare.back(Project, "can", "can", recipe))
+        self.assertEqual(recipe.read_text(encoding="utf-8"), "b")
+        self.assertIn("is try 1 again", compare.back(Project, "can", "can", recipe, 1))
+        self.assertIn("FAIL", compare.back(Project, "can", "can", recipe, 9))
+        self.assertIn("go on from there", look("d", .81)[1])
+        self.assertIn("stop here", look("e", .82)[1])
+        self.assertEqual(look("f", .82, fresh=True)[0], 1)
+        self.assertTrue((Project.work / "tries/can.before/2.py").exists())
+        picture.write_bytes(b"two")                                                     # another picture: the old scores mean nothing
+        self.assertEqual(look("g", .50)[0], 1)
+
     def test_references(self):
         root = Path(self.folder.name)
         (root / "a/ref").mkdir(parents=True)

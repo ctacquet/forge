@@ -42,6 +42,7 @@ It does not make human bodies (only clothes and gestures for the one of s&box): 
 | `--page` | with `look` or `make`: also `.forge/NAME.html`, the model to turn round in a browser, one file that works offline and can be sent |
 | `--draw` | with `look` or `make`: also a dimensioned drawing, `.forge/NAME.svg` |
 | `render NAME` | a picture to show, or a film with `--film turn` or `--film CLIP`, of any finished model; try `--quality draft` first |
+| `back NAME` | with a flat picture of the real thing: puts back the recipe of the best try; `back NAME 3`, of try 3 |
 | `check` | checks the models of the project, without Blender |
 | `lod` | sets again the far versions of the models of the project (or of `NAME`), without making them again: for those made before 26/12/2026 |
 | `rule "..."` | records a correction from the person; without text, prints them all; with `--here`, for this project only |
@@ -52,7 +53,8 @@ It does not make human bodies (only clothes and gestures for the one of s&box): 
 2. Ask what is missing, once (see below).
 3. Write `SIZE` and the `PARTS` list first, then the shapes, in `forge/NAME.py` of the s&box project. Afterwards edit only the lines that change.
 4. Run `look`. Correct every error, starting with the first, before opening any picture. Then **open `.forge/NAME.png` and look at it**: the checks do not judge beauty. Do not ask yourself whether it is good: name the worst defect, in one sentence that says where it is, correct that one, and look again. Usual suspects: proportions, a plain block where the real object has a mechanism, a part that hides a marking or holds on nothing, sharp edges without a bevel.
-5. After three tries, show the person the picture (or the `--page`) and name the worst defect that is left, instead of going on.
+5. Without a flat picture of the real thing: after three tries, show the person the picture (or the `--page`) and name the worst defect that is left, instead of going on.
+   With one (`forge/ref/NAME.front.png`...), go on alone as long as `look` says `go on`, one correction at a time. It keeps the recipe of each try: when it says that an earlier one stays the best, run `back NAME` before the next correction. When it says `stop here`, go back to the best and show it. The lines marked `inside` are hints: open `.forge/NAME.compare.png` and check that they are not a reflection, a scratch or a word. The measure knows nothing of beauty: still look at the picture each time, and never spoil a part to gain a few tenths.
 6. `make` replaces the model of the same name in `Assets`, which may reach players at the next publication. Run it when the person agrees with the shape. Then open the picture again: it now shows the textures, so name the worst defect once more.
 7. When the person corrects something, record it at once with `rule`, written as what to do next time: `rule "Handles are round, never square"`.
 

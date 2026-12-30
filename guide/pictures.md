@@ -35,6 +35,8 @@ In English, one object per picture, replacing what is between brackets:
 
 Save it in `forge/ref/` as `NAME.photo.png`: it is shown beside the model, not measured. Only `front`, `back`, `left`, `right` and `top` are measured.
 
+Several views must show the same object: a generator easily draws another handle on the second one, and no model can match both. Give it the first picture when you ask for the next, and compare them before use. In doubt, keep one good view: the others as `NAME.photo.png`.
+
 ### Before using it
 
 1. Take the file the generator lets you download, not the preview on the page, which is often half the size. Check its size in pixels.
