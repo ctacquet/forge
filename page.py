@@ -39,12 +39,12 @@ def read(path):
 
 
 def worn(path, key):
-    """Which material each triangle of an .obj wears: "" the main one, else "glass" or "leaves" (wood shares the picture of the main one)."""
+    """Which material each triangle of an .obj wears: "" the main one, else "glass", "leaves" or "cut" (wood shares the picture of the main one)."""
     said, now = [], ""
     for line in Path(path).read_text(encoding="utf-8").splitlines():
         kind, *w = line.split() or [""]
         if kind == "usemtl":
-            now = next((k for k in ("glass", "leaves") if w[0] == f"{key}_{k}"), "")
+            now = next((k for k in ("glass", "leaves", "cut") if w[0] == f"{key}_{k}"), "")
         elif kind == "f":
             said += [now] * (len(w) - 2)
     return np.array(said)
@@ -166,13 +166,15 @@ def write(path, key, about, folder, textured, solids, paints, loops=()):
     """solids, paints: the triangles of each piece of the recipe and its colour, for a model without textures; loops: the clips that never stop. Returns the size of the page in bytes."""
     v, vt, vn, faces = read(folder / f"{key}.obj")
     wear = worn(folder / f"{key}.obj", key)
-    kinds = [k for k in ("", "leaves", "glass") if (wear == k).any()]
+    kinds = [k for k in ("", "leaves", "cut", "glass") if (wear == k).any()]
     faces = np.concatenate([faces[wear == k] for k in kinds])
     rig = bones(folder, key, loops)
     said = dict(name=key, about=about or "", tris=len(faces), size=[round(float(s), 3) for s in np.ptp(v, 0)[[2, 0, 1]]], mesh=mesh(v, vt, vn, faces), rig=rig, hulls={}, wears=[(k, int((wear == k).sum()) * 3) for k in kinds])
     if "leaves" in kinds:
         said["leaves"] = holed(folder, f"{key}_leaves", 1024)
     if textured:
+        if "cut" in kinds:
+            said["cut"] = holed(folder, key, 2048)
         maps = {w: Image.open(folder / f"{key}_{w}.png").convert("RGB") for w in ("color", "normal", "ao", "rough", "metal") if (folder / f"{key}_{w}.png").exists()}
         black = Image.new("L", maps["ao"].size)
         orm = Image.merge("RGB", [maps[w].getchannel(0) if w in maps else black for w in ("ao", "rough", "metal")])

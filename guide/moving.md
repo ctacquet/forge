@@ -13,4 +13,5 @@ f.toggle("b_open", on="open", off="close")           # or f.play("spin") for a c
 - `f.clip(..., loop=True)` must end where it starts: a jump is an error. A part that dips under the ground is a warning.
 - Look at `.forge/NAME_clips.png` (six moments of each clip) and `.forge/NAME_CLIP.gif`.
 - Put `NAME.prefab` in the scene. In the game: `Renderer.Animation.Parameters.Set( "b_open", true );`. The older `Renderer.Set( ... )` does nothing here.
+- Things that fall or collapse: `help falling` works the clip out for you.
 - Full example: `recipes/chest.py`.

@@ -1,0 +1,18 @@
+// ${key}: its parts with holes, cut out by Forge sbox
+"Layer0"
+{
+	"shader"		"shaders/complex.shader"
+	"F_SPECULAR"		"1"
+	"F_ALPHA_TEST"		"1"
+	"F_METALNESS_TEXTURE"		"1"
+	"F_AMBIENT_OCCLUSION_TEXTURE"		"1"
+	"TextureColor"		"${folder}/${key}_color.png"
+	"TextureTranslucency"		"${folder}/${key}_mask.png"
+	"TextureNormal"		"${folder}/${key}_normal.png"
+	"TextureRoughness"		"${folder}/${key}_rough.png"
+	"TextureAmbientOcclusion"		"${folder}/${key}_ao.png"
+	"TextureMetalness"		"${folder}/${key}_metal.png"
+	"g_flAlphaTestReference"		"0.400"
+	"g_flAntiAliasedEdgeStrength"		"1.000"
+	"g_vTexCoordScale"		"[1.000 1.000]"
+}

@@ -7,6 +7,7 @@ This page is enough for an object built from parts (crate, can, barrel, furnitur
 | Word | When |
 |---|---|
 | `moving` | a lid, a door, a lever: parts that move, played by AnimGraph 2 |
+| `falling` | things that pile up, spill or collapse: worked out by physics, still or played in the game |
 | `scan` | a statue, a rock, a trophy: a finished model from elsewhere made into a prop, Tripo (optional, paid) to generate it, SkinTokens (optional, free) to find the joints of one that moves |
 | `characters` | a robot or a creature with its own skeleton: any number of legs, arms, wheels; walks, runs, falls, playable |
 | `clothes` | a garment or a gesture for the s&box human |
@@ -15,7 +16,7 @@ This page is enough for an object built from parts (crate, can, barrel, furnitur
 | `plants` | a tree, a fir, a bush, moved by the wind |
 | `scenes` | a whole place to walk in |
 | `animals` | a four-legged animal, only from generated pictures |
-| `pictures` | a reference, an icon or a ground texture from an image generator: the request, and what to check |
+| `pictures` | a picture on a part (poster, tiles) or cut by its transparency (fence, lace, leaves); a reference, an icon or a ground texture from an image generator: the request, and what to check |
 | `render` | a fine picture or a film of a finished model, to show it: site, icon, trailer |
 | `settings` | `forge.json`: folder, prefix, your own shader |
 | `bevel`, `sweep`, `mark`... | one function: its arguments and what it does. Ask this rather than reading the code |
@@ -35,7 +36,7 @@ It does not make human bodies (only clothes and gestures for the one of s&box): 
 | Command | Does |
 |---|---|
 | `list` | the recipes and their variants |
-| `look NAME` | shape, checks and picture, no textures, nothing written in `Assets`; under a minute |
+| `look NAME` | shape, checks and picture, no textures, nothing written in `Assets`; under a minute. The second time, it says only what changed (`--fresh`: everything) |
 | `make NAME` | everything, written in `Assets/models/props/NAME/` (or `--out FOLDER`); a few minutes |
 | `NAME:VARIANT`, `NAME:all` | one variant; the recipe and all of them, with one picture of them together: open only that one |
 | `--page` | with `look` or `make`: also `.forge/NAME.html`, the model to turn round in a browser, one file that works offline and can be sent |
@@ -107,6 +108,8 @@ def make(f, colour="4a5238"):
 - `f.tube(path, r, segs, bend=, cap="flat")`, `f.sweep(sketch, path, bend=, closed=)`: a round bar, or a profile, along points.
 - Ready-made: `f.barrel`, `f.rope`, `f.basket` (each returns several lists of solids), `f.sack`, `f.tarp`, `f.cover`.
 - `f.scatter(small, on, count, gap=, sink=)`: copies strewn over a surface.
+- `f.drop(solids, on=bowl)`: they fall and lie where they end: `help falling`.
+- `f.plane(w, h, at=, facing=)`: thin, seen from both sides, for a picture: `help pictures`.
 - `f.load("part.glb", scale=)`: a shape from `forge/ref/`. Check its licence.
 - Flat sketches: `f.rect2d(w, h, r=)`, `circle2d(r)`, `ellipse2d`, `slot2d`, `regpoly2d(n, r)`, `poly2d(*points)`, with `.cut .add .intersect .fillet .chamfer .offset .move .rot`.
 
@@ -119,6 +122,7 @@ def make(f, colour="4a5238"):
 - `f.part(solids, look, colour, wear=.5, dirt=.5, rust=0, name=, on=)`: looks are `paint steel gunmetal rust wood plastic rubber cloth burlap concrete`, `glass` and `frosted` (seen through: a closed solid, not a hollow one) and `light` (shines). `on` names what holds it (a part, several, or `"ground"`); a gap over 1 mm is an error.
 - `f.part(..., glow=1.5)`: any part shines (.5 a dial, 1.5 a screen, 4 a bulb). `f.light(at, colour, radius=)`: it also lights what is around, and the model then has a `NAME.prefab`: put that in the scene. To switch it off in the game: `renderer.MaterialGroup = "off"` and disable the light.
 - `f.part(..., moss=.6, dust=.4)`: on what faces the sky only. Moss for what stays outside, dust for what nobody touches.
+- `f.part(..., photo="brick.jpg", tile=.6)`: a picture of `forge/ref/` gives the colour; what is transparent in a png is a hole.
 - `f.mark("TEXT", at, facing, height=)`: stencilled in the texture. `at` is its middle, on the surface; `facing` is `front back left right top`. A logo: `f.mark(image="logo.png", ...)`, the file in `forge/ref/`.
 - `f.hull(...)`: the collision, one convex shape per solid. Keep to a few boxes.
 - `assert f.clearance(a, b) > .002, "message"`; `f.swing_clear(a, b, origin, axis, deg)` and `f.slide_clear(a, b, way, dist)` give the smallest gap during a movement.
@@ -129,7 +133,7 @@ def make(f, colour="4a5238"):
 - Real objects are made of parts: seams, rims, bolts, hinges, battens. Model those, and leave the grain and scratches to the textures.
 - Boards and bags are never identical: use `f.random` for differences of a millimetre or two.
 - Two surfaces in the same plane flicker: move one by a millimetre.
-- Before starting, read the one example nearest to your object, not all of them, in `recipes/`: `weapon_crate.py` (boards and `PARTS`), `jerrycan.py` (sheet metal), `water_pump.py` (joined shapes, sketches), `barrel.py` (ready-made shapes), `sandbag_wall.py`, `chest.py` (opens), `lantern.py` (glass, light, moss), `robot.py` and `crawler.py` (characters).
+- Before starting, read the one example nearest to your object, not all of them, in `recipes/`: `weapon_crate.py` (boards and `PARTS`), `jerrycan.py` (sheet metal), `water_pump.py` (joined shapes, sketches), `barrel.py` (ready-made shapes), `sandbag_wall.py`, `chest.py` (opens), `lantern.py` (glass, light, moss), `robot.py` and `crawler.py` (characters), `wire_fence.py` (a picture with holes), `apple_bowl.py` and `brick_wall.py` (falling).
 
 ## Errors
 

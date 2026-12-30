@@ -20,15 +20,20 @@ import gaps
 import held
 import marks
 import person
+import photo as photo_module
 import plant
 import rig
 import scan
+import tumble
 import views
 from sketch import Sketch
 
 
 class RecipeError(Exception):
     pass
+
+
+MANY = 200                      # solids that `drop` lets fall: each one that moves in the game is a bone
 
 
 def turn(rot):
@@ -41,6 +46,7 @@ class Solid:
 
     colour = None                # what a loaded file says; `part` uses it when the recipe gives none
     source = None                # the full model a `scan` comes from, with its textures
+    ways = None                  # how it falls, see `throw`
 
     def __init__(self, bm, name):
         self.name = name
@@ -61,7 +67,7 @@ class Solid:
 
     def copy(self):
         s = object.__new__(Solid)
-        s.name, s.me, s.colour, s.source = self.name, self.me.copy(), self.colour, self.source
+        s.name, s.me, s.colour, s.source, s.ways = self.name, self.me.copy(), self.colour, self.source, {k: v for k, v in (self.ways or {}).items() if k != "carries"}
         return s
 
     # ---- place
@@ -93,6 +99,17 @@ class Solid:
                 s.rot(z=p[3])
             out.append(s.move(*p[:3]))
         return out
+
+    def throw(self, speed=(0, 0, 0), spin=(0, 0, 0), bounce=None, friction=None, density=None, mass=None, carries=None):
+        """How this one falls in `drop`, when it is not as the others: speed in metres per second, spin in degrees per second about x, y and z, mass in kg.
+        carries: solids that go with it and hit nothing, the stem of an apple, the label of a bottle."""
+        self.ways = {k: v for k, v in dict(speed=speed, spin=spin, bounce=bounce, friction=friction, density=density, mass=mass, carries=carries).items() if v is not None}
+        return self
+
+    def flip(self):
+        """Its faces look the other way: for a surface of `mesh` that shows its back."""
+        self.me.flip_normals()
+        return self
 
     # ---- shape
     def bevel(self, width, segs=2, edges="sharp"):
@@ -458,6 +475,7 @@ def slab(sketch, near, far, name):
 
 
 class Kit:
+    metal = True                 # does the shader of the project take a metal map?
     math = math                  # for recipes: f.math.sin
     def __init__(self, seed=0, folder=".", game=None):
         self.hairs, self.fringe, self.lights, self.leaves, self.joints = [], None, [], None, []
@@ -526,6 +544,42 @@ class Kit:
                 ring.append(tuple(p[n] + at[n] for n in range(3)))
             rings.append(ring)
         return skin(rings, name)
+
+    def mesh(self, points, faces, uvs=None, both=False, name="mesh"):
+        """A surface by hand: points (x, y, z), and faces, each the numbers of its points from 0, counter-clockwise seen from outside. uvs: a place (u, v) in the
+        picture of `photo=` for each point, (0, 0) at its bottom left. The game draws a face from its front only: both=True shows an open surface from its two sides."""
+        for q in faces:
+            if len(set(q)) < 3 or len(set(q)) < len(q) or not all(0 <= i < len(points) for i in q):
+                raise RecipeError(f"{name}: face {tuple(q)} needs three different points or more, numbered from 0 to {len(points) - 1}")
+        if uvs is not None and len(uvs) != len(points):
+            raise RecipeError(f"{name}: {len(uvs)} uvs for {len(points)} points")
+        me = bpy.data.meshes.new(name)
+        me.from_pydata([tuple(map(float, p)) for p in points], [], [tuple(q) for q in faces])
+        if uvs is not None:
+            me.uv_layers.new(name=photo_module.OWN).data.foreach_set("uv", np.array([uvs[v.vertex_index] for v in me.loops], np.float32).ravel())
+        s = object.__new__(Solid)                           # as they were given: `Solid` would turn them as it thinks best
+        s.name, s.me = name, photo_module.twice(me) if both else me
+        return s
+
+    def sheet(self, rows, repeat=(1, 1), name="sheet"):
+        """A thin surface through a grid of points, seen from both sides: a flag, a leaf, a curtain, for `photo=`. rows: from the bottom of the picture to its top, each from
+        left to right; repeat: how many times the picture goes across and up. Too thin to be cut or bevelled."""
+        rows = [list(r) for r in rows]
+        wide = len(rows[0]) if rows else 0
+        if len(rows) < 2 or wide < 2 or any(len(r) != wide for r in rows):
+            raise RecipeError(f"{name}: two rows or more, of two points or more, all of one length")
+        n = len(rows)
+        return self.mesh([p for r in rows for p in r], [(j * wide + i, j * wide + i + 1, (j + 1) * wide + i + 1, (j + 1) * wide + i) for j in range(n - 1) for i in range(wide - 1)],
+                         [(i / (wide - 1) * repeat[0], j / (n - 1) * repeat[1]) for j in range(n) for i in range(wide)], True, name)
+
+    def plane(self, w, h, at=(0, 0, 0), facing="front", repeat=(1, 1), step=None, name="plane"):
+        """A flat thin sheet, seen from both sides, for `photo=`: a fence, a poster, lace. at: its middle; facing: the side it is read from (front, back, left, right, top);
+        repeat: how many times the picture goes across and up; step: metres between its points, for `warp`."""
+        if facing not in marks.FACES:
+            raise RecipeError(f"{name}: facing is {', '.join(marks.FACES)}, not {facing}")
+        right, up = (Vector(v) for v in marks.FACES[facing])
+        nu, nv = (max(1, round(v / step)) if step else 1 for v in (w, h))
+        return self.sheet([[tuple(Vector(at) + right * w * (i / nu - .5) + up * h * (j / nv - .5)) for i in range(nu + 1)] for j in range(nv + 1)], repeat, name)
 
     def lathe(self, profile, segs=32, at=(0, 0, 0), name="lathe"):
         """(radius, height) from the foot up, turned about z. Radius 0 at an end closes in a point, else with a flat."""
@@ -689,6 +743,8 @@ class Kit:
         if calm:
             s.me = scan.calmed(s.me, calm)
         s.decimate(tris)
+        if scan.pierced(full) and s.leaks():                 # leaves and wire, one face thick: the game would not draw their back
+            photo_module.twice(s.me)
         s.source = full
         return s
 
@@ -922,6 +978,39 @@ class Kit:
             raise RecipeError(f"scatter: only {len(out)} of {count} {solid.name} fit {gap} m apart")
         return out
 
+    def drop(self, *solids, on=(), clip=None, bounce=.2, friction=.6, density=1000.0, floor=0.0, gravity=9.81, seconds=12.0, parameter=None):
+        """Lets solids fall, hit, bounce, stack and roll, from where they were put (up to 200, apart from each other). on: the solids that stand still and hold them, a bowl
+        or a shelf; floor: the height of the ground, None without one. bounce, friction: 0 to 1; density: kg per cubic metre; `throw` on a solid makes it different.
+        A solid falls as if it were wrapped tight: a hollow one is closed. They come back in the same order, lying where they ended.
+        clip="fall": they stay where they are and the game plays the fall. It comes back as [(solid, bone), ...]: give each its `part` and its `hull` with that bone.
+        The clip starts when the parameter b_fall turns true, and all is whole again when it turns false; parameter= gives another name."""
+        solids, on = list(flat(solids)), list(flat([on]))
+        carried = [list(flat([(s.ways or {}).get("carries", ())])) for s in solids]
+        if len(solids) > MANY:
+            raise RecipeError(f"drop: {len(solids)} solids, {MANY} at most")
+        for s in [*solids, *flat(carried)]:
+            if s.source is not None and not clip:
+                raise RecipeError(f"drop: {s.name} is a scan, and would lose its textures by moving: give clip=, or place it by hand")
+        how = dict(speed=(0, 0, 0), spin=(0, 0, 0), bounce=bounce, friction=friction, density=density, mass=None)
+        try:
+            made = tumble.fall([dict(how, **{k: v for k, v in (s.ways or {}).items() if k != "carries"}, me=s.me) for s in solids], [(s.me, friction, bounce) for s in on], floor, gravity, seconds)
+        except tumble.TumbleError as e:
+            raise RecipeError(f"drop: {e}") from None
+        if not clip:
+            for s, more, (at, places, turns) in zip(solids, carried, made):
+                for one in (s, *more):
+                    one.me.transform(tumble.placed(at, places[-1], turns[-1]))
+            return solids
+        names = [f"{clip}_{i + 1}" for i in range(len(solids))]
+        for name, (at, *_) in zip(names, made):
+            self.rig.bone(name, at, apart=True)
+        moves, long = tumble.movement(names, made)
+        self.rig.clip(clip, long, moves, ease="linear")
+        self.rig.clip(f"{clip}_undo", .1, {names[0]: [(0, (0, 0, 0)), (.1, (0, 0, 0))]})
+        if not self.rig.graph:
+            self.toggle(parameter or f"b_{clip}", on=clip, off=f"{clip}_undo")
+        return list(zip(solids, names))
+
     def plant(self, height, width, kind="tree", leaf=None, colour="4a6a2a", tip="8a9a45", bark="5d4f40", trunk=None, size=None, count=None, droop=None, seed=1, moss=0.0, wind=1.0, at=(0, 0, 0)):
         """A whole plant, its leaves moved by the wind of the game; it adds its parts and its collision (the foot of the trunk) by itself.
         kind: tree, fir or bush; leaf: broad, long or needle; colour, tip: the darkest and the palest leaves; trunk: its radius, in metres;
@@ -1007,14 +1096,17 @@ class Kit:
         return float(least)
 
     # ---- the model
-    def part(self, solids, look, colour=None, wear=.5, dirt=.5, rust=0.0, smooth=35, name=None, on=None, bone="root", soft=0.0, follow=None, views=None, glow=None, moss=0.0, dust=0.0):
+    def part(self, solids, look, colour=None, wear=.5, dirt=.5, rust=0.0, smooth=35, name=None, on=None, bone="root", soft=0.0, follow=None, views=None, glow=None, moss=0.0, dust=0.0, photo=None, tile=None):
         """Adds solids to the model. look: a material of looks.py; colour: "4a5238"; wear, dirt, rust: 0 to 1.
         moss, dust: 0 to 1, on what faces the sky. glow: how brightly it shines, .5 a dial, 1.5 a screen, 4 a bulb (what the look "light" has by itself).
         The looks glass and frosted are seen through: give a pane or a bottle as one closed solid, not a hollow one.
         on: the name of the part it is attached to (or several, or "ground"): checked to the millimetre.
         bone: the one that carries it, or a list, and then it bends between them, over about `soft` metres.
         follow: the name of a part added before, a skin that bends: this one moves as if it grew on it (hair, an ear).
-        views: for the look "picture", what paints it: see `view`."""
+        views: for the look "picture", what paints it: see `view`.
+        photo: a png or jpg of `ref/` that gives the colour (times `colour`, if you say one); the look still says how it shines, wears and rusts. tile: metres across one
+        copy, repeated on every side; without it, the picture goes where `plane`, `sheet` or `mesh` laid it. What is transparent in a png is a hole: fence, lace, leaves."""
+        worn = self._photo(photo, tile, look, colour, name) if photo else None
         if (look == "picture") != bool(views):
             raise RecipeError(f"{name or 'part'}: the look picture and views= go together")
         if follow is not None:
@@ -1026,13 +1118,35 @@ class Kit:
         for b in (bone,) if isinstance(bone, str) else bone:
             self.rig.index(b)
         on = (on,) if isinstance(on, str) else tuple(on or ())
+        shines = glow
         glow = (4.0 if look == "light" else 0.0) if glow is None else glow
-        if glow and look in ("glass", "frosted", "scan"):
+        if glow and look in ("glass", "frosted"):
             raise RecipeError(f"{name or 'part'}: {look} cannot glow; put a part in the look \"light\" behind it")
         for s in flat([solids]):
             if (look == "scan") != (s.source is not None):
                 raise RecipeError(f"part {name or s.name}: the look \"scan\" goes with f.scan(...), and only with it")
-            self.parts.append(dict(solid=s, look=look, colour=colour or s.colour, wear=wear, dirt=dirt, rust=rust, smooth=smooth, name=name or s.name, on=on, bone=bone, soft=soft, follow=follow, views=views, glow=glow, moss=moss, dust=dust, sways=False))
+            if worn and not tile and photo_module.OWN not in s.me.uv_layers:
+                raise RecipeError(f"{name or s.name}: the photo needs tile=, the metres across one copy of it; only plane, sheet and mesh(uvs=) say where it goes by themselves")
+            holes = bool(worn and worn["holes"])
+            if look == "scan":                               # its own holes and its own light
+                own, holes = scan.shining(s.source), scan.pierced(s.source)
+                if glow and not own:
+                    raise RecipeError(f"{name or s.name}: nothing shines in this model; put a part in the look \"light\" behind it")
+                glow = (min(8.0, 1.5 * own) if shines is None else shines) if own else 0.0
+            self.parts.append(dict(solid=s, photo=worn, holes=holes, look=look, colour=colour or s.colour, wear=wear, dirt=dirt, rust=rust, smooth=smooth, name=name or s.name, on=on, bone=bone, soft=soft, follow=follow, views=views, glow=glow, moss=moss, dust=dust, sways=False))
+
+    def _photo(self, file, tile, look, colour, name):
+        path = Path(file) if Path(file).is_absolute() else Path(self.folder) / file
+        if look in ("glass", "frosted", "scan", "picture"):
+            raise RecipeError(f"{name or 'part'}: photo= does not go with the look {look}")
+        if tile is not None and not tile > 0:
+            raise RecipeError(f"{name or 'part'}: tile= is in metres, above 0")
+        if not path.exists():
+            raise RecipeError(f"photo {file}: no such picture in {path.parent}")
+        try:
+            return dict(photo_module.load(path, tile), tint=colour)
+        except (ValueError, RuntimeError) as e:
+            raise RecipeError(f"photo {file}: {e}") from None
 
     def mark(self, text=None, at=(0, 0, 0), facing="right", height=None, width=None, image=None, colour=None, wear=.5, on=None, rot=0, stencil=True, font=None, depth=.02):
         """Paints words or a picture on the model, before the wear. at: its middle, on the surface; facing: front, back, left, right or top.

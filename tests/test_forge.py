@@ -379,6 +379,19 @@ class Forge(unittest.TestCase):
             self.assertIn("_col", text)
             self.assertEqual(audit.files_of(at / "k.vmdl")[0], "models/props/k/k.obj")
 
+    def test_news(self):
+        """The second time, only what changed is said; errors are not its business."""
+        news, one, two = common.load(ROOT / "__main__.py").news, np.zeros((2, 3, 3)), np.ones((2, 3, 3))
+        with tempfile.TemporaryDirectory() as d:
+            file = Path(d) / "k.last.json"
+            self.assertEqual(news(file, [("lid", {}, one), ("box", {}, one)], ["thin lid", "dark"]), (["thin lid", "dark"], []))
+            warnings, lines = news(file, [("lid", {}, two), ("foot", {}, one)], ["dark", "new one"])
+            self.assertEqual(warnings, ["new one"])
+            self.assertIn("since the last time: changed lid; new foot; gone box", lines)
+            self.assertTrue(any("1 warning solved" in x for x in lines))
+            self.assertEqual(news(file, [("lid", {}, two), ("foot", {}, one)], ["dark"], fresh=True)[0], ["dark"])
+            self.assertIn("since the last time: the same shapes", news(file, [("lid", {}, two), ("foot", {}, one)], [])[1])
+
     def test_templates(self):
         """Every blank of a template is one that pack.write fills."""
         more = {"rigged.vmdl": dict(bone="b", hair_mesh="", hair_material="", hair_shown="", lods=""), "plant.vmdl": dict(meshes="", lods=""), "model.vmdl": dict(lods=""), "grass.vmdl": dict(lods=""), "wood.vmat": dict(sway="1", edge="1", branch="1"), "leaves.vmat": dict(sway="1", edge="1", branch="1", pale="1 1 1")}

@@ -8,11 +8,43 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 import looks
+import photo
 import slivers
 import unfold
 from blend import tree
 
-SOCKETS = {"color": "Base Color", "rough": "Roughness", "metal": "Metallic"}
+SOCKETS = {"color": "Base Color", "rough": "Roughness", "metal": "Metallic", "mask": "Alpha", "glow": "Emission Color"}
+
+
+def shaders(me):
+    """The shader of each of its materials."""
+    return [n for m in me.materials if m and m.node_tree for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"]
+
+
+def behind(socket):
+    """The pictures that feed a value."""
+    todo, seen = [k.from_node for k in socket.links], set()
+    while todo:
+        n = todo.pop()
+        if n not in seen:
+            seen.add(n)
+            todo += [k.from_node for i in n.inputs for k in i.links]
+    return [n.image for n in seen if n.type == "TEX_IMAGE" and n.image]
+
+
+def pierced(me):
+    """Has a finished model holes that only its pictures say: leaves, wire, lace? One whose transparency is allowed but never used has none."""
+    return any(b.inputs["Alpha"].links and any(photo.pierced(im) for im in behind(b.inputs["Alpha"])) for b in shaders(me))
+
+
+def shining(me):
+    """How strongly the brightest of its materials shines by itself, 0 when none does."""
+    most = 0.0
+    for b in shaders(me):
+        s = b.inputs["Emission Color"]
+        lit = max((float(photo.values(im)[..., :3].max()) for im in behind(s)), default=1.0) if s.links else max(s.default_value[:3])
+        most = max(most, b.inputs["Emission Strength"].default_value) if lit > .05 else most
+    return most
 
 
 def one(objects):
@@ -121,9 +153,9 @@ def emit(m, which):
                 t.links.new(out.inputs[0].links[0].from_socket, mix.inputs[1])
             t.links.new(t.nodes.new("ShaderNodeEmission").outputs[0], mix.inputs[2])
             t.links.new(mix.outputs[0], out.inputs[0])
-        flat = 0 if which == "metal" else .8
+        flat = {"metal": 0, "glow": 0, "mask": 1}.get(which, .8)
         mix.inputs[2].links[0].from_node.inputs[0].default_value = (flat, flat, flat, 1)
-        mix.inputs[0].default_value = 1 if which in ("rough", "metal") else 0
+        mix.inputs[0].default_value = 0 if which in ("color", "normal") else 1
         return
     if which == "normal":
         t.links.new(shader.outputs[0], out.inputs[0])
@@ -132,6 +164,9 @@ def emit(m, which):
     e.name = "forge_emit"
     for link in list(e.inputs[0].links):
         t.links.remove(link)
+    e.inputs[1].default_value = 1
+    if which == "glow":
+        e.inputs[1].default_value = min(1, shader.inputs["Emission Strength"].default_value)
     s = shader.inputs[SOCKETS[which]]
     if s.links:
         t.links.new(s.links[0].from_socket, e.inputs[0])
@@ -182,7 +217,7 @@ def repaint(ob, solid, pixels, maps):
     got = {}
     for which in maps:
         im = bpy.data.images.new(f"scan_{which}", pixels, pixels, alpha=False, float_buffer=which == "normal")
-        im.colorspace_settings.name = "sRGB" if which == "color" else "Non-Color"
+        im.colorspace_settings.name = "sRGB" if which in ("color", "glow") else "Non-Color"
         n = target.node_tree.nodes.new("ShaderNodeTexImage")
         n.image = im
         target.node_tree.nodes.active = n
@@ -200,7 +235,39 @@ def repaint(ob, solid, pixels, maps):
     return got
 
 
-def material(name, pictures, reach=.1, marks=()):
+def lit(t, tone, glow):
+    """(the colour with that of the light where it shines, how much it shines): the game lights a surface in its own colour, and a lamp is often painted on black."""
+    N, L = t.nodes, t.links
+    most = N.new("ShaderNodeSeparateColor")
+    most.mode = "HSV"
+    L.new(glow, most.inputs[0])
+    pure = N.new("ShaderNodeCombineColor")
+    pure.mode = "HSV"
+    L.new(most.outputs[0], pure.inputs[0])
+    L.new(most.outputs[1], pure.inputs[1])
+    pure.inputs[2].default_value = 1
+    mix = N.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    for a, b in ((most.outputs[2], mix.inputs[0]), (tone, mix.inputs[6]), (pure.outputs[0], mix.inputs[7])):
+        L.new(a, b)
+    return mix.outputs[2], most.outputs[2]
+
+
+def outward(t, relief):
+    """A relief that looks into the surface turned out again: the back of a leaf, painted from its front."""
+    N, L = t.nodes, t.links
+    here = N.new("ShaderNodeNewGeometry").outputs["True Normal"]
+    dot, side, flip = N.new("ShaderNodeVectorMath"), N.new("ShaderNodeMath"), N.new("ShaderNodeVectorMath")
+    dot.operation, side.operation, flip.operation = "DOT_PRODUCT", "SIGN", "SCALE"
+    L.new(relief, dot.inputs[0])
+    L.new(here, dot.inputs[1])
+    L.new(dot.outputs["Value"], side.inputs[0])
+    L.new(relief, flip.inputs[0])
+    L.new(side.outputs[0], flip.inputs["Scale"])
+    return flip.outputs[0]
+
+
+def material(name, pictures, reach=.1, marks=(), glow=0.0):
     """What pack.bake expects of a material (see looks.material), from the pictures of `repaint`."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
@@ -215,13 +282,20 @@ def material(name, pictures, reach=.1, marks=()):
         n.image = pictures[which]
         L.new(where.outputs[0], n.inputs[0])
         return n.outputs[0]
-    tone, painted = seen("color"), None
+    tone, painted, shine = seen("color"), None, None
+    if "glow" in pictures:
+        tone, much = lit(t, tone, seen("glow"))
+        shine = N.new("ShaderNodeMath")
+        shine.operation = "MULTIPLY"
+        L.new(much, shine.inputs[0])
+        shine.inputs[1].default_value = glow
+        shine = shine.outputs[0]
     if marks:
         tone, painted = looks.stamp(t, tone, marks)
     shade = N.new("ShaderNodeAmbientOcclusion")
     shade.samples = 12
     shade.inputs["Distance"].default_value = reach
-    values = dict(color=tone, rough=seen("rough"), metal=seen("metal") if "metal" in pictures else None, ao=shade.outputs["AO"], glow=None)
+    values = dict(color=tone, rough=seen("rough"), metal=seen("metal") if "metal" in pictures else None, ao=shade.outputs["AO"], glow=shine, mask=seen("mask") if "mask" in pictures else None)
     if painted is not None:                     # paint is neither polished nor metal
         for which, flat in (("rough", .68), ("metal", 0)):
             if values[which] is not None:
@@ -234,36 +308,49 @@ def material(name, pictures, reach=.1, marks=()):
     for which, value in values.items():
         e = N.new("ShaderNodeEmission")
         if value is None:
-            e.inputs[0].default_value = (0, 0, 0, 1)
+            e.inputs[0].default_value = (1, 1, 1, 1) if which == "mask" else (0, 0, 0, 1)
         else:
             L.new(value, e.inputs[0])
         m[which] = e.name
     relief, d = N.new("ShaderNodeNormalMap"), N.new("ShaderNodeBsdfDiffuse")
     relief.space = "OBJECT"
     L.new(seen("normal"), relief.inputs["Color"])
-    L.new(relief.outputs[0], d.inputs["Normal"])
+    L.new(outward(t, relief.outputs[0]) if "mask" in pictures else relief.outputs[0], d.inputs["Normal"])
     m["normal"] = d.name
     out = N.new("ShaderNodeOutputMaterial")
     L.new(N[m["color"]].outputs[0], out.inputs[0])
     return m
 
 
-def quick(name, picture, marks=()):
-    """For `look`: its colours only."""
+def quick(name, pictures, marks=(), glow=0.0):
+    """For `look`: its colours only, its holes and its light."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     N, L = m.node_tree.nodes, m.node_tree.links
     where, im = N.new("ShaderNodeUVMap"), N.new("ShaderNodeTexImage")
-    where.uv_map, im.image = "scan", picture
+    where.uv_map, im.image = "scan", pictures["color"]
     L.new(where.outputs[0], im.inputs[0])
-    tone = looks.stamp(m.node_tree, im.outputs[0], marks)[0] if marks else im.outputs[0]
+    more = {}
+    for which in set(pictures) - {"color"}:
+        more[which] = N.new("ShaderNodeTexImage")
+        more[which].image = pictures[which]
+        L.new(where.outputs[0], more[which].inputs[0])
+    tone = im.outputs[0]
+    if "glow" in more:
+        tone, _ = lit(m.node_tree, tone, more["glow"].outputs[0])
+        L.new(more["glow"].outputs[0], N["Principled BSDF"].inputs["Emission Color"])
+        N["Principled BSDF"].inputs["Emission Strength"].default_value = glow
+    if "mask" in more:
+        looks.cut(m.node_tree, more["mask"].outputs[0], N["Principled BSDF"])
+    tone = looks.stamp(m.node_tree, tone, marks)[0] if marks else tone
     L.new(tone, N["Principled BSDF"].inputs["Base Color"])
     N["Principled BSDF"].inputs["Roughness"].default_value = .7
     return m
 
 
-def wear(ob, solid, name, baked, metal, reach, marks):
-    """The material of a part in the look "scan"."""
+def wear(ob, solid, name, baked, metal, reach, marks, holes=False, glow=0.0, share=0.0):
+    """The material of a part in the look "scan". holes: its pictures cut some; glow: how brightly it shines; share: that beside the brightest part of the model."""
+    more = ["mask"] * bool(holes) + ["glow"] * bool(glow)
     if baked:
-        return material(name, repaint(ob, solid, 2048, ["color", "rough", "normal"] + ["metal"] * bool(metal)), reach, marks)
-    return quick(name, repaint(ob, solid, 1024, ["color"])["color"], marks)
+        return material(name, repaint(ob, solid, 2048, ["color", "rough", "normal"] + ["metal"] * bool(metal) + more), reach, marks, share)
+    return quick(name, repaint(ob, solid, 1024, ["color", *more]), marks, glow)

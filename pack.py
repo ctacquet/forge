@@ -20,6 +20,7 @@ import held
 import lod
 import looks
 import person
+import photo
 import plant
 import scan
 import slivers
@@ -36,7 +37,7 @@ def hidden(parts, rig):
     groups = [rig.group(p["bone"] if isinstance(p["bone"], str) else p["bone"][0]) for p in parts]
     trees = []      # one per closed piece, not per part: a face across the gap between two planks of a part is seen
     for owner, p in enumerate(parts):
-        if p["look"] in looks.GLASS:                 # it hides nothing
+        if p["look"] in looks.GLASS or p["holes"]:   # it hides nothing
             continue
         for points, faces in pieces(p["solid"].me):
             lo, hi = (Vector([pick(v[i] for v in points) for i in range(3)]) for pick in (min, max))
@@ -92,21 +93,21 @@ def assemble(kit, key, width, baked, metal=True, seed=0):
             continue
         ob = link(me, p["name"])
         look = (p["look"], p["colour"], p["wear"] if p["look"] not in looks.GLASS | {"light"} else 0, p["dirt"], p["rust"])
-        extra = dict(glow=p["glow"] / most, moss=p["moss"], dust=p["dust"])
+        extra = dict(glow=p["glow"] / most, moss=p["moss"], dust=p["dust"], photo=p["photo"])
         mine = [m for m in kit.marks if not m["on"] or p["name"] in m["on"]]
-        kind = (look, *extra.values(), tuple(id(m) for m in mine), id(p["views"]))
+        kind = (look, *(v if k != "photo" else v and (v["image"].name, v["tile"], v["tint"]) for k, v in extra.items()), tuple(id(m) for m in mine), id(p["views"]))
         if p["look"] not in looks.LOOKS:
             raise RecipeError(f"unknown look {p['look']}: {', '.join(looks.LOOKS)}")
         if p["look"] == "scan":
             if scan.astray(p["solid"]):
                 raise RecipeError(f"{p['name']}: moved or bent after f.scan(...), its textures would miss it: place it there, with turn= and at=")
         elif kind not in made:
-            made[kind] = looks.material(key, *look, width, len(made) * 3.7 + seed * 11.3, metal, min(.3, max(.03, size * .15)), mine, p["views"], **extra) if baked else plain(key, *look, marks=mine, seen=p["views"], glow=p["glow"])
-        while me.uv_layers:
-            me.uv_layers.remove(me.uv_layers[0])
-        me.uv_layers.new(name="UVMap")
+            made[kind] = looks.material(key, *look, width, len(made) * 3.7 + seed * 11.3, metal, min(.3, max(.03, size * .15)), mine, p["views"], **extra) if baked else plain(key, *look, marks=mine, seen=p["views"], glow=p["glow"], worn=p["photo"])
+        for layer in [u.name for u in me.uv_layers if u.name != photo.OWN or not p["photo"]]:
+            me.uv_layers.remove(me.uv_layers[layer])
+        me.uv_layers.active = me.uv_layers.new(name="UVMap")
         if p["look"] == "scan":                              # each one has its own pictures
-            made[i] = scan.wear(ob, p["solid"], key, baked, metal, min(.3, max(.03, size * .15)), mine)
+            made[i] = scan.wear(ob, p["solid"], key, baked, metal, min(.3, max(.03, size * .15)), mine, p["holes"], p["glow"], p["glow"] / most)
         me.materials.clear()
         me.materials.append(made[i if p["look"] == "scan" else kind])
         # wood: the grain runs along the piece's own long side, and no two boards are the same
@@ -162,7 +163,7 @@ def boards(me):
         label = new
 
 
-def plain(name, look, colour, *_, marks=(), seen=None, glow=0):
+def plain(name, look, colour, *_, marks=(), seen=None, glow=0, worn=None):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     b = m.node_tree.nodes["Principled BSDF"]
@@ -175,8 +176,21 @@ def plain(name, look, colour, *_, marks=(), seen=None, glow=0):
         return m
     if glow:
         b.inputs["Emission Color"].default_value, b.inputs["Emission Strength"].default_value = b.inputs["Base Color"].default_value[:], glow
+    tone = tuple(b.inputs["Base Color"].default_value)
+    if worn:
+        tone, solid = photo.tone(m.node_tree, worn, looks.rest(m.node_tree.nodes))
+        if worn["holes"]:
+            looks.cut(m.node_tree, solid, b)
+        if worn["tint"]:
+            mix = m.node_tree.nodes.new("ShaderNodeMix")
+            mix.data_type, mix.blend_type, mix.inputs[0].default_value, mix.inputs[7].default_value = "RGBA", "MULTIPLY", 1, looks.rgb(worn["tint"])
+            m.node_tree.links.new(tone, mix.inputs[6])
+            tone = mix.outputs[2]
+        m.node_tree.links.new(tone, b.inputs["Base Color"])
+        if glow:
+            m.node_tree.links.new(tone, b.inputs["Emission Color"])
     if marks:
-        m.node_tree.links.new(looks.stamp(m.node_tree, tuple(b.inputs["Base Color"].default_value), marks)[0], b.inputs["Base Color"])
+        m.node_tree.links.new(looks.stamp(m.node_tree, tone, marks)[0], b.inputs["Base Color"])
     return m
 
 
@@ -245,7 +259,7 @@ def unwrap(ob, size, kit=None):
 
 
 # map: how it is baked, and how finely
-MAPS = {"color": ("EMIT", 6), "normal": ("NORMAL", 3), "rough": ("EMIT", 3), "metal": ("EMIT", 3), "ao": ("EMIT", 8), "glow": ("EMIT", 3)}
+MAPS = {"color": ("EMIT", 6), "normal": ("NORMAL", 3), "rough": ("EMIT", 3), "metal": ("EMIT", 3), "ao": ("EMIT", 8), "glow": ("EMIT", 3), "mask": ("EMIT", 4)}
 
 
 def bake(ob, materials, folder, key, size, maps):
@@ -280,7 +294,7 @@ def finished(ob, kit, key, folder, maps):
     m.use_nodes = True
     N, L = m.node_tree.nodes, m.node_tree.links
     b = N["Principled BSDF"]
-    for which in (w for w in maps if w != "ao"):
+    for which in (w for w in maps if w not in ("ao", "mask")):
         t = N.new("ShaderNodeTexImage")
         t.image = bpy.data.images.load(str(folder / f"{key}_{which}.png"))
         if which == "color":
@@ -306,15 +320,24 @@ def finished(ob, kit, key, folder, maps):
     tone, rough = (n["Principled BSDF"].inputs[i].links[0].from_socket for i in ("Base Color", "Roughness"))
     pane.node_tree.links.new(looks.seen_through(tone, rough, pane.node_tree), n["Material Output"].inputs[0])
     ob.data.materials.append(pane)
-    ob.data.polygons.foreach_set("material_index", (kinds(ob, kit) == GLASS).astype(int))
+    if "mask" in maps:
+        wire = m.copy()
+        n = wire.node_tree.nodes
+        mask = n.new("ShaderNodeTexImage")
+        mask.image = bpy.data.images.load(str(folder / f"{key}_mask.png"))
+        mask.image.colorspace_settings.name = "Non-Color"
+        looks.cut(wire.node_tree, mask.outputs[0], n["Principled BSDF"])
+        ob.data.materials.append(wire)
+    own = kinds(ob, kit)
+    ob.data.polygons.foreach_set("material_index", (own == GLASS) + 2 * (own == CUT))
 
 
-MAIN, GLASS, WOOD, LEAVES = range(4)      # what a face is made of in the game: one material each, on the same pictures
-NAMES = {MAIN: "", GLASS: "_glass", WOOD: "_wood", LEAVES: "_leaves"}
+MAIN, GLASS, WOOD, LEAVES, CUT = range(5)      # what a face is made of in the game: one material each, on the same pictures
+NAMES = {MAIN: "", GLASS: "_glass", WOOD: "_wood", LEAVES: "_leaves", CUT: "_cut"}
 
 
 def kind_of(p):
-    return GLASS if p["look"] in looks.GLASS else WOOD if p["sways"] else MAIN
+    return GLASS if p["look"] in looks.GLASS else CUT if p["holes"] else WOOD if p["sways"] else MAIN
 
 
 def kinds(ob, kit):
@@ -353,9 +376,10 @@ def spread_out(ob, kit):
     light in. Returns the points at rest."""
     at = points(ob)
     groups = np.array([kit.rig.group(p["bone"] if isinstance(p["bone"], str) else p["bone"][0]) for p in kit.parts])[points(ob, "owner")]
-    groups = groups + np.array([(p["look"] in looks.GLASS) * (len(kit.parts) + 1) for p in kit.parts])[points(ob, "owner")]
-    far = np.ptp(at, axis=0).max() * 3 + 1
-    place(ob, at + np.c_[groups * far, groups * 0, groups * 0])
+    groups = groups + np.array([(p["look"] in looks.GLASS or p["holes"]) * (len(kit.parts) + 1) for p in kit.parts])[points(ob, "owner")]
+    groups = np.unique(groups, return_inverse=True)[1].reshape(groups.shape)
+    far, side = np.ptp(at, axis=0).max() * 3 + 1, math.ceil(math.sqrt(groups.max() + 1))      # in a square: at the end of a line of a hundred, numbers would lose their tenths of a millimetre
+    place(ob, at + np.c_[groups % side * far, groups // side * far, groups * 0])
     return at
 
 
@@ -715,23 +739,14 @@ def remapped(model, folder, names):
     return model.replace(end, "".join(row.format(n, folder) for n in names) + end)
 
 
-def switched(model, at):
+def switched(model, those):
     """A .vmdl with a second set of materials, "off", where nothing shines."""
     end = '\t\t\t\t\t\tglobal_default_material = "materials/default.vmat"\n\t\t\t\t\t},\n'
     if model.count(end) != 1:
         raise ValueError("this .vmdl has no default set of materials")
-    return model.replace(end, end + f"""\t\t\t\t\t{{
-\t\t\t\t\t\t_class = "MaterialGroup"
-\t\t\t\t\t\tname = "off"
-\t\t\t\t\t\tremaps =
-\t\t\t\t\t\t[
-\t\t\t\t\t\t\t{{
-\t\t\t\t\t\t\t\tfrom = "{at}.vmat"
-\t\t\t\t\t\t\t\tto = "{at}_off.vmat"
-\t\t\t\t\t\t\t}},
-\t\t\t\t\t\t]
-\t\t\t\t\t}},
-""")
+    row = '\t\t\t\t\t\t\t{{\n\t\t\t\t\t\t\t\tfrom = "{0}.vmat"\n\t\t\t\t\t\t\t\tto = "{0}_off.vmat"\n\t\t\t\t\t\t\t}},\n'
+    return model.replace(end, end + '\t\t\t\t\t{\n\t\t\t\t\t\t_class = "MaterialGroup"\n\t\t\t\t\t\tname = "off"\n\t\t\t\t\t\tremaps =\n\t\t\t\t\t\t[\n'
+                         + "".join(row.format(at) for at in those) + "\t\t\t\t\t\t]\n\t\t\t\t\t},\n")
 
 
 def shining(paint, picture, most):
@@ -776,10 +791,17 @@ def write(ob, kit, key, assets, folder, surface, material, links=None, wears=Non
     made = sorted({kind_of(p) for p in kit.parts} - {MAIN} | ({LEAVES} if kit.leaves else set()))
     if GLASS in made:
         files[f"{key}_glass.vmat"] = Template((TEMPLATES / "glass.vmat").read_text(encoding="utf-8")).substitute(said)
+    if CUT in made:
+        wire = Template((TEMPLATES / "cut.vmat").read_text(encoding="utf-8")).substitute(said)
+        files[f"{key}_cut.vmat"] = wire if kit.metal else wire.replace('\t"F_METALNESS_TEXTURE"\t\t"1"\n', "").replace(f"{folder}/{key}_metal.png", "[0.000 0.000 0.000 0.000]")
     models = [f"{key}.vmdl", *([f"{key}_v.vmdl"] if kit.hand else [])]
     if brightest(kit):
         files[f"{key}_off.vmat"], paint = paint, shining(paint, f"{folder}/{key}_glow.png", brightest(kit))
-        files.update({m: switched(files[m], f"{folder}/{key}") for m in models})
+        dark = [key]
+        if CUT in made and any(p["glow"] for p in kit.parts if p["holes"]):
+            dark.append(f"{key}_cut")
+            files[f"{key}_cut_off.vmat"], files[f"{key}_cut.vmat"] = files[f"{key}_cut.vmat"], shining(files[f"{key}_cut.vmat"], f"{folder}/{key}_glow.png", brightest(kit))
+        files.update({m: switched(files[m], [f"{folder}/{k}" for k in dark]) for m in models})
     files.update({m: remapped(files[m], folder, [key + NAMES[k] for k in made]) for m in models})
     if kit.lights and not links:
         files[f"{key}.prefab"] = graph.lit(key, f"{folder}/{key}.vmdl", kit.lights)

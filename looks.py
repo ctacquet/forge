@@ -5,6 +5,7 @@ forge.json) no metal map is made and bare metal has to look like metal through i
 """
 import bpy
 
+import photo as photo_module
 import views
 
 
@@ -91,6 +92,18 @@ def stamp(t, tone, marks, spots=None):
     return tone, cover
 
 
+def cut(t, mask, shader):
+    """There or not, as the game cuts it, and only the face turned to the eye."""
+    N, L = t.nodes, t.links
+    hard, front = N.new("ShaderNodeMath"), N.new("ShaderNodeMath")
+    hard.operation, hard.inputs[1].default_value, front.operation = "GREATER_THAN", photo_module.EDGE, "SUBTRACT"
+    front.use_clamp = True
+    L.new(mask, hard.inputs[0])
+    L.new(hard.outputs[0], front.inputs[0])
+    L.new(N.new("ShaderNodeNewGeometry").outputs["Backfacing"], front.inputs[1])
+    L.new(front.outputs[0], shader.inputs["Alpha"])
+
+
 def seen_through(tone, rough, t):
     """Glass as the game draws it: what is behind, tinted, what is in front, mirrored, and dirt that stops the light. Returns a shader."""
     N, L = t.nodes, t.links
@@ -110,7 +123,7 @@ def seen_through(tone, rough, t):
     return node("ShaderNodeMixShader", back, pane, node("ShaderNodeBsdfTransparent", (1, 1, 1, 1)))
 
 
-def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reach=.1, marks=(), seen=None, glow=0.0, moss=0.0, dust=0.0):
+def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reach=.1, marks=(), seen=None, glow=0.0, moss=0.0, dust=0.0, photo=None):
     """glow: 0 to 1, how much it shines beside the brightest part of the model; moss, dust: 0 to 1, what settled on what faces the sky.
     seen: the views that paint the look "picture" (views.py). width: how far wear reaches from an edge, in metres (it follows the size of the model); reach: how far a recess is shaded."""
     own, under, tone_change, rough, relief, depth = LOOKS[look]
@@ -215,6 +228,22 @@ def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reac
         hairs = maths("POWER", lum.outputs[0], .5)
     else:
         tone = mix(ramp(noise(width * 12), .3, .7), dim, lit)
+    solid = 1.0                  # how much of it is there: 0 in the holes of a picture
+    if photo:                    # its own colours; the look keeps the rest
+        tone, holes = photo_module.tone(t, photo, place)
+        solid = holes if photo["holes"] else 1.0
+        lum = node("ShaderNodeRGBToBW")
+        L.new(tone, lum.inputs[0])
+        hairs = maths("POWER", lum.outputs[0], .5)
+        if metal and look in METALS:
+            pale = node("ShaderNodeGamma")
+            pale.inputs[1].default_value = .55
+            L.new(tone, pale.inputs[0])
+            tone = pale.outputs[0]
+        if photo["tint"]:
+            tone = mix(1.0, tone, rgb(photo["tint"]), "MULTIPLY")
+        if look in METALS | {"paint"}:
+            base = rgb(photo["mean"])
     if relief != "seen" and look not in GLASS | {"light"}:
         tone = mix(maths("MULTIPLY", ramp(noise(width * .8, detail=8), .4, .7), .18), tone, mix(1.0, tone, (1.5, 1.5, 1.5, 1.0), "MULTIPLY"))
 
@@ -310,7 +339,9 @@ def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reac
         settled.append(green)
         bumps = maths("MULTIPLY", green, maths("ADD", .35, maths("MULTIPLY", tufts, .6)))
 
-    if relief in ("wood", "bark"):
+    if photo:
+        grain_h = hairs
+    elif relief in ("wood", "bark"):
         grain_h = streaks
     elif relief in ("hair", "seen"):
         grain_h = hairs
@@ -371,7 +402,7 @@ def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reac
     for s in [grime, mud, *settled] if glow else ():
         lit_by = maths("MULTIPLY", lit_by, maths("SUBTRACT", 1.0, maths("MULTIPLY", s, .85)))
     out = node("ShaderNodeOutputMaterial")
-    for which, value in (("color", tone), ("rough", shiny), ("metal", shown if metal else 0.0), ("ao", shade), ("glow", lit_by)):
+    for which, value in (("color", tone), ("rough", shiny), ("metal", shown if metal else 0.0), ("ao", shade), ("glow", lit_by), ("mask", solid)):
         e = node("ShaderNodeEmission")
         put(e.inputs[0], (value,) * 3 + (1.0,) if isinstance(value, float) else value)
         m[which] = e.name

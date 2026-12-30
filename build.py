@@ -66,7 +66,8 @@ def build(source, key, folder, material, full, assets, views, values, how, seed,
             Path(draw).write_text(drawing.svg([p["solid"].me for p in k.parts], key), encoding="utf-8")
         pack.skins(k)
         buried = pack.hidden(k.parts, k.rig)
-        width = how.get("WEAR_WIDTH", min(.03, max(.004, max(how.get("SIZE", (1,))) * .02)))
+        width = how.get("WEAR_WIDTH", min(.03, max(.004, max(how.get("SIZE") or (1,)) * .02)))
+        k.metal = metal
         ob, materials = pack.assemble(k, key, width, full, metal, seed)
     except (K.RecipeError, SketchError, RigError) as e:
         return dict(failed=str(e))
@@ -88,7 +89,7 @@ def build(source, key, folder, material, full, assets, views, values, how, seed,
                           {i: names[p["follow"]] for i, p in enumerate(k.parts) if p["follow"]}, [p["soft"] for p in k.parts]) if k.rig or k.hand else None
     if full:
         at_rest = pack.spread_out(ob, k)
-        maps = [m for m in pack.MAPS if (metal or m != "metal") and (m != "glow" or pack.brightest(k))]
+        maps = [m for m in pack.MAPS if (metal or m != "metal") and (m != "glow" or pack.brightest(k)) and (m != "mask" or any(p["holes"] for p in k.parts))]
         pack.bake(ob, materials, out, key, pixels, maps)
         pack.place(ob, at_rest)
         pack.finished(ob, k, key, out, maps)
@@ -109,7 +110,7 @@ def build(source, key, folder, material, full, assets, views, values, how, seed,
     else:
         seen = motion.film(ob, k, links, views, full) if links else []
     sheet.render(ob, k, views, 24 if full else 8, flats, how.get("CLOSE"), sheet.CELL if full else sheet.DRAFT)
-    return dict(shape=round(shape, 1), seconds=round(time.time() - t), buried=buried, solids=said, paints=[p["colour"] or looks.LOOKS.get(p["look"], ("96968f",))[0] for p in k.parts], moves=moves, joints=k.joints, clips=[(c.name, c.seconds) for c in seen], loops=[c.name for c in (k.hand.view if k.hand else k.rig).clips.values() if c.loop], held=bool(k.hand), marks=stamps, used=float(pack.spread(ob)), pixels=pixels if full else 0)
+    return dict(shape=round(shape, 1), seconds=round(time.time() - t), buried=buried, solids=said, paints=[p["photo"] and p["photo"]["mean"] or p["colour"] or looks.LOOKS.get(p["look"], ("96968f",))[0] for p in k.parts], moves=moves, joints=k.joints, clips=[(c.name, c.seconds) for c in seen], loops=[c.name for c in (k.hand.view if k.hand else k.rig).clips.values() if c.loop], held=bool(k.hand), marks=stamps, used=float(pack.spread(ob)), pixels=pixels if full else 0)
 
 
 if __name__ == "__main__":

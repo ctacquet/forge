@@ -610,6 +610,179 @@ def run():
             root = json.loads((out / "p/k/k.prefab").read_text())["RootObject"]
             self.assertEqual(root["Children"][0]["Components"][0]["Radius"], 118)
 
+        def test_drop(self):
+            """What falls lies on what holds it, and goes no further: a box, a pile, a ball in a bowl, with what each carries."""
+            f = self.f
+            box, label = f.box(.2, .3, .1, at=(0, 0, 1)).rot(x=20), f.box(.02, .02, .02, at=(0, 0, 3))
+            box, = f.drop(box.throw(carries=label))
+            self.near((box.box()[0][2], box.size()[2]), (0, .1), .002)
+            self.assertLess(label.box()[1][2], 2.3)                     # it came down too
+            self.assertGreater(label.box()[0][2], 1.5)
+            pile = f.drop([f.box(.1, .1, .1, at=(0, 0, .11 * i)) for i in range(4)])
+            self.near([s.box()[0][2] for s in pile], (0, .1, .2, .3), .003)
+            bowl = f.lathe([(0, 0), (.2, 0), (.3, .2), (.28, .2), (.18, .02), (0, .02)], 24)
+            ball = f.lathe([(.05 * math.sin(math.pi * i / 8), .05 - .05 * math.cos(math.pi * i / 8)) for i in range(9)], 12, at=(.15, 0, .3))
+            f.drop(ball, on=bowl)
+            low, high = ball.box()
+            self.assertLess(max(map(abs, (*low[:2], *high[:2]))), .24)
+            self.near(low[2:], (.02,), .004)
+            self.assertEqual((len(bpy.data.scenes), len(bpy.data.objects)), (1, 0))
+
+        def test_drop_refuses(self):
+            f = self.f
+            with self.assertRaisesRegex(K.RecipeError, "fell past everything"):
+                f.drop(f.box(.1, .1, .1), floor=None, seconds=1)
+            with self.assertRaisesRegex(K.RecipeError, "200 at most"):
+                f.drop([f.box(.1, .1, .1)] * 201)
+
+        def test_drop_played(self):
+            """The fall as a movement of the game: whole at first, and at its end where the still one lies."""
+            f = self.f
+
+            def throw():
+                return f.box(.1, .1, .1, at=(0, 0, .5)).throw(speed=(1, 0, 0), spin=(0, 90, 0))
+            still, = f.drop(throw())
+            (moving, bone), = f.drop(throw(), clip="fall")
+            self.near(moving.box()[0], (-.05, -.05, .5), 1e-4)
+            f.part(moving, "wood", bone=bone)
+            clip = f.rig.clips["fall"]
+            low, high = still.box()
+            self.near(clip.pose(0)[bone][1], (0, 0, 0), 1e-3)
+            self.near(clip.pose(1)[bone][1], [(a + b) / 2 - c for a, b, c in zip(low, high, (0, 0, .55))], .002)
+            self.assertGreater(low[0], .1)
+            self.assertIn("fall_undo", f.rig.clips)
+            self.assertIn("b_fall", json.dumps(f.rig.graph, default=str))
+
+        def test_thin_surfaces(self):
+            """No thickness, seen from both sides, facing where they are told, each corner with its place in the picture."""
+            f = self.f
+            for facing, way in (("front", (1, 0, 0)), ("left", (0, 1, 0)), ("top", (0, 0, 1))):
+                s = f.plane(2, 1, at=(0, 0, 3), facing=facing)
+                self.assertEqual(len(s.me.polygons), 2)
+                self.near(s.me.polygons[0].normal, way)
+                self.near(s.me.polygons[1].normal, [-v for v in way])
+            s = f.plane(2, 1, at=(0, 0, 3), repeat=(4, 2))
+            uv = np.array([v.uv for v in s.me.uv_layers["own"].data])
+            self.near((*uv.min(0), *uv.max(0)), (0, 0, 4, 2))
+            self.assertEqual(len(f.plane(1, 1, step=.25).me.polygons), 32)
+            one = f.mesh([(0, 0, 0), (1, 0, 0), (0, 1, 0)], [(0, 1, 2)])
+            self.near(one.me.polygons[0].normal, (0, 0, 1))
+            self.near(one.flip().me.polygons[0].normal, (0, 0, -1))
+            for wrong in (lambda: f.mesh([(0, 0, 0)] * 3, [(0, 1, 3)]), lambda: f.sheet([[(0, 0, 0)]]), lambda: f.plane(1, 1, facing="up"), lambda: f.mesh([(0, 0, 0)] * 3, [(0, 1, 2)], uvs=[(0, 0)])):
+                self.assertRaises(K.RecipeError, wrong)
+
+        def painted(self, name, rows):
+            """A small picture in ref/. rows: from the bottom, of colours (r, g, b, a)."""
+            a = np.repeat(np.repeat(np.array(rows, np.float32), 16, 0), 16, 1)
+            im = bpy.data.images.new(name, a.shape[1], a.shape[0], alpha=True)
+            im.alpha_mode = "CHANNEL_PACKED"
+            im.pixels = a.ravel().tolist()
+            im.filepath_raw, im.file_format = str(Path(self.folder.name) / f"{name}.png"), "PNG"
+            im.save()
+            bpy.data.images.remove(im)
+
+        def baked(self, key, maps, pixels=128):
+            f, folder = self.f, Path(self.folder.name)
+            ob, materials = pack.assemble(f, key, .01, True)
+            pack.unwrap(ob, pixels, f)
+            pack.bake(ob, materials, folder, key, pixels, maps)
+            return ob, {w: np.array(bpy.data.images.load(str(folder / f"{key}_{w}.png")).pixels).reshape(pixels, pixels, 4) for w in maps}
+
+        def seen(self, ob, picture):
+            """[(the middle of a face, its normal, its colour in the picture)]"""
+            uv, n = ob.data.uv_layers["UVMap"].data, picture.shape[0]
+            return [(tuple(p.center), tuple(p.normal), picture[tuple(int(sum(uv[i].uv[k] for i in p.loop_indices) / p.loop_total * n) for k in (1, 0))]) for p in ob.data.polygons]
+
+        def test_photo_with_holes(self):
+            """A picture of four squares, one of them see-through, on a sheet: the same corner on both sides, and a material of its own in the game."""
+            f, out = self.f, Path(self.folder.name)
+            self.painted("four", [[(1, 0, 0, 1), (0, 1, 0, 1)], [(0, 0, 1, 1), (1, 1, 1, 0)]])
+            f.part(f.plane(1, 1, at=(0, 0, .5), step=.25), "cloth", photo="four.png", wear=0, dirt=0)
+            f.part(f.box(.1, .1, .1, at=(1, 0, 0)), "wood")
+            ob, got = self.baked("k", ["color", "mask"])
+            faces = 0
+            for (x, y, z), _, colour in self.seen(ob, got["color"]):
+                if x < .5:
+                    faces += 1
+                    right, up = y > 0, z > .5                           # read from the front, the right of a picture is to +y
+                    if not (right and up):
+                        self.assertEqual(int(np.argmax(colour[:3])), 1 if right else 2 if up else 0)
+            self.assertEqual(faces, 64)
+            for (x, y, z), _, solid in self.seen(ob, got["mask"]):
+                self.assertEqual(solid[0] > .5, not (x < .5 and y > 0 and z > .5))
+            (out / "p/k").mkdir(parents=True)
+            pack.write(ob, f, "k", out, "p/k", "default", ROOT / "templates" / "complex.vmat")
+            self.assertIn("F_ALPHA_TEST", (out / "p/k/k_cut.vmat").read_text())
+            self.assertIn("p/k/k_mask.png", (out / "p/k/k_cut.vmat").read_text())
+            self.assertNotIn("F_ALPHA_TEST", (out / "p/k/k.vmat").read_text())
+            self.assertIn("usemtl k_cut", (out / "p/k/k.obj").read_text())
+
+        def test_photo_repeated(self):
+            """Stripes 20 cm high repeated on a box: at the right height on each side, for a picture as wide as high and for a longer one."""
+            f = self.f
+            self.painted("square", [[(1, 0, 0, 1)] * 2, [(0, 0, 1, 1)] * 2])
+            self.painted("long", [[(1, 0, 0, 1)] * 4, [(0, 0, 1, 1)] * 4])
+            for name, tile in (("square", .4), ("long", .8)):
+                f.parts.clear()
+                f.part(f.box(.8, .8, .8).grid(.2), "cloth", photo=f"{name}.png", tile=tile, wear=0, dirt=0)
+                ob, got = self.baked(name, ["color"], 256)
+                sides = 0
+                for (x, y, z), way, colour in self.seen(ob, got["color"]):
+                    if abs(way[2]) < .1:
+                        sides += 1
+                        self.assertEqual(colour[0] > colour[2], z % .4 < .2, (name, x, y, z))
+                self.assertGreater(sides, 60)
+
+        def test_photo_refuses(self):
+            f = self.f
+            self.painted("one", [[(1, 0, 0, 1)]])
+            for how, said in ((dict(photo="none.png"), "no such picture"), (dict(photo="one.png"), "needs tile="), (dict(photo="one.png", tile=0), "above 0")):
+                with self.assertRaisesRegex(K.RecipeError, said):
+                    f.part(f.box(1, 1, 1), "wood", **how)
+            with self.assertRaisesRegex(K.RecipeError, "does not go with"):
+                f.part(f.box(1, 1, 1), "glass", photo="one.png", tile=1)
+
+        def test_scan_with_holes_and_light(self):
+            """A finished sheet whose picture has a hole, and which shines in green on one half: both are kept."""
+            f, folder = self.f, Path(self.folder.name)
+            self.painted("four", [[(1, 0, 0, 1), (1, 0, 0, 1)], [(1, 0, 0, 1), (1, 0, 0, 0)]])
+            self.painted("lamp", [[(0, 1, 0, 1), (0, 0, 0, 1)], [(0, 1, 0, 1), (0, 0, 0, 1)]])
+            m = bpy.data.materials.new("leaf")
+            m.use_nodes = True
+            N, L, b = m.node_tree.nodes, m.node_tree.links, m.node_tree.nodes["Principled BSDF"]
+            for name, links in (("four", (("Color", "Base Color"), ("Alpha", "Alpha"))), ("lamp", (("Color", "Emission Color"),))):
+                t = N.new("ShaderNodeTexImage")
+                t.image = bpy.data.images.load(str(folder / f"{name}.png"))
+                for a, to in links:
+                    L.new(t.outputs[a], b.inputs[to])
+            b.inputs["Emission Strength"].default_value = 1
+            me = bpy.data.meshes.new("leaf")
+            n = 8
+            me.from_pydata([(0, i / n, j / n) for j in range(n + 1) for i in range(n + 1)], [], [(j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i) for j in range(n) for i in range(n)])
+            uv = me.uv_layers.new(name="UVMap")
+            for k in me.loops:
+                uv.data[k.index].uv = me.vertices[k.vertex_index].co[1:]
+            me.materials.append(m)
+            K.link(me, "leaf")
+            bpy.ops.export_scene.gltf(filepath=str(folder / "leaf.glb"))
+            for o in list(bpy.data.objects):
+                bpy.data.objects.remove(o)
+            f.part(f.scan("leaf.glb", 1, tris=500), "scan")
+            self.assertTrue(f.parts[0]["holes"] and f.parts[0]["glow"] > 0)
+            ob, got = self.baked("leaf", ["color", "mask", "glow", "normal"])
+            ways = {round(p.normal.x) for p in ob.data.polygons}
+            self.assertEqual(ways, {-1, 1})                             # seen from its two sides
+            y0, z0 = (min(v.co[i] for v in ob.data.vertices) + .5 for i in (1, 2))
+            for (x, y, z), _, solid in self.seen(ob, got["mask"]):
+                if min(abs(y - y0), abs(z - z0)) > .07:
+                    self.assertEqual(solid[0] > .5, not (y > y0 and z > z0), (y, z))
+            for (x, y, z), _, light in self.seen(ob, got["glow"]):
+                if abs(y - y0) > .07 and not (y > y0 and z > z0):
+                    self.assertEqual(light[0] > .3, y < y0, (y, z))
+            for (x, y, z), _, relief in self.seen(ob, got["normal"]):
+                if not (y > y0 - .07 and z > z0 - .07):
+                    self.assertGreater(relief[2], .8)                   # and its back is not lit from inside
+
         def test_picture_and_movement_to_show(self):
             """`render`: a red box that goes from left to right in front of nothing."""
             import shot

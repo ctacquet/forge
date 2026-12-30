@@ -73,9 +73,11 @@ async function look() {
     made[''] = new THREE.MeshStandardMaterial({ map, normalMap, aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1 });
     if (emissiveMap) Object.assign(made[''], { emissiveMap, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: M.shines });
     if (has('glass')) made.glass = new THREE.MeshPhysicalMaterial({ map, normalMap, roughnessMap: orm, roughness: 1, metalness: 0, transmission: 1, thickness: 0, ior: 1.5 });
+    if (has('cut')) { made.cut = made[''].clone(); made.cut.map = await texture(M.cut, true); made.cut.alphaTest = .4; }
   } else {
     made[''] = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7 });
     made.glass = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .1, transparent: true, opacity: .4, depthWrite: false });
+    made.cut = made[''];
   }
   if (has('leaves')) made.leaves = new THREE.MeshStandardMaterial({ map: await texture(M.leaves, true), alphaTest: .4, roughness: .75, side: THREE.DoubleSide });
   return made;

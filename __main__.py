@@ -8,7 +8,7 @@
   python <forge> render NAME [NAME ...]  a picture to show, of finished models: a recipe already made, any model of the project, or a .vmdl, .glb, .fbx, .obj file (`help render`)
   python <forge> render NAME --film turn    a film: a full turn, or the movements of the model by name (open, or open,close)
   python <forge> list                   the recipes and their variants
-  python <forge> help WORD              one topic of the guide (moving, scan, characters, clothes, building, plants, scenes, animals, pictures, render, settings) or one function (bevel, sweep, mark...)
+  python <forge> help WORD              one topic of the guide (moving, falling, scan, characters, clothes, building, plants, scenes, animals, pictures, render, settings) or one function (bevel, sweep, mark...)
   python <forge> rule "..."             records a correction for every project (--here: for this one only); without text, prints them all
   python <forge> tripo [yes|no|forget]  whether you use Tripo (optional, paid) for the shapes Forge sbox cannot build; without a word, says what is saved
   python <forge> tripo [h3.5|h3.1]      which Tripo model to use: h3.5 (the finest) unless you choose the other
@@ -16,7 +16,7 @@
   python <forge> skintokens [install FOLDER|yes FOLDER|no|forget]   SkinTokens (optional, free, NVIDIA card, 10 GB) finds those joints; without a word, says what is saved
 
 A variant is <recipe>:<variant>, and <recipe>:all makes the recipe and each of them. With pictures of the real thing in ref/ beside the recipe,
-`look` and `make` also measure the difference and write a brief for a reviewer; --fresh counts the tries from one again.
+`look` and `make` also measure the difference and write a brief for a reviewer; --fresh counts the tries from one again, and repeats the warnings already given.
 --draw also writes .forge/<name>.svg: front, right side and top, hidden edges dashed, with the sizes.
 --page also writes .forge/<name>.html: the model to turn round in a browser, in one file that works offline and can be sent.
 
@@ -67,6 +67,35 @@ def report(name, info, errors, warnings):
         for line in lines:
             print(f"     {level}: {line}")
     return bool(errors)
+
+
+def news(file, solids, warnings, fresh=False):
+    """(the warnings to print, the lines that say what changed) since the last time: whoever reads pays for each line, and has already read the others.
+    solids: [(name, what it wears, its triangles)]. Errors are always repeated."""
+    import hashlib
+    marks = {}
+    for name, wears, triangles in solids:
+        marks.setdefault(name, hashlib.sha256()).update(json.dumps(wears).encode() + triangles.round(6).tobytes())
+    now = dict(warnings=warnings, parts={name: m.hexdigest()[:16] for name, m in marks.items()})
+    try:
+        was = json.loads(file.read_text(encoding="utf-8"))
+        known, before = set(was["warnings"]), dict(was["parts"])
+    except (OSError, ValueError, KeyError, TypeError):
+        known, before = set(), None
+    file.write_text(json.dumps(now), encoding="utf-8")
+    if before is None or fresh:
+        return warnings, []
+    parts, lines = now["parts"], []
+    said = [f"{what} {', '.join(names)}" for what, names in (("changed", [n for n in parts if n in before and parts[n] != before[n]]), ("new", [n for n in parts if n not in before]),
+                                                             ("gone", [n for n in before if n not in parts])) if names]
+    lines.append("since the last time: " + ("; ".join(said) or "the same shapes"))
+    same = [w for w in warnings if w in known]
+    if same:
+        lines.append(f"{len(same)} warning{'s' * (len(same) > 1)} as last time, not repeated (--fresh repeats)")
+    solved = len(known - set(warnings))
+    if solved:
+        lines.append(f"{solved} warning{'s' * (solved > 1)} solved")
+    return [w for w in warnings if w not in known], lines
 
 
 def blender():
@@ -136,7 +165,10 @@ def build(project, name, full, assets, fresh=False, draw=False, page=False):
         lost, faint = audit.markings(did["marks"])
         if did["used"] < .25:
             faint.append(f"the model covers only {did['used']:.0%} of its texture, the rest is lost and details are blurred")
-        bad = report(key, info, errors + loose + apart + forgotten + lost + did["moves"][0], warnings + near + uneven + unlike + faint + did["moves"][1])
+        told, since = news(project.work / f"{key}.last.json", [(n, w, t) for (n, *w), t in zip(did["solids"], triangles)], warnings + near + uneven + unlike + faint + did["moves"][1], fresh)
+        bad = report(key, info, errors + loose + apart + forgotten + lost + did["moves"][0], told)
+        for line in since:
+            print(f"     {line}")
         films = moving(project, key, did["clips"], Path(views))
         if did["held"]:
             films = in_hands(project, key, Path(views), full, assets) + films
