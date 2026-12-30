@@ -122,8 +122,22 @@ def dressed(kit):
     kit.wearer.shown = ob
 
 
-def render(ob, kit, out, samples, flats=(), close=None, cell=CELL):
-    """0 to 5.png, `cell` pixels wide, and flat_<view>.png for each view of `flats`. close: the recipe's own close-ups, (x, y, z, width)."""
+def even(sc, sun):
+    """White from everywhere and no sun: what is seen is the colour of each thing, for tint.py. Returns how to go back."""
+    world, view = sc.world, sc.view_settings.view_transform
+    white = bpy.data.worlds.new("even")
+    white.use_nodes = True
+    white.node_tree.nodes["Background"].inputs[0].default_value = (1, 1, 1, 1)
+    sc.world, sc.view_settings.view_transform, sun.hide_render = white, "Standard", True
+
+    def undo():
+        sc.world, sc.view_settings.view_transform, sun.hide_render = world, view, False
+    return undo
+
+
+def render(ob, kit, out, samples, flats=(), close=None, cell=CELL, colours=False):
+    """0 to 5.png, `cell` pixels wide, and flat_<view>.png for each view of `flats`. close: the recipe's own close-ups, (x, y, z, width).
+    colours: also even_<view>.png, the same views in an even light."""
     pts = [*(v.co.copy() for v in ob.data.vertices), *kit.leaves["points"].tolist()] if kit.leaves else None
     cam, eye, shine, lo, hi, ground = studio(ob, kit, samples, pts)
     sc = bpy.context.scene
@@ -168,6 +182,11 @@ def render(ob, kit, out, samples, flats=(), close=None, cell=CELL):
             shine(-way + side * .6 - Vector((0, 0, .9)))
             sc.render.filepath = str(out / f"flat_{view}.png")
             bpy.ops.render.render(write_still=True)
+            if colours:
+                undo = even(sc, bpy.data.objects["sun"])
+                sc.render.filepath = str(out / f"even_{view}.png")
+                bpy.ops.render.render(write_still=True)
+                undo()
         cam.type = "PERSP"
         ground.hide_render = sc.render.film_transparent = False
         sc.render.resolution_x = sc.render.resolution_y = cell

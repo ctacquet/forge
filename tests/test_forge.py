@@ -153,7 +153,7 @@ class Forge(unittest.TestCase):
         im = self.picture((100, 100, 299, 499))
         ImageDraw.Draw(im).rectangle((150, 200, 249, 299), fill=(130, 160, 120))         # 50 cm wide, from 1 m to 1.5 m
         for z, wanted in ((1, None), (.95, r"x -0\.2\d+ to 0\.2\d+, z 0\.9\d+ to 1\.4\d+ would .* x [+-]0\.0[01]\d, z \+0\.0[45]\d"), (0, r"the model lacks: x -0\.2\d+ to 0\.2\d+, z (0\.99|1\.0)\d* to 1\.(49|50)")):
-            match, said, _, _, alike, within, _ = compare.against(model(z), "right", im)
+            match, said, _, _, alike, within, *_ = compare.against(model(z), "right", im)
             self.assertGreater(match, .98)
             self.assertEqual(said, [])
             if wanted:
@@ -161,6 +161,36 @@ class Forge(unittest.TestCase):
             else:
                 self.assertEqual(within, [])
                 self.assertGreater(alike, .7)
+
+    def test_colours(self):
+        """A lid that should be red is found where it is; a darker lamp over the whole picture is told apart and costs nothing."""
+        mesh = audit.Mesh(self.obj(box(-.5, 0, 0, 1, .5, 2)))
+        im = self.picture((100, 100, 299, 499))
+        even = Image.new("RGBA", (400, 600))
+        ImageDraw.Draw(even).rectangle((100, 100, 299, 499), fill=(60, 90, 50, 255))
+        near, said, _ = compare.against(mesh, "right", im, even)[7]
+        self.assertGreater(near, .98)
+        self.assertEqual(said, [])
+        red = im.copy()
+        ImageDraw.Draw(red).rectangle((100, 100, 299, 179), fill=(140, 42, 32))          # from 1.6 m up
+        less, said, _ = compare.against(mesh, "right", red, even)[7]
+        self.assertLess(less, near - .1)
+        self.assertEqual(len(said), 1)
+        self.assertRegex(said[0], r"x -0\.4\d+ to 0\.4\d+, z 1\.[56]\d+ to 1\.9\d+ the model is 3c5a32, the reference 8c2a20: redder")
+        dark = Image.eval(im, lambda v: v if v == 240 else round(v * .7))
+        lamp, said, _ = compare.against(mesh, "right", dark, even)[7]
+        self.assertGreater(lamp, .93)
+        self.assertIn("the whole reference is darker than the model", said[-1])
+        self.assertIsNone(compare.against(mesh, "right", im)[7])                         # `look` has no colours
+
+    def test_colours_between_tries(self):
+        def best(*tries):
+            return compare.verdict([dict(scores=dict(front=f), inside={}, bad=False, **({"colours": dict(front=c)} if c else {})) for f, c in tries])
+        self.assertEqual(best((.95, .70), (.95, .80)), (1, ""))
+        self.assertEqual(best((.95, .80), (.95, .70)), (0, "no real gain"))
+        self.assertEqual(best((.95, .70), (.90, .99))[0], 0)                             # the right colour does not pay for a spoilt shape
+        self.assertEqual(best((.95, None), (.95, .60)), (1, ""))                         # the first one made takes over from the shape
+        self.assertEqual(best((.95, .60), (.95, None)), (0, "no real gain"))
 
     def test_the_best_try(self):
         def best(*tries):

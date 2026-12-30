@@ -174,7 +174,7 @@ def build(project, name, full, assets, fresh=False, draw=False, page=False):
         films = moving(project, key, did["clips"], Path(views))
         if did["held"]:
             films = in_hands(project, key, Path(views), full, assets) + films
-        renders = {v: Path(views) / f"flat_{v}.png" for v in flats}
+        renders = {**{v: Path(views) / f"flat_{v}.png" for v in flats}, **{f"even_{v}": Path(views) / f"even_{v}.png" for v in flats}}
         for line in compare.review(project, source.stem + (f":{which}" if which else ""), key, stem, source, out / f"{key}.obj", renders, picture, full, fresh, bad):
             print(f"     {line}")
     maps = f", maps {did['pixels']} px" if full else ""

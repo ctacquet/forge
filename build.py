@@ -110,7 +110,7 @@ def build(source, key, folder, material, full, assets, views, values, how, seed,
         seen = motion.in_hands(ob, k, links, views, full)
     else:
         seen = motion.film(ob, k, links, views, full) if links else []
-    sheet.render(ob, k, views, 24 if full else 8, flats, how.get("CLOSE"), sheet.CELL if full else sheet.DRAFT)
+    sheet.render(ob, k, views, 24 if full else 8, flats, how.get("CLOSE"), sheet.CELL if full else sheet.DRAFT, full)
     return dict(shape=round(shape, 1), seconds=round(time.time() - t), buried=buried, solids=said, paints=[p["photo"] and p["photo"]["mean"] or p["colour"] or looks.LOOKS.get(p["look"], ("96968f",))[0] for p in k.parts], moves=moves, joints=k.joints, clips=[(c.name, c.seconds) for c in seen], loops=[c.name for c in (k.hand.view if k.hand else k.rig).clips.values() if c.loop], held=bool(k.hand), marks=stamps, used=float(pack.spread(ob)), pixels=pixels if full else 0)
 
 

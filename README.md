@@ -82,12 +82,13 @@ Pas de photo : `python ../forge help pictures` donne la demande à faire à un g
 - `<nom>.compare.png` : la référence, l'objet vu du même côté, et les deux contours (rouge : il manque, bleu : il y a en trop) ;
 - à l'écran, le contour en commun (en %) et les cinq plus gros écarts, avec leur place en mètres dans la recette. L'image donne la forme, `SIZE` la taille : écrire les vraies dimensions d'abord ;
 - les lignes à l'intérieur du contour (creux, plis, pièces posées), en rouge celles de l'image, en bleu celles de l'objet : un panneau trop haut ou oublié est signalé avec sa place. À vérifier à l'œil : un reflet, une rayure ou un mot de l'image sont aussi des lignes ;
+- avec `make`, les couleurs, zone par zone : la place, la couleur du modèle et celle de l'image, plus la zone est rouge sur la planche, plus elles s'éloignent. Le modèle est vu sous une lumière égale, et une image plus sombre ou plus claire dans son ensemble n'est pas comptée : cela vient souvent de sa lampe. À vérifier à l'œil : une ombre, un reflet ou un mot de l'image sont aussi des couleurs ;
 - `<nom>.review.md` : la consigne pour un relecteur neuf, qui ne voit que les images et donne cinq défauts au plus, le pire d'abord, chacun avec sa correction en chiffres.
 
 Dans l'ordre : la forme avec `look`, puis les textures avec `make`. `--fresh` repart de un.
 Chaque essai est gardé avec sa recette, dans `.forge/tries/`. Un essai devient le meilleur si l'ensemble progresse sans qu'aucune vue perde son contour ; sinon `back <nom>` remet la recette du meilleur (`back <nom> 3` : celle de l'essai 3).
 L'IA continue donc seule tant que cela progresse, et s'arrête après trois essais de suite sans mieux, ou vingt en tout. Sans image à plat, elle montre toujours le résultat au bout de trois essais.
-Les couleurs et l'usure ne sont pas mesurées : c'est le travail du relecteur.
+Les couleurs comptent entre deux essais faits avec `make` ; `make <nom> --out .forge/colours` les essaie sans toucher à `Assets/`. L'usure et le brillant ne sont pas mesurés à part : c'est le travail du relecteur.
 Essayé le 30/12/2026 sur le jerrican : face à une image du modèle juste, un panneau monté exprès de 15 mm et un creux décalé de 10 mm sont retrouvés à 1 mm près, et un panneau supprimé est signalé à sa place, alors que le contour seul ne voyait rien. OpenCV, essayé à la place de ce calcul, donne les mêmes réponses pour 170 Mo de plus : il n'est pas utilisé.
 
 ## Un modèle tout fait, Tripo et SkinTokens
@@ -106,7 +107,7 @@ f.part(f.scan("lion.glb", 1.30, tris=4500, turn=90), "scan", name="lion", on="gr
 
 - **Le choix** se fait une fois par personne : `tripo yes` ou `tripo no`. Il est gardé dans `.forge-sbox.json`, dans le dossier personnel, jamais dans le projet ; il ne contient ni clé ni mot de passe. Après un « no », l'IA n'en parle plus ; `tripo forget` efface la réponse.
 - **Le brancher** : dans son IA, ajouter un connecteur personnalisé avec l'adresse `https://msapi.tripo3d.ai/mcp` ([guide de Tripo](https://www.tripo3d.ai/product-doc/studio/mcp/mcp-guide)), puis se connecter à son compte. Il dépense les crédits de l'abonnement, sans clé. Forge sbox n'appelle jamais Tripo lui-même : c'est l'IA qui le fait, et elle annonce le coût avant.
-- **Le fichier** : Tripo refuse les téléchargements depuis un serveur dans le cloud. Si l'IA travaille là, ouvrir le lien dans son propre navigateur et lui donner le glb.
+- **Le fichier** : l'IA le télécharge elle-même, dans le cloud aussi, avec la commande de `help scan`. Si Tripo refuse, ouvrir le lien dans son propre navigateur et lui donner le glb.
 - **Quand s'en servir** : pour ce qui se sculpte (statue, rocher, trophée, animal). Un animal à quatre pattes peut aussi marcher, courir, charger et mourir : poser le scan sur les os de `quadruped`, `f.part(f.scan(...), "scan", bone=[*b.bones, "tail"], soft=b.soft)`. `hind` et `front` acceptent une paire (gauche, droite) quand le modèle est debout un pied en avant. Une caisse ou un bidon reste mieux en recette : plus léger, plus net, aux cotes exactes, et gratuit.
 - **Le modèle** : H3.5 par défaut, le plus fin (55 crédits avec textures 4K, décembre 2026). `tripo h3.1` choisit le précédent, plus lisse (40 crédits), et `tripo h3.5` y revient. Pour un seul objet, il suffit de le dire à l'IA.
 - **Poil, écailles, écorce** : Tripo H3.5 les sculpte pour de vrai, et les alléger donne des éclats. `f.scan(..., calm=.007)` (en mètres) les fait passer de la forme au relief de la texture.

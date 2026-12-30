@@ -14,6 +14,7 @@ from scipy import ndimage
 
 import audit
 import inside
+import tint
 
 # view: (what points right in the picture, its sign, what points up). The front of a model is +x, its left is +y.
 VIEWS = {"front": (1, 1, 2), "back": (1, -1, 2), "right": (0, 1, 2), "left": (0, -1, 2), "top": (0, 1, 1)}
@@ -23,6 +24,7 @@ MOST = 20            # tries in all, better or not
 GAIN = .001          # a better try gains at least this much on the whole...
 LOSS = .003          # ...and no view falls this far under the best it has been: a hair is only the pixels
 TALL = 600           # pixels of the model's height in the measured outlines
+TINTS = .25           # what the colours count for, between two tries that both have some
 WITHIN = .25          # what the lines inside count for beside the outline: a picture has some of its own (reflections, words)
 CELL = 640
 AXES = "xyz"
@@ -94,9 +96,12 @@ def place(mask, picture, height, room):
     return out, shown, w
 
 
-def against(mesh, view, picture):
+def against(mesh, view, picture, even=None):
     """(match from 0 to 1, what differs in words, the drawing of both outlines, the reference at the model's scale,
-    how alike the lines inside are or None, what differs there in words, their drawing).
+    how alike the lines inside are or None, what differs there in words, their drawing,
+    and for the colours: None, or (how alike, what differs in words, their drawing)).
+
+    even: the finished model seen from the same side in an even light (RGBA), for its colours.
 
     The reference is taken at the model's height: `SIZE` says how big the thing is, the picture says its shape."""
     ours, scale, lo = outline(mesh, view)
@@ -146,7 +151,18 @@ def against(mesh, view, picture):
     within = [f"what is at {place_of(ys, xs)} would fall on the reference if moved by {AXES[i]} {sign * right / scale:+.3f}, {AXES[j]} {-down / scale:+.3f}"
               for ys, xs, (down, right) in sorted(elsewhere, key=lambda g: -len(g[0]))[:3]]
     within += [f"the reference has lines that the model lacks: {place_of(ys, xs)}" for ys, xs in sorted(lacking, key=lambda g: -len(g[0]))[:3]]
-    return float(match), said, Image.fromarray(drawn), shown, alike, within, inside.drawn(shown, lines, others)
+    tints, own = None, tint.fitted(even, ours.shape) if even else None
+    if own is not None:
+        placed = np.zeros((*a.shape, 3), np.uint8)
+        placed[:, left + shift:left + shift + w] = own
+        near, lamp, places, size = tint.against(placed, np.array(shown), a & theirs)
+        if near is not None:
+            places = places[:4]
+            told = [f"at {place_of(ys, xs)} the model is {mine}, the reference {real}: {how}" for ys, xs, mine, real, how in places]
+            if abs(np.log(lamp)) > tint.LAMP:
+                told.append(f"the whole reference is {'lighter' if lamp > 1 else 'darker'} than the model: its lamp perhaps, not counted")
+            tints = near, told, tint.drawn(np.array(shown), size, places)
+    return float(match), said, Image.fromarray(drawn), shown, alike, within, inside.drawn(shown, lines, others), tints
 
 
 def cell(im, words):
@@ -162,7 +178,8 @@ BRIEF = """# Review of {key}, try {n}
 For a reviewer who has not worked on it. Look only at these pictures:
 
 - `{board}`: each row is the reference, the model in the same view, both outlines (grey: the same, red: missing, blue: too much),
-  then the lines inside (red: the reference's, blue: the model's; a reflection, a scratch or a word is a red line too)
+  then the lines inside (red: the reference's, blue: the model's; a reflection, a scratch or a word is a red line too),
+  then, for a finished model, the colours (the redder, the further from the reference; a shadow or a reflection of it is red too)
 - `{sheet}`: the model from several sides and close up
 {photos}
 Say what is worst, not whether it looks good. At most five defects, the worst first. For each: where it is, what the reference shows,
@@ -176,9 +193,10 @@ Measured already ({match}):
 
 def verdict(tries):
     """(which try is the best so far, why the last one is not it). A try is better when its average rises and no view gets worse: a front that
-    improves does not pay for a side that is spoilt. One with an error never is. Tries: [{"scores": {view: match}, "inside": {view: how alike}, "bad": bool}]."""
-    def worth(t):
-        return float(np.mean([*t["scores"].values()]) + WITHIN * np.mean([*t["inside"].values()] or [0]))
+    improves does not pay for a side that is spoilt. One with an error never is. Colours, which only `make` gives, count between two tries that have them.
+    Tries: [{"scores": {view: match}, "inside": {view: how alike}, "colours": the same, or none, "bad": bool}]."""
+    def worth(t, tints):
+        return float(np.mean([*t["scores"].values()]) + WITHIN * np.mean([*t["inside"].values()] or [0]) + (TINTS * np.mean([*t["colours"].values()]) if tints else 0))
     best, peak, why = None, {}, ""
     for i, t in enumerate(tries):
         now, why = t["scores"], ""
@@ -190,8 +208,11 @@ def verdict(tries):
             worse = [f"{v} {peak[v]:.1%} -> {now[v]:.1%}" for v in now if now[v] < peak[v] - LOSS]
             if worse:
                 why = "worse: " + ", ".join(worse)
-            elif worth(t) < worth(tries[best]) + GAIN:
-                why = "no real gain"
+            else:
+                new, old = bool(t.get("colours")), bool(tries[best].get("colours"))
+                # the first one with colours takes the place of one as good without: there is nothing to judge the next ones by otherwise
+                if worth(t, new and old) < worth(tries[best], new and old) + (-GAIN if new and not old else GAIN):
+                    why = "no real gain"
         if not why:
             best, peak = i, {v: max(m, peak.get(v, 0)) for v, m in now.items()}      # not against the last one: many small losses would add up
     return best, why
@@ -222,7 +243,7 @@ class Tries:
     def recipe(self, n):
         return self.folder / f"{n}.py"
 
-    def add(self, source, scores, bad, within=None):
+    def add(self, source, scores, bad, within=None, colours=None):
         """The number of this try, from 1."""
         text = source.read_bytes()
         mark = hashlib.sha256(text).hexdigest()
@@ -231,7 +252,8 @@ class Tries:
             self.folder.mkdir(parents=True, exist_ok=True)
             self.recipe(n).write_bytes(text)
             self.all.append({})
-        self.all[n - 1] = dict(recipe=mark, scores=scores, inside=within or {}, bad=bool(bad))
+        colours = colours or self.all[n - 1].get("colours") or {}               # `look` again after `make`: they are still those of this recipe
+        self.all[n - 1] = dict(recipe=mark, scores=scores, inside=within or {}, colours=colours, bad=bool(bad))
         self.file.write_text(json.dumps(dict(measured=self.measured, tries=self.all), indent=1), encoding="utf-8")
         return n
 
@@ -266,12 +288,19 @@ def back(project, name, key, source, n=None):
     return f"ok   {name}: {source} is try {n} again (what it was: {aside})"
 
 
+def opened(path):
+    if path is None or not path.exists():
+        return None
+    with Image.open(path) as im:
+        return im.convert("RGBA")
+
+
 def review(project, name, key, stem, source, mesh_file, renders, sheet, full, fresh=False, bad=False):
     """Measures, draws the board, writes the brief and keeps the try, with its recipe. bad: the model has an error. Returns the lines to print."""
     refs = references(project.sources, stem)
     if not refs:
         return []
-    mesh, rows, said, lines, matches, within, photos = audit.Mesh(mesh_file), [], [], [], {}, {}, []
+    mesh, rows, said, lines, matches, within, colours, photos = audit.Mesh(mesh_file), [], [], [], {}, {}, {}, []
     for view, path in refs:
         with Image.open(path) as im:
             im.load()
@@ -280,7 +309,7 @@ def review(project, name, key, stem, source, mesh_file, renders, sheet, full, fr
                 rows.append([cell(ImageOps.exif_transpose(im).convert("RGB"), f"{path.name} (not measured)")])
                 continue
             try:
-                match, words, drawn, shown, alike, folds, lined = against(mesh, view, im)
+                match, words, drawn, shown, alike, folds, lined, tints = against(mesh, view, im, opened(renders.get(f"even_{view}")))
             except Unusable as e:
                 lines.append(f"reference {path.name} is not usable: {e}")
                 continue
@@ -289,6 +318,9 @@ def review(project, name, key, stem, source, mesh_file, renders, sheet, full, fr
             within[view] = round(alike, 3)
         said += [f"- {view}: {w}" for w in words] or [f"- {view}: no difference worth a correction"]
         said += [f"- {view}, inside (check on the picture): {w}" for w in folds]
+        if tints:
+            colours[view] = round(tints[0], 3)
+            said += [f"- {view}, colours (check on the picture): {w}" for w in tints[1]]
         ours = []
         if view in renders:
             with Image.open(renders[view]) as im:
@@ -297,7 +329,8 @@ def review(project, name, key, stem, source, mesh_file, renders, sheet, full, fr
                 paper.paste(im, mask=im)
                 ours = [cell(paper, f"model, {view}")]
         rows.append([cell(shown, f"reference, {view}"), *ours, cell(drawn, f"outlines: {match:.1%} the same"),
-                     cell(lined, "lines inside" + (f": {alike:.0%} alike" if alike is not None else ""))])
+                     cell(lined, "lines inside" + (f": {alike:.0%} alike" if alike is not None else "")),
+                     *([cell(tints[2], f"colours: {tints[0]:.0%} alike")] if tints else [])])
     if not rows:
         return lines
     board = Image.new("RGB", (max(map(len, rows)) * CELL, len(rows) * CELL), (255, 255, 255))
@@ -308,17 +341,19 @@ def review(project, name, key, stem, source, mesh_file, renders, sheet, full, fr
     many = len(tries.all)
     before = verdict(tries.all)[0]
     if matches:
-        n = tries.add(source, matches, bad, within)
+        n = tries.add(source, matches, bad, within, colours)
     else:
         n = many + 1
     picture = project.work / f"{key}.compare.png"
     board.save(picture)
     shutil.copyfile(picture, project.work / f"{key}.compare.try{n}.png")
 
-    def told(outlines, folds):
-        return ", ".join(f"{v} {m:.1%}" + (f" (inside {folds[v]:.1%})" if v in folds else "") for v, m in outlines.items())
-    text = told(matches, within)
-    was = told(tries.all[before]["scores"], tries.all[before]["inside"]) if before is not None and before != n - 1 else ""
+    def told(outlines, folds, tints):
+        def more(v):
+            return ", ".join(f"{name} {of[v]:.1%}" for name, of in (("inside", folds), ("colours", tints)) if v in of)
+        return ", ".join(f"{v} {m:.1%}" + (f" ({more(v)})" if more(v) else "") for v, m in outlines.items())
+    text = told(matches, within, colours)
+    was = told(tries.all[before]["scores"], tries.all[before]["inside"], tries.all[before].get("colours") or {}) if before is not None and before != n - 1 else ""
     brief = project.work / f"{key}.review.md"
     brief.write_text(BRIEF.format(key=key, n=n, board=picture, sheet=sheet, photos="\n".join(photos) + ("\n" if photos else ""),
                                   stage="the textures are judged too." if full else "this is the bare shape, ignore colours.",
