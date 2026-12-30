@@ -218,7 +218,7 @@ def roaming(g, said, clips):
 
 
 def written(said, model, skel, clips):
-    """The .ag of what a recipe asks. said: ("play", clip) or ("toggle", parameter, clip when it turns true, clip when it turns false),
+    """The .ag of what a recipe asks. said: ("play", clip) or ("toggle", parameter, clip when it turns true, clip when it turns false, seconds of the blend (.15)),
     or ("gestures", [(parameter, clip)]) over the graph of the human,
     or ("beast", [(clip, speed in metres per second)], clip of `b_attack` or None, of `b_dead` or None, of `b_dead_run` or None);
     or ("held", {movement of the recipe's own: its parameter}): what a hand holds, in the first person;
@@ -255,10 +255,10 @@ def written(said, model, skel, clips):
         return g.text(own, machine, layer, g.node("LayerBlendNode", 170, 0, Base=g.out(own), Layers=[g.out(layer, "Layer")], OnlySampleBaseRootMotion=True))
     if said[0] == "held":
         return in_hands(g, said[1], clips)
-    _, name, on, off = said
+    _, name, on, off, fade = (*said, .15)[:5]
     asked = g.boolean(name)
     states = [g.state("Rest", g.holds(clips[off][0], 1), 0, 0), g.state("On", g.plays(clips[on][0]), 340, 0), g.state("Off", g.plays(clips[off][0]), 340, 240)]
-    return g.text(g.machine(states, [g.when("Rest", "On", asked), g.when("On", "Off", asked, False), g.when("Off", "On", asked)]))
+    return g.text(g.machine(states, [g.when("Rest", "On", asked, seconds=fade), g.when("On", "Off", asked, False, fade), g.when("Off", "On", asked, seconds=fade)]))
 
 
 def in_hands(g, actions, clips):

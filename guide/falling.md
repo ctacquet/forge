@@ -12,8 +12,8 @@ for a in apples:
 - `on`: what stands still and holds them (a bowl, a shelf, a table), with its hollows. `floor` is the height of the ground, 0; `floor=None`: no ground.
 - What falls counts as if wrapped tight: a hollow cup is closed, and a ring too. Up to 200 solids. They must not touch at the start: leave a millimetre, or they burst apart.
 - One that differs: `ball.throw(speed=(4, 0, 1), spin=(0, 90, 0), mass=130)`, in metres and degrees per second, in kg. `apple.throw(carries=stem)`: the stem goes with its apple and hits nothing.
-- The same recipe always gives the same fall. To get another one, move something a little.
-- `after 12 s something still moves`: more `friction`, less speed, or more `seconds=`. Rolling dies out by itself towards the end of `seconds`: fewer makes a shorter fall.
+- A fall is worked out once and kept in `.forge/falls`: `make` shows what `look` showed. Another computer, or that folder deleted, may give a slightly different one, so give what has fallen a `SIZE` only when a bowl or a box holds it; else `SIZE = None`. To get another fall, move something a little.
+- `seconds=` (12) is about how long it may last: rolling dies out towards its end, and fewer makes a shorter fall. `something still moves`: more `friction` or less speed.
 - A bowl or a basket is slower to work out (10 to 30 s) than a bare floor. Round the edges of what falls after the drop, not before: a hundred plain boxes take a few seconds.
 
 ## Played in the game

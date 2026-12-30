@@ -4,6 +4,7 @@ import bpy
 import numpy as np
 
 EDGE = .4                       # less solid than this, there is a hole: as the game cuts it (templates/cut.vmat)
+FINE = .45                      # with less than this share of the picture filled, wire or net: far away the game would close its holes, so it draws it half seen instead
 OWN = "own"                     # the texture places that a recipe gives: plane, sheet, mesh
 
 
@@ -28,7 +29,7 @@ def load(path, tile):
     a = values(image)
     solid = a[..., 3] >= EDGE if image.channels == 4 else np.ones(a.shape[:2], bool)
     mean = a[solid][:, :3].mean(0) if solid.any() else np.full(3, .5)
-    return dict(image=image, tile=tile, holes=not solid.all(), mean="".join(f"{round(255 * float(v)):02x}" for v in np.resize(mean, 3)))
+    return dict(image=image, tile=tile, holes=not solid.all(), share=float(solid.mean()), mean="".join(f"{round(255 * float(v)):02x}" for v in np.resize(mean, 3)))
 
 
 def tone(tree, photo, place):

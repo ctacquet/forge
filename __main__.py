@@ -132,7 +132,7 @@ def build(project, name, full, assets, fresh=False, draw=False, page=False):
     with tempfile.TemporaryDirectory() as views:
         job = dict(source=str(source), key=key, folder=folder, material=str(project.material), full=full, assets=str(assets), views=views,
                    values=values, how={k: v for k, v in how.items() if k in PASSED}, seed=seed, metal=project.metal, game=project.game, flats=flats,
-                   draw=str(project.work / f"{key}.svg") if draw else None)
+                   draw=str(project.work / f"{key}.svg") if draw else None, falls=str(project.work / "falls"))
         run = subprocess.run([*blender(), str(HERE / "build.py"), "--", json.dumps(job)],
                              capture_output=True, text=True, encoding="utf-8", errors="replace",
                              env=dict(os.environ, OPENBLAS_NUM_THREADS="1"))      # a fall solves thousands of small systems: sharing each between cores only slows it down

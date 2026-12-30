@@ -793,6 +793,8 @@ def write(ob, kit, key, assets, folder, surface, material, links=None, wears=Non
         files[f"{key}_glass.vmat"] = Template((TEMPLATES / "glass.vmat").read_text(encoding="utf-8")).substitute(said)
     if CUT in made:
         wire = Template((TEMPLATES / "cut.vmat").read_text(encoding="utf-8")).substitute(said)
+        if all(p["photo"] and p["photo"]["share"] < photo.FINE for p in kit.parts if p["holes"]):       # wire: see-through at any distance, but without a shadow
+            wire = wire.replace("F_ALPHA_TEST", "F_TRANSLUCENT")
         files[f"{key}_cut.vmat"] = wire if kit.metal else wire.replace('\t"F_METALNESS_TEXTURE"\t\t"1"\n', "").replace(f"{folder}/{key}_metal.png", "[0.000 0.000 0.000 0.000]")
     models = [f"{key}.vmdl", *([f"{key}_v.vmdl"] if kit.hand else [])]
     if brightest(kit):

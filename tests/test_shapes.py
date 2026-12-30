@@ -5,6 +5,7 @@ import re
 import sys
 import tempfile
 import unittest
+import unittest.mock as mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -634,6 +635,33 @@ def run():
                 f.drop(f.box(.1, .1, .1), floor=None, seconds=1)
             with self.assertRaisesRegex(K.RecipeError, "200 at most"):
                 f.drop([f.box(.1, .1, .1)] * 201)
+
+        def test_drop_kept(self):
+            """A fall worked out once is read again, until something in it changes; and a ball that rolls on ends by stopping."""
+            import tumble
+            f = self.f
+            f.falls = str(Path(self.folder.name) / "falls")
+            first, = f.drop(f.box(.1, .1, .1, at=(0, 0, .5)))
+            with mock.patch.object(tumble, "fall", side_effect=AssertionError("worked out again")):
+                again, = f.drop(f.box(.1, .1, .1, at=(0, 0, .5)))
+                self.near(first.box()[0], again.box()[0], 1e-9)
+                self.assertRaises(AssertionError, f.drop, f.box(.1, .1, .1, at=(0, 0, .6)))
+            ball = f.lathe([(.16 * math.sin(math.pi * i / 10), .16 - .16 * math.cos(math.pi * i / 10)) for i in range(11)], 20)
+            f.drop(ball.throw(speed=(6, 0, 0), mass=130), seconds=2)
+            self.assertLess(ball.box()[0][2], .01)
+
+        def test_wire_is_blended(self):
+            """A picture mostly made of holes stays see-through far away: the game blends it instead of cutting it."""
+            f, out = self.f, Path(self.folder.name)
+            self.painted("wire", [[(1, 1, 1, 1), (1, 1, 1, 0)], [(1, 1, 1, 0), (1, 1, 1, 0)]])
+            f.part(f.plane(1, 1, at=(0, 0, .5)), "steel", photo="wire.png")
+            ob, _ = pack.assemble(f, "k", .01, False)
+            pack.unwrap(ob, 128, f)
+            (out / "p/k").mkdir(parents=True)
+            pack.write(ob, f, "k", out, "p/k", "metal", ROOT / "templates" / "complex.vmat")
+            text = (out / "p/k/k_cut.vmat").read_text()
+            self.assertIn('"F_TRANSLUCENT"', text)
+            self.assertNotIn("F_ALPHA_TEST", text)
 
         def test_drop_played(self):
             """The fall as a movement of the game: whole at first, and at its end where the still one lies."""

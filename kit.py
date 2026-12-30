@@ -480,6 +480,7 @@ class Kit:
     def __init__(self, seed=0, folder=".", game=None):
         self.hairs, self.fringe, self.lights, self.leaves, self.joints = [], None, [], None, []
         self.parts, self.hulls, self.marks, self.random, self.folder = [], [], [], random.Random(seed), folder
+        self.falls = None            # the folder where `drop` keeps what it worked out
         self.rig, self.hull_bones, self.game, self.wearer, self.hand = rig.Rig(), [], game, None, None
 
     # ---- flat shapes, for `outline` and `sweep`; their gestures are in sketch.py
@@ -980,7 +981,7 @@ class Kit:
 
     def drop(self, *solids, on=(), clip=None, bounce=.2, friction=.6, density=1000.0, floor=0.0, gravity=9.81, seconds=12.0, parameter=None):
         """Lets solids fall, hit, bounce, stack and roll, from where they were put (up to 200, apart from each other). on: the solids that stand still and hold them, a bowl
-        or a shelf; floor: the height of the ground, None without one. bounce, friction: 0 to 1; density: kg per cubic metre; `throw` on a solid makes it different.
+        or a shelf; floor: the height of the ground, None without one. bounce, friction: 0 to 1; density: kg per cubic metre; seconds: about how long it may last; `throw` on a solid makes it different.
         A solid falls as if it were wrapped tight: a hollow one is closed. They come back in the same order, lying where they ended.
         clip="fall": they stay where they are and the game plays the fall. It comes back as [(solid, bone), ...]: give each its `part` and its `hull` with that bone.
         The clip starts when the parameter b_fall turns true, and all is whole again when it turns false; parameter= gives another name."""
@@ -993,7 +994,7 @@ class Kit:
                 raise RecipeError(f"drop: {s.name} is a scan, and would lose its textures by moving: give clip=, or place it by hand")
         how = dict(speed=(0, 0, 0), spin=(0, 0, 0), bounce=bounce, friction=friction, density=density, mass=None)
         try:
-            made = tumble.fall([dict(how, **{k: v for k, v in (s.ways or {}).items() if k != "carries"}, me=s.me) for s in solids], [(s.me, friction, bounce) for s in on], floor, gravity, seconds)
+            made = tumble.kept(self.falls, [dict(how, **{k: v for k, v in (s.ways or {}).items() if k != "carries"}, me=s.me) for s in solids], [(s.me, friction, bounce) for s in on], floor, gravity, seconds)
         except tumble.TumbleError as e:
             raise RecipeError(f"drop: {e}") from None
         if not clip:
@@ -1008,7 +1009,7 @@ class Kit:
         self.rig.clip(clip, long, moves, ease="linear")
         self.rig.clip(f"{clip}_undo", .1, {names[0]: [(0, (0, 0, 0)), (.1, (0, 0, 0))]})
         if not self.rig.graph:
-            self.toggle(parameter or f"b_{clip}", on=clip, off=f"{clip}_undo")
+            self.toggle(parameter or f"b_{clip}", on=clip, off=f"{clip}_undo", seconds=.02)          # a longer blend would hurry its start
         return list(zip(solids, names))
 
     def plant(self, height, width, kind="tree", leaf=None, colour="4a6a2a", tip="8a9a45", bark="5d4f40", trunk=None, size=None, count=None, droop=None, seed=1, moss=0.0, wind=1.0, at=(0, 0, 0)):
@@ -1202,10 +1203,10 @@ class Kit:
         self._plays(clip)
         self.rig.graph = ("play", clip)
 
-    def toggle(self, parameter, on, off):
-        """The graph: rests at the end of `off`; plays `on` when the parameter turns true, `off` when it turns false again."""
+    def toggle(self, parameter, on, off, seconds=.15):
+        """The graph: rests at the end of `off`; plays `on` when the parameter turns true, `off` when it turns false again. seconds: the blend from one to the other."""
         self._plays(on, off)
-        self.rig.graph = ("toggle", parameter, on, off)
+        self.rig.graph = ("toggle", parameter, on, off, seconds)
 
     def quadruped(self, hips, chest, neck, head, nose, tail, hind, front):
         """The bones of a four-legged animal, from its joints: beast.py. Its movements: idle, walk, run, gait, attack, death (after its parts:

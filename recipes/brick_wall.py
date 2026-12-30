@@ -3,7 +3,7 @@ SIZE = (1.41, 1.52, .72)
 TRIS = 9000
 SURFACE = "default"
 DENSITY = 500
-VARIANTS = {"rubble": dict(standing=False, SIZE=(2.58, 1.58, .72))}
+VARIANTS = {"rubble": dict(standing=False, SIZE=None)}      # where the bricks end is not known to the millimetre
 
 BRICK = (.105, .215, .065)
 ROWS = 11

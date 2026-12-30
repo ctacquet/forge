@@ -2,7 +2,9 @@
 
 Each solid that falls is the convex hull of its points; what stands still keeps its true shape, so a bowl holds things. Inside, everything is brought to
 about one metre, where Bullet is at its best: a coin and a wall fall equally well."""
+import hashlib
 import math
+from pathlib import Path
 
 import bmesh
 import bpy
@@ -101,6 +103,27 @@ def pushed(ob, at, speed, spin):
                     k.interpolation = "CONSTANT" if "kinematic" in c.data_path else "LINEAR"
 
 
+def kept(folder, moving, standing, *more):
+    """`fall`, worked out once: the same solids then fall the same way each time, in `make` as in `look`. Bullet may choose otherwise from one time to the next."""
+    if not folder:
+        return fall(moving, standing, *more)
+    h = hashlib.sha256(Path(__file__).read_bytes() + repr(more).encode())
+    for me, *how in [(m["me"], sorted((k, str(v)) for k, v in m.items() if k != "me")) for m in moving] + [tuple(s) for s in standing]:
+        v, t = numbers(me)
+        h.update(repr(how).encode() + v.round(6).tobytes() + t.tobytes())
+    file = Path(folder) / f"{h.hexdigest()[:24]}.npz"
+    try:
+        with np.load(file) as z:
+            return list(zip(z["at"], z["places"], z["turns"], strict=True))
+    except (OSError, ValueError, KeyError, EOFError):
+        pass
+    made = fall(moving, standing, *more)
+    file.parent.mkdir(parents=True, exist_ok=True)
+    at, places, turns = (np.array(x) for x in zip(*made))
+    np.savez_compressed(file, at=at, places=places, turns=turns)
+    return made
+
+
 def fall(moving, standing, floor=0.0, gravity=9.81, seconds=12.0):
     """moving: [dict(me, speed (metres per second), spin (degrees per second), friction, bounce, density or mass)]; standing: [(mesh, friction, bounce)];
     floor: the height of the ground, or None. Returns [(middle of its mass at the start, places (frames, 3), turns (frames, 4) as w x y z)] of each, RATE frames
@@ -129,12 +152,13 @@ def fall(moving, standing, floor=0.0, gravity=9.81, seconds=12.0):
 
 def worked(scene, moving, shapes, standing, floor, gravity, seconds, k):
     last = LEAD + max(2, round(seconds * RATE))
-    scene.render.fps, scene.frame_start, scene.frame_end = RATE, 1, last
+    end = LEAD + 2 * (last - LEAD)                            # as long again, more and more tired, for what rolls on
+    scene.render.fps, scene.frame_start, scene.frame_end = RATE, 1, end
     scene.use_gravity, scene.gravity = True, (0, 0, -gravity * k)
     bpy.ops.rigidbody.world_add()
     world = scene.rigidbody_world
     world.substeps_per_frame, world.solver_iterations = STEPS, 40
-    world.point_cache.frame_start, world.point_cache.frame_end = 1, last
+    world.point_cache.frame_start, world.point_cache.frame_end = 1, end
     bodies, heavy = [], []
     for i, (m, (v, t)) in enumerate(zip(moving, shapes)):
         at, volume = middle(v, t)
@@ -157,11 +181,12 @@ def worked(scene, moving, shapes, standing, floor, gravity, seconds, k):
         ground.location, ground.rigid_body.collision_shape = (0, 0, floor * k - 10), "BOX"      # not a mesh: a box that lands flat on two triangles would tip over
     places, turns, calm = [], [], 0
     tires = LEAD + round(TIRES * (last - LEAD))
-    for f in range(1, last + 1):
+    for f in range(1, end + 1):
         if f > tires and f % 5 == 0:                         # what still rolls or trembles gets tired, little by little
             more = min(1, (f - tires) / (.5 * (last - tires)))
+            late = max(0, (f - last) / (end - last))
             for ob, _ in bodies:
-                ob.rigid_body.linear_damping, ob.rigid_body.angular_damping = SLOWS[0] + (.6 - SLOWS[0]) * more, SLOWS[1] + (.98 - SLOWS[1]) * more
+                ob.rigid_body.linear_damping, ob.rigid_body.angular_damping = SLOWS[0] + (.6 - SLOWS[0]) * more + .39 * late, SLOWS[1] + (.98 - SLOWS[1]) * more
         scene.frame_set(f)
         if f < LEAD:
             continue
@@ -177,7 +202,7 @@ def worked(scene, moving, shapes, standing, floor, gravity, seconds, k):
     if calm < CALM and (gone > NEARLY * STILL[0] or spun > NEARLY * STILL[1]):
         moved = np.linalg.norm(np.subtract(places[-1], places[-2]), axis=1)
         i = int(moved.argmax())
-        raise TumbleError(f"after {seconds:g} s something still moves, near ({', '.join(f'{v:.2f}' for v in places[-1][i])}): "
+        raise TumbleError(f"after {2 * seconds:g} s something still moves, near ({', '.join(f'{v:.2f}' for v in places[-1][i])}): "
                           + ("it fell past everything, give a floor or something under it" if floor is None else "more friction, less speed, or more seconds="))
     places, turns = np.array(places), np.array(turns)
     return [(at, places[:, i], turns[:, i]) for i, (_, at) in enumerate(bodies)]

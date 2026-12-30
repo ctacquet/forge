@@ -51,12 +51,13 @@ def painted(ob, kit, pixels):
     return [(m["name"], *marks.landing(ob, m, names), m["tall"] * density) for m in kit.marks]
 
 
-def build(source, key, folder, material, full, assets, views, values, how, seed, metal, flats, game=None, draw=None):
+def build(source, key, folder, material, full, assets, views, values, how, seed, metal, flats, game=None, draw=None, falls=None):
     """values: what a variant gives to `make`; how: the settings of the recipe (SIZE, DENSITY...); flats: the views to compare;
-    draw: where to write the drawing."""
+    draw: where to write the drawing; falls: where to keep what `drop` works out."""
     t = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     k = K.Kit(1 + seed, Path(source).parent / "ref", game)
+    k.falls = falls
     try:
         load(source).make(k, **values)
         said, triangles = solids(k)
