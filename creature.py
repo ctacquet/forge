@@ -15,6 +15,8 @@ SIDES = (("l", 1), ("r", -1))
 STILL = (0.0, 0.0, 0.0)
 ONE = np.eye(3)
 WAYS = (("", 0), ("_back", 180), ("_left", 90), ("_right", -90), ("_front_left", 45), ("_front_right", -45), ("_back_left", 135), ("_back_right", -135))      # what a clip is called after, and where it goes, in degrees to the left
+LATE = .025                     # seconds between a part and the one that carries it, in a movement of its own
+DRAG = .5                       # how far behind its shoulder an elbow swings, in radians of the cycle
 TOES = 1.4                      # going sideways on two legs, how much more than the hips the feet turn
 STOP = math.radians(168)        # no joint folds further
 
@@ -199,6 +201,7 @@ class Creature:
                 ends.append(f"{name}_{n}" + (f"_{side}" if side else ""))
                 self.rig.bone(ends[-1], np.array(at, float) * (1, k, 1), self.named(bone, side), other, self.machine)
             self.pistons.append(tuple(ends))
+            self.rig.kin.update((self.rig.index(e), self.rig.index(self.named(b, side))) for e in ends for b in (foot[0], head[0]))
 
     # ---- its shape
     def sides(self, solids, bone, both=False):
@@ -241,7 +244,8 @@ class Creature:
     # ---- a pose
     def stand(self, body, feet=None, arms=None):
         """The whole pose. body: {bone: degrees, or (degrees, metres)}; feet: {leg: (ahead, left, up, degrees of the foot, heel up above 0, degrees to the left)};
-        arms: {arm: ("to", place, way of the hand or None)} with a place that moves along with what carries the arm, or ("swing", degrees, how much it folds)}."""
+        arms: {arm: ("to", place, way of the hand or None)} with a place that moves along with what carries the arm, or ("swing", degrees, how much it folds),
+        or ("swing", degrees, (how much it folds, degrees of the hand))}."""
         feet, arms = feet or {}, arms or {}
         said = {b: v if isinstance(v, tuple) and np.ndim(v[0]) else (v, STILL) for b, v in body.items()}
         places, turns = self.rig.world(Said(said))
@@ -264,7 +268,9 @@ class Creature:
                 said[leg.bones[-1]] = (whole.T @ flat, STILL)
         for arm in self.arms:
             how, what, more = arms.get(arm.key, ("swing", STILL, 1.0))
+            wrist = 0.0
             if how == "swing":
+                more, wrist = more if isinstance(more, tuple) else (more, 0.0)
                 first, joints = rig.turned(what), arm.chain.joints(min(more, arm.chain.most))
             else:
                 first, joints, missing = arm.chain.aim(np.array(what, float) - arm.top)
@@ -273,6 +279,8 @@ class Creature:
                                        f"it does {np.linalg.norm(arm.chain.end(arm.chain.most)):.2f} to {np.linalg.norm(arm.chain.end(0)):.2f}")
             for bone, turn in zip(arm.bones, [first, *joints]):
                 said[bone] = (turn, STILL)
+            if wrist and arm.held:
+                said[arm.bones[-1]] = (rig.turned((0, wrist, 0)), STILL)
             if how == "to" and arm.held and more is not None:
                 whole = first
                 for j in joints:
@@ -361,7 +369,7 @@ class Creature:
         two = n == 2
         lands, down = self.rhythm(quick) if n else ({}, .5)
         if abs(way) > 90:                                # backwards: the opposite way, the other way round in time; each foot still lands when it does going ahead
-            before = self.gait_pose(speed, way - math.copysign(180, way), reach, quick, lift, dip, 0 if lean is None else lean, swing, {k: -v % 1 for k, v in lands.items()}, down)
+            before = self.gait_pose(speed, way - math.copysign(180, way), reach, quick, lift, dip, 0 if lean is None else lean, swing, {k: -v % 1 for k, v in lands.items()}, down, -1)
             return self.loop(name, before[1], lambda t: before[0]((down - t) % 1), speed, way)
         pose, seconds = self.gait_pose(speed, way, reach, quick, lift, dip, lean, swing, lands, down)
         return self.loop(name, seconds, pose, speed, way)
@@ -371,8 +379,8 @@ class Creature:
         a = math.radians(way)
         self.goes[name] = (speed * math.cos(a), speed * math.sin(a))
 
-    def gait_pose(self, speed, way, reach, quick, lift, dip, lean, swing, lands, down):
-        """(the pose at a time from 0 to 1, seconds of a cycle)."""
+    def gait_pose(self, speed, way, reach, quick, lift, dip, lean, swing, lands, down, after=1):
+        """(the pose at a time from 0 to 1, seconds of a cycle). after: -1 when it will be played the other way round in time."""
         n, tall = len(self.legs), self.tall
         two, side = n == 2, abs(math.sin(math.radians(way))) > 1e-6
         soft = .6 if self.machine else 1.0
@@ -403,7 +411,7 @@ class Creature:
         if two and side:
             across = math.radians(way - yaw)
             half = min(wide, .3 * long)
-            room = max(0.0, long * abs(math.sin(across)) + 2 * half * abs(math.cos(across)) + .1 * half - 2 * wide * math.cos(math.radians(way - turn))) / 2
+            room = max(0.0, long * abs(math.sin(across)) + 2 * half * abs(math.cos(across)) + .1 * half - 2 * wide * math.cos(math.radians(way - turn))) / 2 + (.05 * tall * abs(left) if quick else 0)
 
         def foot(leg, t):
             """(ahead, left, up, tilt, yaw) of a foot at t of its own cycle."""
@@ -448,7 +456,10 @@ class Creature:
                 bend = 1.0 if not len(a.chain.bend) else (max(1.0, math.radians(80) / a.chain.bend.max()) if quick and two else 1.12)
                 s = a.swing * swing * math.cos(w) * a.hand * (1 if two else .25)
                 along = ahead if abs(ahead) > 1e-6 else .4      # straight to the side the cosine is not quite 0, and the arms still swing a little
-                arms[a.key] = ("swing", (0, s * along - (10 if quick and two else 0) * a.swing, 0), 1 + a.swing * (bend - 1) - .12 * a.swing * math.cos(w) * a.hand * bend)
+                # the elbow comes after the shoulder, and the hand after the elbow: an arm that turns in one piece is a plank
+                drag = after * DRAG * soft
+                hand = -.35 * soft * a.swing * swing * math.sin(w - drag) * a.hand * (1 if two else .25) * along * after
+                arms[a.key] = ("swing", (a.hand * a.swing * (12 * abs(left) + 7 * quick) * two, s * along - (10 if quick and two else 0) * a.swing, 0), (1 + a.swing * (bend - 1) - .12 * a.swing * math.cos(w - drag) * a.hand * bend, hand))
             return self.stand({**body, **self.waves(t, 1.0, 12 if quick else 0)}, {g.key: foot(g, (t - lands[g.key]) % 1) for g in self.legs}, arms)
 
         def missing(low):
@@ -489,15 +500,17 @@ class Creature:
         def pose(t):
             w = WAVE * t
             feet = {g.key: (.06 * tall * g.hand * (len(self.legs) == 2), 0, tall * (.16 + .02 * math.sin(w + g.hand)), 18 if g.held else 0, 0) for g in self.legs}
-            arms = {a.key: ("swing", (-28 * a.swing * a.hand, -14 * a.swing + 4 * a.swing * math.sin(w), 0), 1.3 if a.swing else 1) for a in self.arms}
+            arms = {a.key: ("swing", (28 * a.swing * a.hand, -14 * a.swing + 4 * a.swing * math.sin(w), 0), 1.3 if a.swing else 1) for a in self.arms}
             return self.stand({"body": (0, 4, 0), **self.has(chest=(0, 5, 0), head=(0, 4, 0)), **self.waves(t, 1.6)}, feet, arms)
         self.add(name, .8, pose, True)
 
-    def act(self, name, seconds, keys, whole=None, ease="smooth"):
+    def act(self, name, seconds, keys, whole=None, hit=None, late=1.0):
         """A movement of its own, played once by `b_name`. keys: [(second, {what: value})], and what a key does not say is at rest there:
         a bone: degrees about (x, y, z), or (degrees, metres); an arm, arm_r: the place of its wrist, in metres, on the model at rest: it moves along with
         what carries the arm; arm_r_point: the way its hand looks, (1, 0, 0) is ahead; a leg, leg_l: (ahead, left, up), or with the degrees of the foot.
-        Without a side (arm, leg), both do it, as in a mirror. whole: the legs stop for it (yes when it moves the body or a leg); else it plays over the walk."""
+        Without a side (arm, leg), both do it, as in a mirror. whole: the legs stop for it (yes when it moves the body or a leg); else it plays over the walk.
+        It goes through its keys without stopping, except where two in a row say the same. hit: the second, or seconds, of the key where a blow lands: it gets there
+        at full speed. late: how much the chest, the head and the hands come after what carries them; 0: all at once."""
         limbs = {g.key: g for g in (*self.legs, *self.arms)}
         pairs = {g.name for g in limbs.values() if g.side}
 
@@ -537,15 +550,24 @@ class Creature:
             return (g.sole - g.last if g.held else np.array([1.0, 0, 0])) if what.endswith("_point") else g.last if g.held else g.sole
         keys = [(t, {w: k.get(w, rest(w)) for w in known}) for t, k in keys]
 
+        hits = rig.struck(name, hit, keys)
+        still = (0.0, seconds, *hits)
+        shapes = {w: np.shape(keys[0][1][w]) for w in known}
+        tracks = {w: [(t, np.ravel(k[w])) for t, k in keys] for w in known}
+
+        def far(what):
+            """How many parts of its own are between it and the body: each comes a little after the one before."""
+            if what.endswith("_point"):
+                return 2
+            n, i = 0, self.rig.names.index(what) if what in self.loose else 0
+            while i > 0:
+                n, i = n + (self.rig.names[i] in self.loose), self.rig.up[i]
+            return max(0, n - 1)
+        slow = {w: LATE * late * (.5 if self.machine else 1) * far(w) for w in known}
+
         def pose(t):
             s = t * seconds
-            for (a, was), (b, then) in zip(keys, keys[1:] or keys):
-                if s <= b or (b, then) == keys[-1]:
-                    k = min(1.0, max(0.0, (s - a) / max(b - a, 1e-9)))
-                    if ease == "smooth":
-                        k = k * k * (3 - 2 * k)
-                    now = {w: was[w] + (then[w] - was[w]) * k for w in known}
-                    break
+            now = {w: rig.glide(track, rig.behind(s, slow[w], still), hits).reshape(shapes[w]) for w, track in tracks.items()}
             body, feet, arms = {}, {}, {}
             for w, v in now.items():
                 g = limbs.get(w)
@@ -561,6 +583,7 @@ class Creature:
             pose(t / seconds)
         self.short = 0.0
         self.add(name, seconds, pose)
+        self.rig.clips[name].hits = hits
         moved = {w for w in known if not w.endswith("_point")}
         if whole is None:
             whole = "body" in moved or any(limbs.get(w) in self.legs for w in moved)
@@ -581,7 +604,7 @@ class Creature:
         if arm:
             out = np.linalg.norm(arm.chain.end(0))
             keys = [(0, {}), (1, {})]
-            for t, yaw, at, way in ((.34, 26, (-.30, .10, -.42), (.8, 0, .3)), (.48, -34, (.93, -.12, .02), (1, 0, 0)), (.60, -30, (.88, -.12, -.04), (1, 0, 0))):
+            for t, yaw, at, way in ((.34, 26, (-.10, .14, -.40), (.8, 0, .3)), (.48, -34, (.93, -.12, .02), (1, 0, 0)), (.60, -30, (.88, -.12, -.04), (1, 0, 0))):
                 yaw *= arm.hand                          # the shoulder that strikes goes back, then ahead; the fist goes straight
                 k = {arm.key: arm.top + spin(-.7 * yaw * ("chest" in self.rig.names)) @ (np.array(at) * (1, arm.hand, 1)) * out, **self.has(chest=(0, 4, yaw), head=(0, 0, -.8 * yaw))}
                 if arm.held:
@@ -591,7 +614,17 @@ class Creature:
             d = self.tall
             keys = [(0, {}), (.36, {"body": ((0, -8, 0), (-.14 * d, 0, -.10 * d)), **self.has(head=(0, 14, 0))}), (.50, {"body": ((0, 9, 0), (.24 * d, 0, -.02 * d)), **self.has(head=(0, -16, 0))}),
                     (.64, {"body": ((0, 6, 0), (.20 * d, 0, -.03 * d)), **self.has(head=(0, -10, 0))}), (1, {})]
-        self.act(name, seconds, [(t * seconds, k) for t, k in keys])
+        self.act(name, seconds, [(t * seconds, k) for t, k in keys], hit=(.48 if arm else .50) * seconds)
+
+    def hurt(self, name="hurt", seconds=.5):
+        """Flinches when it is hit: its chest and its head are thrown back at once, and come back slowly. Over the walk when it has a chest or a head."""
+        d, top = self.tall, self.has(chest=(0, -13, 7), neck=(0, -5, 0), head=(0, -9, -6))
+        after = self.has(chest=(0, 4, -2), neck=(0, 3, 0), head=(0, 7, 2))
+        if "chest" not in top:                          # the head says it alone
+            top, after = ({b: tuple(2 * v for v in turn) for b, turn in said.items()} for said in (top, after))
+        if not top:
+            top, after = {"body": ((0, -7, 0), (-.05 * d, 0, -.03 * d))}, {"body": ((0, 2, 0), (.01 * d, 0, -.02 * d))}
+        self.act(name, seconds, [(0, {}), (.14 * seconds, top), (.55 * seconds, after), (seconds, {})], hit=.14 * seconds)
 
     # ---- its end
     def solid(self):
@@ -693,7 +726,7 @@ class Creature:
         return max(.3, 2 * max(tops) + .1 * top), top * 1.05
 
     def moves(self, walk=None, run=None, ways=8):
-        """All the ready-made ones: idle, walk, run (metres per second), jump, attack, death, then play."""
+        """All the ready-made ones: idle, walk, run (metres per second), jump, attack, hurt, death, then play."""
         self.idle()
         self.walk(walk, ways)
         self.run(run, ways)
@@ -701,5 +734,7 @@ class Creature:
             self.jump()
         if "attack" not in self.said:
             self.attack()
+        if "hurt" not in self.said:
+            self.hurt()
         self.death()
         self.play()

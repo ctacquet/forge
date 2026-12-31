@@ -128,10 +128,13 @@ def make(f, colour="50543f", dark="3d4032"):
     for i in range(5):
         button(.0085, .006, 0, 1.375 - i * .108, .002)
 
-    up = dict(right=(.22, -.36, 1.62), right_elbow=(-.2, -1, -.5), right_fingers=(0, 0, 1), right_palm=(1, 0, 0), right_fist=.05)
+    up = dict(right=(.22, -.36, 1.62), right_elbow=(-.2, -1, -.5), right_fingers=(0, 0, 1), right_palm=(1, 0, 0), right_hand="open")
     left, right = ({**up, "right": (.20, y, 1.64), "right_fingers": (0, k, 1)} for y, k in ((-.28, .35), (-.44, -.35)))
     b.gesture("wave", 2.4, [(0, {}), (.45, left), (.75, right), (1.05, left), (1.35, right), (1.65, left), (2.3, {})])
-    brow = dict(right=(.055, -.25, 1.585), right_elbow=(-.1, -1, -.35), right_fingers=(.05, .82, .57), right_palm=(.3, .45, -.8), right_fist=0)
-    b.gesture("salute", 2.2, [(0, {}), (.4, brow), (1.6, brow), (2.1, {})])
-    far = dict(right=(.45, -.16, 1.40), right_elbow=(-.1, -.6, -1), right_fingers=(1, .1, .22), right_palm=(0, .35, -1), right_fist=.95, right_index=-.2, head=(0, 0, 8))
+    brow = dict(right=(.055, -.25, 1.585), right_elbow=(-.1, -1, -.35), right_fingers=(.05, .82, .57), right_palm=(.3, .45, -.8), right_hand="open")
+    way = dict(right=(.24, -.36, 1.22), right_elbow=(-.4, -1, -.4), right_fingers=(.6, .3, .7), right_palm=(-.2, .9, -.3), right_hand="open")      # past its shoulder, in front
+    b.gesture("salute", 2.2, [(0, {}), (.2, way), (.42, brow), (1.55, brow), (1.8, way), (2.1, {})])
+    far = dict(right=(.45, -.16, 1.40), right_elbow=(-.1, -.6, -1), right_fingers=(1, .1, .22), right_palm=(0, .35, -1), right_hand="point", head=(0, 0, 8))
     b.gesture("point", 1.8, [(0, {}), (.4, far), (1.2, far), (1.75, {})])
+    good = dict(right=(.32, -.24, 1.30), right_elbow=(-.3, -.8, -1), right_fingers=(1, .35, .1), right_palm=(-.35, 1, 0), right_hand="thumbs_up", head=(0, 6, 0))
+    b.gesture("approve", 1.9, [(0, {}), (.4, good), (.6, {**good, "right": (.35, -.24, 1.27)}), (1.3, good), (1.9, {})])

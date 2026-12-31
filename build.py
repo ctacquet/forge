@@ -10,6 +10,7 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import clash  # noqa: E402
 import drawing  # noqa: E402
 import kit as K  # noqa: E402
 import looks  # noqa: E402
@@ -103,6 +104,8 @@ def build(source, key, folder, material, full, assets, views, values, how, seed,
         k.fringe = pack.shown_leaves(k, out, key), k.leaves
     pack.write(ob, k, key, assets, folder, how.get("SURFACE", "default"), material, links, how.get("WEARS"), cards)
     moves = k.rig.problems(pack.points(ob), links) if links else ([], [])
+    if k.rig and not k.hand and not k.wearer:
+        moves[1].extend(clash.found(k)[:6])
     if k.wearer:
         sheet.dressed(k)
     if k.hand:

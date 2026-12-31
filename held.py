@@ -80,29 +80,6 @@ class Movement(R.Clip):
         return self.says(t * self.seconds)
 
 
-def glide(keys, t):
-    """The value at t of [(time, vector)], without a stop at each key and without going past any of them."""
-    x = [k for k, _ in keys]
-    if t <= x[0] or len(x) == 1:
-        return np.array(keys[0][1], float)
-    if t >= x[-1]:
-        return np.array(keys[-1][1], float)
-    i = max(j for j in range(len(x) - 1) if x[j] <= t)
-    y = np.array([v for _, v in keys], float)
-    h = np.diff(x)
-    d = np.diff(y, axis=0) / h[:, None]
-
-    def slope(j):
-        if j in (0, len(x) - 1):
-            return np.zeros(y.shape[1])
-        a, b = d[j - 1], d[j]
-        w, v = 2 * h[j] + h[j - 1], h[j] + 2 * h[j - 1]
-        with np.errstate(divide="ignore", invalid="ignore"):
-            return np.where(a * b > 0, (w + v) / (w / a + v / b), 0)
-    k, m, n = (t - x[i]) / h[i], slope(i) * h[i], slope(i + 1) * h[i]
-    return (2 * k ** 3 - 3 * k ** 2 + 1) * y[i] + (k ** 3 - 2 * k ** 2 + k) * m + (3 * k ** 2 - 2 * k ** 3) * y[i + 1] + (k ** 3 - k ** 2) * n
-
-
 def axes(fingers, up):
     """A hand: its x along the fingers, its y from the little finger to the index."""
     return P.frame(fingers, up)
@@ -521,12 +498,12 @@ class Held:
                     raise R.RigError(f"{name}: a key knows no {what}: {', '.join(rest)}, parts")
 
         def says(t):
-            m = {k: glide(v, t) for k, v in tracks.items()}
+            m = {k: R.glide(v, t) for k, v in tracks.items()}
             m = {k: (float(v[0]) if len(rest[k]) == 1 else v) for k, v in m.items()}
             if base:
                 first = base(t)
                 m = {**first, **{k: first.get(k, 0) + v if k in ("move", "rot") else v for k, v in m.items()}}
-            return self.moment(**m, parts={b: (tuple(q[:3]), tuple(q[3:])) for b, q in ((b, glide(k, t)) for b, k in parts.items())})
+            return self.moment(**m, parts={b: (tuple(q[:3]), tuple(q[3:])) for b, q in ((b, R.glide(k, t)) for b, k in parts.items())})
         if name in self.view.clips:
             raise R.RigError(f"two movements are called {name}")
         self.view.clips[name] = Movement(name, seconds, says, loop)

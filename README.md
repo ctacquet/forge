@@ -238,7 +238,7 @@ Le corps reste celui de s&box, lu dans le jeu installé (trouvé tout seul par S
 
 - **`b = f.person()`**, en premier, puis **`f.cloth("torso", "arms", "legs", cuts=[...], gap=.012)`** : un vêtement taillé dans la peau de ces zones, décollé d'elle. Chaque coupe `(place, direction)` enlève ce qui est au-delà ; `b.across("arm_lower_L", "hand_L", .92)` donne celle d'une manche. Prendre aussi la zone voisine (ici `legs`) et couper droit, sinon l'ourlet suit la peau.
 - **`f.part(..., bone=b.bones, soft=.02)`** : la pièce suit le corps.
-- **`b.gesture("wave", 2.4, [(0, {}), (.5, dict(right=(.2, -.3, 1.64), right_fist=0)), ...])`** : des poses à des instants, la main va à une place en mètres, le coude se plie seul, `right_index=-.2` tend l'index d'un poing fermé. Joué sur le haut du corps par `b_wave`, pendant que les jambes marchent. `Parameters.Trigger("b_wave")` le joue une fois, `Set(..., true)` le répète.
+- **`b.gesture("wave", 2.4, [(0, {}), (.5, dict(right=(.2, -.3, 1.64), right_fist=0)), ...])`** : des poses à des instants, la main va à une place en mètres, le coude se plie seul, `right_hand="point"` donne sa forme à la main (`relaxed open fist point thumbs_up two three four ok pinch grip hook`). Joué sur le haut du corps par `b_wave`, pendant que les jambes marchent. `renderer.Animation.Parameters.Trigger("b_wave")` le joue une fois, `Set(..., true)` le répète.
 - Fichiers en plus : `.clothing`, `.prefab` (l'humain habillé) et `.ag` (ses gestes par-dessus son graphe).
 
 ## Un personnage au squelette libre
@@ -253,13 +253,14 @@ c.leg("leg", [(0, .14, .95), (.05, .16, .52), (-.05, .16, .12), (0, .16, 0)], to
 c.arm("arm", [(0, .28, 1.45), (-.04, .36, 1.15), (.06, .38, .88), (.08, .38, .72)])
 c.part(cuisse, "paint", "c98a1b", bone="leg_1")              # dite à gauche, faite des deux côtés
 c.act("greet", 2, [(0, {}), (.5, dict(arm_r=(.15, -.45, 1.75))), (2, {})])      # un geste à soi : la main va à cette place
-c.moves(walk=1.25, run=3.4)                                  # repos, marche et course dans huit directions, saut, coup, deux chutes
+c.moves(walk=1.25, run=3.4)                                  # repos, marche et course dans huit directions, saut, coup, sursaut, deux chutes
 ```
 
 - Autant de jambes et d'articulations que voulu, `wheel` pour une roue, `tail` pour une antenne ou une queue, `piston` pour un vérin qui suit ses deux bouts.
 - Les pieds sont posés d'abord, les jambes suivent : à la vitesse prévue, un pied posé ne glisse pas. Les chutes sont calculées avec le poids des pièces, sur un sol plat.
 - En plus des fichiers habituels : `<nom>_player.prefab`, un joueur prêt à poser. Le `PlayerController` de s&box le fait marcher, courir, sauter et regarder. Dans une scène Forge : `s.player(0, 0, body="robot")`.
-- Dans le jeu : `Parameters.Trigger( "b_attack" )`, `"b_greet"` ou tout autre geste, `Set( "b_dead", true )` et `"b_dead_run"` pour les chutes.
+- Un geste passe par ses poses sans s'arrêter ; `hit=.4` dit quand un coup porte, et il y arrive à pleine vitesse ; la tête, les mains et les doigts suivent un peu après le reste. Comment faire un geste qui vit : `python ../forge help acting`.
+- Dans le jeu : `renderer.Animation.Parameters.Trigger( "b_attack" )`, `"b_hurt"` quand il est touché, `"b_greet"` ou tout autre geste, `Set( "b_dead", true )` et `"b_dead_run"` pour les chutes.
 - Le détail : `python ../forge help characters`. Une créature vivante part d'images, comme les animaux.
 
 ## Armes, outils et objets en main
@@ -307,7 +308,7 @@ def scene(s):
 | `PARTS: no ...` | une pièce prévue mais oubliée (`look` et `make` seulement) |
 | `texture coordinates` | une surface sans texture |
 
-Avertissements : trop de triangles, texture étirée ou presque vide, marquage caché ou trop petit pour être net, collision loin de ce qui est dessiné (mur invisible).
+Avertissements : trop de triangles, texture étirée ou presque vide, marquage caché ou trop petit pour être net, collision loin de ce qui est dessiné (mur invisible) ; et, pendant un mouvement (`look` et `make` seulement), une pièce qui en traverse une autre ou une articulation qui saute.
 Il lit le `.obj` seul : il ne sait pas ce que la matière cache, ni ce que s&box en fait. La première erreur d'un modèle se regarde avant de corriger.
 
 ## Fichiers
@@ -334,6 +335,7 @@ s&box ne signale pas un nom de réglage faux dans un `.vmat` : il compile, et la
 La façon de travailler (recette courte, contrôles expliqués en mots, aperçu rapide) vient de [Bob](https://github.com/Bndrwe/bob), sous licence MIT ; Forge sbox est écrit à part, en Python pour Blender.
 Le 25/12/2026, les nouveautés de Bob 1.3 utiles à un objet fixe ont été réécrites ici : croquis, fondus, découpes groupées, contrôles de jeu, `scatter`, `load`, plan coté. Laissés de côté : les formats STEP, USDZ et autres (s&box lit le `.obj`), les squelettes en FBX (Forge écrit les siens en DMX). Le dépliage de Bob existait déjà.
 Le 26/12/2026, deux idées de Bob 1.3.1, réécrites ici : l'objet en une page web, et une aide par mot pour que l'IA lise moins.
+Le 31/12/2026 : les formes de la main viennent des angles mesurés sur les animations de [Handcraft](https://github.com/kevintngo/handcraft), de Kevin Ngo, sous licence MIT. Les règles de mouvement (le coup le plus rapide quand il porte, les parties l'une après l'autre) suivent des idées de [Blender Procedural Animation Skill](https://github.com/remi-kailli/blender-procedural-animation-skill), sous licence MIT, réécrites ici.
 
 ## Licence
 

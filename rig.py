@@ -35,10 +35,57 @@ def between(keys, t, ease):
     return tuple(keys[-1][1])
 
 
+def glide(keys, t, hits=()):
+    """The value at t of [(time, vector)], without a stop at each key and without going past any of them. hits: the times of keys where something strikes:
+    it gets there at full speed, and stops dead."""
+    x = [k for k, _ in keys]
+    if t <= x[0] or len(x) == 1:
+        return np.array(keys[0][1], float)
+    if t >= x[-1]:
+        return np.array(keys[-1][1], float)
+    i = max(j for j in range(len(x) - 1) if x[j] <= t)
+    y = np.array([v for _, v in keys], float)
+    h = np.diff(x)
+    d = np.diff(y, axis=0) / h[:, None]
+
+    def slope(j):
+        if j in (0, len(x) - 1):
+            return np.zeros(y.shape[1])
+        a, b = d[j - 1], d[j]
+        w, v = 2 * h[j] + h[j - 1], h[j] + 2 * h[j - 1]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return np.where(a * b > 0, (w + v) / (w / a + v / b), 0)
+    struck = lambda j: any(abs(x[j] - hit) < 1e-6 for hit in hits)
+    m = np.zeros(y.shape[1]) if struck(i) else slope(i)
+    n = 2 * d[i] if struck(i + 1) else slope(i + 1)
+    if struck(i + 1):
+        m = np.sign(m) * np.minimum(np.abs(m), .5 * np.abs(d[i]))
+    k, m, n = (t - x[i]) / h[i], m * h[i], n * h[i]
+    return (2 * k ** 3 - 3 * k ** 2 + 1) * y[i] + (k ** 3 - 2 * k ** 2 + k) * m + (3 * k ** 2 - 2 * k ** 3) * y[i + 1] + (k ** 3 - k ** 2) * n
+
+
+def behind(t, late, still):
+    """The time of a part that comes `late` seconds after the others. Not at the times of `still`: the start, the end and the blows, where all are together."""
+    return t if late <= 0 else t - late * min(1.0, min(abs(t - s) for s in still) / (3 * late))
+
+
+def struck(name, hit, keys):
+    """The times of the blows of a movement, each of which must be one of its keys."""
+    hits = [] if hit is None else [float(h) for h in np.atleast_1d(hit)]
+    for h in hits:
+        if not any(abs(h - t) < 1e-6 for t, _ in keys):
+            raise RigError(f"{name}: hit={h:g} is the second of none of its keys: {', '.join(f'{t:g}' for t, _ in keys)}")
+    return hits
+
+
+JOLT = 30                       # degrees between two frames, when the frames around are calm
+
+
 class Clip:
     def __init__(self, name, seconds, moves, loop, ease):
         self.name, self.seconds, self.moves, self.loop, self.ease = name, seconds, moves, loop, ease
         self.frames = max(2, round(seconds * RATE) + 1)
+        self.hits = []                                   # the seconds when a blow lands
 
     def pose(self, t):
         """{bone: (degrees, metres)} at t, from 0 (start) to 1 (end)."""
@@ -56,6 +103,7 @@ class Rig:
     def __init__(self):
         self.names, self.up, self.at, self.tip, self.apart, self.girth, self.reach, self.ahead = ["root"], [-1], [np.zeros(3)], [None], [False], [0.0], [None], [None]
         self.clips, self.graph, self.masks = {}, None, {}       # masks: name -> the bones that a movement played over another one takes
+        self.kin = set()                                 # pairs of bones that hold on each other without one carrying the other: a piston and its two ends
         self.rest, self.unit, self.body = None, INCH, None      # a skeleton of somebody else's (person.py): how its bones are turned at rest, and its skin
 
     def adopt(self, names, up, at, rest, body, unit):
@@ -226,9 +274,28 @@ class Rig:
             under = min((self.posed(points, links, c, f / 12)[:, 2].min(), f) for f in range(13))
             if under[0] < low - .01:
                 warnings.append(f"clip {c.name} goes {(low - under[0]) * 100:.1f} cm under the ground, {under[1] / 12:.0%} through")
+            jolt = None if c.name.startswith("death") else self.jolt(c)      # a fall has shocks
+            if jolt:
+                warnings.append("clip {}: {} turns {:.0f} degrees in a single frame, at {:.2f} s: a jolt (a hand that passes too near its shoulder, or two keys too close)".format(c.name, *jolt))
         if self.clips and not self.graph:
             warnings.append("clips but no graph: nothing plays them (toggle or play)")
         return errors, warnings
+
+    def jolt(self, clip):
+        """(bone, degrees, second) of the worst lonely jump between two frames: a quick movement has quick neighbours, a joint that flips has none."""
+        turns = np.array([self.local(clip, f / (clip.frames - 1))[1] for f in range(clip.frames)])
+        if len(turns) < 4:
+            return None
+        cos = (np.einsum("fbij,fbij->fb", turns[:-1], turns[1:]) - 1) / 2
+        step = np.degrees(np.arccos(np.clip(cos, -1, 1)))
+        around = np.roll(step, 1, 0), np.roll(step, -1, 0)
+        if not clip.loop:
+            around[0][0], around[1][-1] = 0, 0
+        lonely = np.where(step > 4 * np.maximum(*around), step, 0)
+        for hit in clip.hits:                            # meant to be the quickest
+            lonely[max(0, math.ceil(hit * (clip.frames - 1) / clip.seconds - 1e-6) - 1)] = 0
+        f, b = np.unravel_index(lonely.argmax(), lonely.shape)
+        return (self.names[b], step[f, b], f / (clip.frames - 1) * clip.seconds) if lonely[f, b] > JOLT else None
 
     # ---- files
     def bones(self, unit=INCH):

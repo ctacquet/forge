@@ -441,9 +441,28 @@ def run():
             self.assertEqual(f.cloth("torso", "arms", "legs", cuts=[((0, 0, .9), (0, 0, -1)), ((0, 0, 1.45), (0, 0, 1))], gap=.01).leaks(), 0)
             him.gesture("point", 1, [(0, {}), (.5, dict(right=(.40, -.2, 1.4))), (1, {})])
             self.near(f.rig.world(f.rig.clips["point"], .5)[0][f.rig.index("hand_R")], (.40, -.2, 1.4), .004)
+            him.gesture("up", 1, [(0, {}), (.4, dict(right=(.22, -.36, 1.6), right_fingers=(0, 0, 1), right_palm=(1, 0, 0))), (1, {})])
+            self.assertIsNone(f.rig.jolt(f.rig.clips["up"]))                        # from down to up, the hand does not flip over
             with self.assertRaises(Exception):
                 him.gesture("far", 1, [(0, dict(right=(2, 0, 1)))])
             self.assertTrue(np.isfinite(him.points).all())
+
+        def test_what_goes_through_what(self):
+            """An arm that swings into a post is said, with the clip and the depth; not the arm and what carries it, nor two parts that touch at rest."""
+            import clash
+            f = self.f
+            f.bone("base", (0, 0, .1))
+            f.bone("arm", (0, 0, 1), parent="base", apart=True)
+            f.bone("post", (.6, 0, .1), apart=True)
+            f.part(f.box(.2, .2, 1, name="base"), "steel", bone="base", name="base")
+            f.part(f.box(.1, .1, .8, at=(0, 0, .95), name="arm"), "steel", bone="arm", name="arm")
+            f.part(f.box(.1, .3, 1.2, at=(.6, 0, 0), name="post"), "steel", bone="post", name="post")
+            f.clip("far", 1, {"arm": [(0, (0, 0, 0)), (1, (0, -80, 0))]})
+            self.assertEqual(clash.found(f), [])
+            f.clip("into", 1, {"arm": [(0, (0, 0, 0)), (1, (0, 80, 0))]})
+            said = clash.found(f)
+            self.assertEqual(len(said), 1)
+            self.assertRegex(said[0], r"clip into: arm \(arm\) goes [\d.]+ cm into post \(post\)")
 
         def test_compiled(self):
             """The skeleton of a compiled model, packed or not; a damaged one is said so."""

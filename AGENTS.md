@@ -10,6 +10,7 @@ This page is enough for an object built from parts (crate, can, barrel, furnitur
 | `falling` | things that pile up, spill or collapse: worked out by physics, still or played in the game |
 | `scan` | a statue, a rock, a trophy: a finished model from elsewhere made into a prop, Tripo (optional, paid) to generate it, SkinTokens (optional, free) to find the joints of one that moves |
 | `characters` | a robot or a creature with its own skeleton: any number of legs, arms, wheels; walks, runs, falls, playable |
+| `acting` | a blow, a gesture, a reaction: poses, timing, weight, the shapes of a hand. Read it before writing any `act` or `gesture` |
 | `clothes` | a garment or a gesture for the s&box human |
 | `held` | a weapon, a tool, a flask: what a player holds, with both hands and its movements |
 | `building` | walls, windows, doors, floors that fit together on a grid, and a building from its plan |
