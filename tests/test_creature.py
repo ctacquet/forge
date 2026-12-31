@@ -277,6 +277,19 @@ class Hands(unittest.TestCase):
             np.testing.assert_allclose(self.tip(p, "R", "index", "ok"), self.tip(p, "L", "index", "ok"), atol=1e-6)      # a mirror
             self.assertLess(np.linalg.norm(self.tip(p, s, "index", "ok") - self.tip(p, s, "thumb", "ok")), .04)
 
+    def test_the_thumb_holds_the_folded_finger(self):
+        p = self.person()
+        for shape, finger in hands.HELD.items():
+            axes = p.palm("R")[2]
+            joints = {f: [axes.T @ (p.at(f"finger_{f}_{j}_R") - p.at("hand_R")) for j in range(3)] for f in hands.FINGERS}
+            bent, ways = p.hand("R", shape, 0, 0), {}
+            for f, at in joints.items():
+                ways[f] = [person.unit(at[1] - at[0]), person.unit(at[2] - at[1]), person.unit(at[2] - at[1])]
+            at = {f: hands.chain([hands.turn(d) for d in bent[i]], ways[f], joints[f]) for i, f in enumerate(hands.FINGERS)}
+            far = {f: min(hands.apart(*at["thumb"][2:], *at[f][j:j + 2]) for j in range(3)) for f in hands.FINGERS[:4]}
+            self.assertAlmostEqual(far[finger], hands.THICK, 2, shape)
+            self.assertGreater(min(far.values()), .8 * hands.THICK, shape)
+
     def test_an_unknown_shape(self):
         with self.assertRaisesRegex(rig.RigError, "thumbs_up"):
             self.person().hand("R", "claw", 0, 0)

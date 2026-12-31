@@ -620,6 +620,8 @@ class Creature:
         """Flinches when it is hit: its chest and its head are thrown back at once, and come back slowly. Over the walk when it has a chest or a head."""
         d, top = self.tall, self.has(chest=(0, -13, 7), neck=(0, -5, 0), head=(0, -9, -6))
         after = self.has(chest=(0, 4, -2), neck=(0, 3, 0), head=(0, 7, 2))
+        if "chest" not in top:                          # the head says it alone
+            top, after = ({b: tuple(2 * v for v in turn) for b, turn in said.items()} for said in (top, after))
         if not top:
             top, after = {"body": ((0, -7, 0), (-.05 * d, 0, -.03 * d))}, {"body": ((0, 2, 0), (.01 * d, 0, -.02 * d))}
         self.act(name, seconds, [(0, {}), (.14 * seconds, top), (.55 * seconds, after), (seconds, {})], hit=.14 * seconds)

@@ -441,6 +441,8 @@ def run():
             self.assertEqual(f.cloth("torso", "arms", "legs", cuts=[((0, 0, .9), (0, 0, -1)), ((0, 0, 1.45), (0, 0, 1))], gap=.01).leaks(), 0)
             him.gesture("point", 1, [(0, {}), (.5, dict(right=(.40, -.2, 1.4))), (1, {})])
             self.near(f.rig.world(f.rig.clips["point"], .5)[0][f.rig.index("hand_R")], (.40, -.2, 1.4), .004)
+            him.gesture("up", 1, [(0, {}), (.4, dict(right=(.22, -.36, 1.6), right_fingers=(0, 0, 1), right_palm=(1, 0, 0))), (1, {})])
+            self.assertIsNone(f.rig.jolt(f.rig.clips["up"]))                        # from down to up, the hand does not flip over
             with self.assertRaises(Exception):
                 him.gesture("far", 1, [(0, dict(right=(2, 0, 1)))])
             self.assertTrue(np.isfinite(him.points).all())

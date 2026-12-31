@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
+import fall
 import fbx
 import hands
 import rig as R
@@ -26,7 +27,7 @@ REST = dict(right=(.04, -.27, .86), left=(.04, .27, .86), right_elbow=(-.6, -1, 
 
 
 # seconds after the others: the head follows the trunk, the hand turns after the arm has brought it, and its fingers close from the little one to the thumb
-LATE = {"head": .05, "right_fingers": .03, "right_palm": .03, "left_fingers": .03, "left_palm": .03}
+LATE = {"head": .05, "right_wrist": .03, "left_wrist": .03}
 TURN = {"pinky": 0, "ring": .015, "middle": .03, "index": .045, "thumb": .06}
 
 
@@ -115,9 +116,9 @@ class Person:
         a, b, c = (self.at(f"{n}_{s}") for n in ("arm_upper", "arm_lower", "hand"))
         return a, b, c, np.linalg.norm(b - a), np.linalg.norm(c - b)
 
-    def arm(self, s, hand, elbow, fingers, palm, bends, name):
-        """Turns of the bones of one arm that bring the wrist to a place. elbow: which way it points; fingers, palm: which way they look;
-        bends: how each finger bends, see hand()."""
+    def arm(self, s, hand, elbow, wrist, bends, name):
+        """Turns of the bones of one arm that bring the wrist to a place. elbow: which way it points; wrist: how the hand turns on the forearm, in degrees,
+        or (which way its fingers look, which way its palm does); bends: how each finger bends, see hand()."""
         a, b, c, upper, lower = self.limits(s)
         to = np.array(hand, float) - a
         far = np.linalg.norm(to)
@@ -127,18 +128,18 @@ class Person:
         along = (upper ** 2 - lower ** 2 + far ** 2) / (2 * far)
         f = frame(to, elbow)
         bent = a + f[:, 0] * along + f[:, 1] * math.sqrt(max(upper ** 2 - along ** 2, 0))
-        wrist = a + f[:, 0] * far
+        end = a + f[:, 0] * far
         was = b - (a + unit(c - a) * ((b - a) @ unit(c - a)))                    # the way the elbow points at rest
         side, now = np.cross(c - a, was), np.cross(to, f[:, 1])
         one = frame(bent - a, now) @ frame(b - a, side).T
-        two = frame(wrist - bent, now) @ frame(c - b, side).T
+        two = frame(end - bent, now) @ frame(c - b, side).T
         ahead, face, axes = self.palm(s)
-        three = frame(fingers, palm) @ frame(ahead, face).T
-        out = {f"arm_upper_{s}": one, f"arm_lower_{s}": one.T @ two, f"hand_{s}": two.T @ three}
+        if len(wrist) == 2:
+            wrist = np.degrees(fall.turned_by((two.T @ frame(*wrist) @ frame(ahead, face).T)[None])[0])
+        out = {f"arm_upper_{s}": one, f"arm_lower_{s}": one.T @ two, f"hand_{s}": hands.turn(wrist)}
         # the forearm turns with the hand, half on its way: the skin does not wring at the wrist
-        turn = two.T @ three
-        axis = unit(c - b)
-        angle = math.degrees(2 * math.atan2(np.array([turn[2, 1] - turn[1, 2], turn[0, 2] - turn[2, 0], turn[1, 0] - turn[0, 1]]) @ axis, 1 + np.trace(turn)) if 1 + np.trace(turn) > 1e-6 else 0)
+        angle, axis = np.linalg.norm(wrist), unit(c - b)
+        angle = math.degrees(2 * math.atan2(math.sin(math.radians(angle / 2)) * (unit(wrist) @ axis), math.cos(math.radians(angle / 2))))
         for n, share in ((f"arm_lower_{s}_twist0", .35), (f"arm_lower_{s}_twist1", .75)):
             if n in self.names:
                 out[n] = about(axis, angle * share)
@@ -174,7 +175,10 @@ class Person:
                 a, b = f"finger_{f}_{j}_{s}", f"finger_{f}_{j + 1}_{s}"
                 looks.append(axes.T @ unit(self.at(b) - self.at(a)) if j < 2 and a in self.names and b in self.names else looks[-1] if looks else np.array(hands.FLAT[f][0]))
             rest[f] = looks
-        return hands.shaped(shape, rest).reshape(5, 3, 3)
+        wrist = self.at(f"hand_{s}")
+        whole = all(f"finger_{f}_{j}_{s}" in self.names for f in hands.FINGERS for j in range(3))
+        joints = {f: [axes.T @ (self.at(f"finger_{f}_{j}_{s}") - wrist) for j in range(3)] for f in hands.FINGERS} if whole else None
+        return hands.shaped(shape, rest, joints).reshape(5, 3, 3)
 
     def full(self, said, name="pose"):
         """All that a pose says, in numbers; the shapes of the hands finger by finger, as "right_index_bent"."""
@@ -195,7 +199,7 @@ class Person:
         """{bone: turn} of what `full` gives."""
         out = {}
         for s, side in (("R", "right"), ("L", "left")):
-            out.update(self.arm(s, p[side], p[f"{side}_elbow"], p[f"{side}_fingers"], p[f"{side}_palm"], [p[f"{side}_{f}_bent"] for f in hands.FINGERS], name))
+            out.update(self.arm(s, p[side], p[f"{side}_elbow"], p[f"{side}_wrist"] if f"{side}_wrist" in p else (p[f"{side}_fingers"], p[f"{side}_palm"]), [p[f"{side}_{f}_bent"] for f in hands.FINGERS], name))
         spine = [n for n in ("spine_0", "spine_1", "spine_2") if n in self.names]
         out.update({n: tuple(v / len(spine) for v in p["lean"]) for n in spine})
         neck = [n for n in ("neck_0", "head") if n in self.names]
@@ -207,9 +211,14 @@ class Person:
         that move along with the trunk. right_hand, left_hand: the shape of a hand: relaxed open fist point thumbs_up two three four ok pinch grip hook.
         It goes through its poses without stopping, except where two in a row say the same. hit: the second, or seconds, of the pose where a blow lands: it gets
         there at full speed. late: how much the head, the hands and the fingers come after the rest; 0: all at once."""
-        keys = [(t, self.full(p, name)) for t, p in poses]
-        for t, p in poses:
-            self.posed(p, f"{name} at {t:g} s")
+        keys = []
+        for t, said in poses:
+            p = self.full(said, name)
+            turns = self.bent(p, f"{name} at {t:g} s")
+            for s, side in (("R", "right"), ("L", "left")):          # between two poses the hand turns on its forearm: a way that goes from down to up would flip it over
+                del p[f"{side}_fingers"], p[f"{side}_palm"]
+                p[f"{side}_wrist"] = np.degrees(fall.turned_by(turns[f"hand_{s}"][None])[0])
+            keys.append((t, p))
         if [t for t, _ in keys] != sorted(t for t, _ in keys) or keys[-1][0] > seconds:
             raise R.RigError(f"{name}: its poses must go in order and end by {seconds} s")
 

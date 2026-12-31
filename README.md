@@ -238,7 +238,7 @@ Le corps reste celui de s&box, lu dans le jeu installé (trouvé tout seul par S
 
 - **`b = f.person()`**, en premier, puis **`f.cloth("torso", "arms", "legs", cuts=[...], gap=.012)`** : un vêtement taillé dans la peau de ces zones, décollé d'elle. Chaque coupe `(place, direction)` enlève ce qui est au-delà ; `b.across("arm_lower_L", "hand_L", .92)` donne celle d'une manche. Prendre aussi la zone voisine (ici `legs`) et couper droit, sinon l'ourlet suit la peau.
 - **`f.part(..., bone=b.bones, soft=.02)`** : la pièce suit le corps.
-- **`b.gesture("wave", 2.4, [(0, {}), (.5, dict(right=(.2, -.3, 1.64), right_fist=0)), ...])`** : des poses à des instants, la main va à une place en mètres, le coude se plie seul, `right_hand="point"` donne sa forme à la main (`relaxed open fist point thumbs_up two three four ok pinch grip hook`). Joué sur le haut du corps par `b_wave`, pendant que les jambes marchent. `Parameters.Trigger("b_wave")` le joue une fois, `Set(..., true)` le répète.
+- **`b.gesture("wave", 2.4, [(0, {}), (.5, dict(right=(.2, -.3, 1.64), right_fist=0)), ...])`** : des poses à des instants, la main va à une place en mètres, le coude se plie seul, `right_hand="point"` donne sa forme à la main (`relaxed open fist point thumbs_up two three four ok pinch grip hook`). Joué sur le haut du corps par `b_wave`, pendant que les jambes marchent. `renderer.Animation.Parameters.Trigger("b_wave")` le joue une fois, `Set(..., true)` le répète.
 - Fichiers en plus : `.clothing`, `.prefab` (l'humain habillé) et `.ag` (ses gestes par-dessus son graphe).
 
 ## Un personnage au squelette libre
@@ -260,7 +260,7 @@ c.moves(walk=1.25, run=3.4)                                  # repos, marche et 
 - Les pieds sont posés d'abord, les jambes suivent : à la vitesse prévue, un pied posé ne glisse pas. Les chutes sont calculées avec le poids des pièces, sur un sol plat.
 - En plus des fichiers habituels : `<nom>_player.prefab`, un joueur prêt à poser. Le `PlayerController` de s&box le fait marcher, courir, sauter et regarder. Dans une scène Forge : `s.player(0, 0, body="robot")`.
 - Un geste passe par ses poses sans s'arrêter ; `hit=.4` dit quand un coup porte, et il y arrive à pleine vitesse ; la tête, les mains et les doigts suivent un peu après le reste. Comment faire un geste qui vit : `python ../forge help acting`.
-- Dans le jeu : `Parameters.Trigger( "b_attack" )`, `"b_hurt"` quand il est touché, `"b_greet"` ou tout autre geste, `Set( "b_dead", true )` et `"b_dead_run"` pour les chutes.
+- Dans le jeu : `renderer.Animation.Parameters.Trigger( "b_attack" )`, `"b_hurt"` quand il est touché, `"b_greet"` ou tout autre geste, `Set( "b_dead", true )` et `"b_dead_run"` pour les chutes.
 - Le détail : `python ../forge help characters`. Une créature vivante part d'images, comme les animaux.
 
 ## Armes, outils et objets en main
