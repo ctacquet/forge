@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 
 import fbx
+import hands
 import rig as R
 
 BODY = "addons/citizen/Assets/models/citizen_human/citizen_human_male_REF.fbx"
@@ -24,10 +25,15 @@ REST = dict(right=(.04, -.27, .86), left=(.04, .27, .86), right_elbow=(-.6, -1, 
             right_palm=(0, 1, 0), left_palm=(0, -1, 0), right_fist=.25, left_fist=.25, head=(0, 0, 0), lean=(0, 0, 0))
 
 
+# seconds after the others: the head follows the trunk, the hand turns after the arm has brought it, and its fingers close from the little one to the thumb
+LATE = {"head": .05, "right_fingers": .03, "right_palm": .03, "left_fingers": .03, "left_palm": .03}
+TURN = {"pinky": 0, "ring": .015, "middle": .03, "index": .045, "thumb": .06}
+
+
 def whole(said):
     """All that a pose says; an index finger does as its fist unless told."""
     p = {**REST, **said}
-    return {"right_index": p["right_fist"], "left_index": p["left_fist"], **p}
+    return {"right_index": p["right_fist"], "left_index": p["left_fist"], "right_hand": None, "left_hand": None, **p}
 
 
 def game(project_says=None):
@@ -109,8 +115,9 @@ class Person:
         a, b, c = (self.at(f"{n}_{s}") for n in ("arm_upper", "arm_lower", "hand"))
         return a, b, c, np.linalg.norm(b - a), np.linalg.norm(c - b)
 
-    def arm(self, s, hand, elbow, fingers, palm, fist, index, name):
-        """Turns of the bones of one arm that bring the wrist to a place. elbow: which way it points; fingers, palm: which way they look."""
+    def arm(self, s, hand, elbow, fingers, palm, bends, name):
+        """Turns of the bones of one arm that bring the wrist to a place. elbow: which way it points; fingers, palm: which way they look;
+        bends: how each finger bends, see hand()."""
         a, b, c, upper, lower = self.limits(s)
         to = np.array(hand, float) - a
         far = np.linalg.norm(to)
@@ -125,9 +132,7 @@ class Person:
         side, now = np.cross(c - a, was), np.cross(to, f[:, 1])
         one = frame(bent - a, now) @ frame(b - a, side).T
         two = frame(wrist - bent, now) @ frame(c - b, side).T
-        first, last = self.at(f"finger_index_0_{s}"), self.at(f"finger_pinky_0_{s}" if f"finger_pinky_0_{s}" in self.names else f"finger_ring_0_{s}")
-        ahead = (first + last) / 2 - c
-        face = np.cross(ahead, last - first) * (1 if s == "R" else -1)           # out of the palm
+        ahead, face, axes = self.palm(s)
         three = frame(fingers, palm) @ frame(ahead, face).T
         out = {f"arm_upper_{s}": one, f"arm_lower_{s}": one.T @ two, f"hand_{s}": two.T @ three}
         # the forearm turns with the hand, half on its way: the skin does not wring at the wrist
@@ -137,47 +142,87 @@ class Person:
         for n, share in ((f"arm_lower_{s}_twist0", .35), (f"arm_lower_{s}_twist1", .75)):
             if n in self.names:
                 out[n] = about(axis, angle * share)
-        hinge = np.cross(ahead, face)
-        for n in self.names:
-            got = re.fullmatch(rf"finger_(\w+)_([012])_{s}", n)
-            if got:
-                thumb = got[1] == "thumb"
-                out[n] = about(hinge, (index if got[1] == "index" else fist) * (18 if thumb else (70, 85, 55)[int(got[2])]))
+        bends = np.reshape(bends, (5, 3, 3)) @ axes.T * np.linalg.det(axes)        # a turn seen in a mirror goes the other way
+        for i, f in enumerate(hands.FINGERS):
+            for j in range(3):
+                if f"finger_{f}_{j}_{s}" in self.names:
+                    out[f"finger_{f}_{j}_{s}"] = hands.turn(bends[i, j])
         return out
 
-    def posed(self, said, name="pose"):
-        """{bone: turn} of a pose: see REST for what it may say; the rest of the body stays as at rest."""
+    def palm(self, s):
+        """(the way the hand goes, the way its palm looks, its three axes: along it, towards its thumb, out of the palm) at rest."""
+        wrist, first = self.at(f"hand_{s}"), self.at(f"finger_index_0_{s}")
+        last = self.at(f"finger_pinky_0_{s}" if f"finger_pinky_0_{s}" in self.names else f"finger_ring_0_{s}")
+        ahead = (first + last) / 2 - wrist
+        face = np.cross(ahead, last - first) * (1 if s == "R" else -1)
+        x, z = unit(ahead), unit(face)
+        return ahead, face, np.stack([x, np.cross(z, x) * (1 if s == "L" else -1), z], 1)
+
+    def hand(self, s, shape, fist, index):
+        """How the fingers bend: 15 x 3 degrees about the axes of the hand, finger by finger. shape: a name of hands.SHAPES, or None: as closed as fist and index say."""
+        if shape is None:
+            out = np.zeros((5, 3, 3))
+            for i, f in enumerate(hands.FINGERS):
+                out[i, :, 1] = -(index if f == "index" else fist) * np.array((18, 18, 18) if f == "thumb" else (70, 85, 55))
+            return out
+        if shape not in hands.SHAPES:
+            raise R.RigError(f"a hand knows no {shape}: {', '.join(hands.SHAPES)}")
+        axes, rest = self.palm(s)[2], {}
+        for f in hands.FINGERS:
+            looks = []
+            for j in range(3):
+                a, b = f"finger_{f}_{j}_{s}", f"finger_{f}_{j + 1}_{s}"
+                looks.append(axes.T @ unit(self.at(b) - self.at(a)) if j < 2 and a in self.names and b in self.names else looks[-1] if looks else np.array(hands.FLAT[f][0]))
+            rest[f] = looks
+        return hands.shaped(shape, rest).reshape(5, 3, 3)
+
+    def full(self, said, name="pose"):
+        """All that a pose says, in numbers; the shapes of the hands finger by finger, as "right_index_bent"."""
         unknown = set(said) - set(whole({}))
         if unknown:
             raise R.RigError(f"{name}: a pose knows no {', '.join(sorted(unknown))}: {', '.join(whole({}))}")
         p = whole(said)
+        for s, side in (("R", "right"), ("L", "left")):
+            bent = self.hand(s, p.pop(f"{side}_hand"), p.pop(f"{side}_fist"), p.pop(f"{side}_index"))
+            p.update({f"{side}_{f}_bent": v for f, v in zip(hands.FINGERS, bent)})
+        return {k: np.ravel(np.array(v, float)) for k, v in p.items()}
+
+    def posed(self, said, name="pose"):
+        """{bone: turn} of a pose: see REST for what it may say, and right_hand, left_hand; the rest of the body stays as at rest."""
+        return self.bent(self.full(said, name), name)
+
+    def bent(self, p, name):
+        """{bone: turn} of what `full` gives."""
         out = {}
         for s, side in (("R", "right"), ("L", "left")):
-            out.update(self.arm(s, p[side], p[f"{side}_elbow"], p[f"{side}_fingers"], p[f"{side}_palm"], p[f"{side}_fist"], p[f"{side}_index"], name))
+            out.update(self.arm(s, p[side], p[f"{side}_elbow"], p[f"{side}_fingers"], p[f"{side}_palm"], [p[f"{side}_{f}_bent"] for f in hands.FINGERS], name))
         spine = [n for n in ("spine_0", "spine_1", "spine_2") if n in self.names]
         out.update({n: tuple(v / len(spine) for v in p["lean"]) for n in spine})
         neck = [n for n in ("neck_0", "head") if n in self.names]
         out.update({n: tuple(v / len(neck) for v in p["head"]) for n in neck})
         return out
 
-    def gesture(self, name, seconds, poses, loop=False):
+    def gesture(self, name, seconds, poses, loop=False, hit=None, late=1.0):
         """A movement of the upper body, played over whatever the legs do. poses: [(second, {what differs from REST})]; hands go to places, in metres,
-        that move along with the trunk."""
-        keys = [(t, {k: np.array(v, float) for k, v in whole(p).items()}) for t, p in poses]
+        that move along with the trunk. right_hand, left_hand: the shape of a hand: relaxed open fist point thumbs_up two three four ok pinch grip hook.
+        It goes through its poses without stopping, except where two in a row say the same. hit: the second, or seconds, of the pose where a blow lands: it gets
+        there at full speed. late: how much the head, the hands and the fingers come after the rest; 0: all at once."""
+        keys = [(t, self.full(p, name)) for t, p in poses]
         for t, p in poses:
             self.posed(p, f"{name} at {t:g} s")
         if [t for t, _ in keys] != sorted(t for t, _ in keys) or keys[-1][0] > seconds:
             raise R.RigError(f"{name}: its poses must go in order and end by {seconds} s")
 
+        hits = R.struck(name, hit, poses)
+        still = (0.0, seconds, *hits)
+        slow = {k: late * (TURN[k.split("_")[1]] if k.endswith("_bent") else LATE.get(k, 0)) for k in keys[0][1]}
+        tracks = {k: [(t, p[k]) for t, p in keys] for k in slow}
+
         def moves(share):
             t = share * seconds
-            for (a, was), (b, then) in zip(keys, keys[1:]):
-                if t <= b:
-                    k = min(1, max(0, (t - a) / (b - a)))
-                    k = k * k * (3 - 2 * k)
-                    return self.posed({n: was[n] + (then[n] - was[n]) * k for n in was}, name)
-            return self.posed(keys[-1][1], name)
+            return self.bent({k: R.glide(track, R.behind(t, slow[k], still), hits) for k, track in tracks.items()}, name)
         self.rig.clip(name, seconds, moves, loop)
+        self.rig.clips[name].hits = hits
         self.gestures[f"b_{name}"] = name
         self.rig.graph = ("gestures", [(p, c) for p, c in self.gestures.items()])
 

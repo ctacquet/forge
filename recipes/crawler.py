@@ -92,6 +92,6 @@ def make(f, colour="59664f", rust=.25, wear=.65):
     c.hull(f.box(.34, .08, .24, at=(.47, 0, .32)), bone="arm_2")
 
     wide, shut = dict(claw_up=(0, -30, 0), claw_low=(0, 30, 0)), dict(claw_up=(0, 0, 0), claw_low=(0, 0, 0))
-    c.act("attack", .8, [(0, {}), (.26, dict(arm=(.40, 0, .60), arm_point=(1, 0, -.2), **wide)), (.40, dict(arm=(.68, 0, .46), arm_point=(1, 0, -.1), **wide)), (.46, dict(arm=(.68, 0, .46), arm_point=(1, 0, -.1), **shut)), (.8, {})])
-    c.act("sample", 3.0, [(0, {}), (.7, dict(arm=(.55, 0, .20), arm_point=(.25, 0, -1), head=(0, 24, 0), **wide)), (1.1, dict(arm=(.55, 0, .165), arm_point=(.25, 0, -1), head=(0, 26, 0), **shut)), (2.0, dict(arm=(.44, 0, .55), arm_point=(.5, 0, 1), head=(0, 4, 0), **shut)), (3.0, {})])
+    c.act("attack", .8, [(0, {}), (.26, dict(arm=(.47, 0, .60), arm_point=(1, 0, -.2), **wide)), (.40, dict(arm=(.68, 0, .46), arm_point=(1, 0, -.1), **wide)), (.46, dict(arm=(.68, 0, .46), arm_point=(1, 0, -.1), **shut)), (.8, {})], hit=(.40, .46))
+    c.act("sample", 3.0, [(0, {}), (.7, dict(arm=(.55, 0, .20), arm_point=(.25, 0, -1), head=(0, 24, 0), **wide)), (1.1, dict(arm=(.55, 0, .165), arm_point=(.25, 0, -1), head=(0, 26, 0), **shut)), (2.0, dict(arm=(.56, 0, .56), arm_point=(.5, 0, 1), head=(0, 6, 0), **shut)), (3.0, {})])
     c.moves(walk=.7, run=1.9)

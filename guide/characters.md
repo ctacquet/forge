@@ -1,7 +1,7 @@
 # Characters of any skeleton
 
 A robot, a drone on wheels, a machine with six legs: anything that is not the human of s&box (`help clothes`) nor a four-legged animal (`help animals`).
-You say where its joints are and hang parts on them. Forge works out its walk, run, jump, blow and falls, and writes a player prefab.
+You say where its joints are and hang parts on them. Forge works out its walk, run, jump, blow, flinch and falls, and writes a player prefab.
 Examples: `recipes/robot.py` (two legs, arms, pistons), `recipes/crawler.py` (six legs, one arm, an antenna). Read the nearer one.
 
 ```python
@@ -20,18 +20,18 @@ c.moves(walk=1.25, run=3.4)                                  # last: it falls on
 - **Limbs**: as many legs as you like, with as many joints. A leg must be a little bent at rest: that says which way it folds. `foot=False` for a leg that ends in a point.
 - **Also**: `c.wheel(name, at, r)`, `c.tail(name, points)` (antenna, cable, tentacle), `c.piston(name, foot=(bone, place), head=(bone, place))`, whose bones are `name_a` and `name_b`.
 - **`c.hang(solid, bone)`** lays a part drawn hanging down from (0, 0, 0) along its bone.
-- **`c.act(name, seconds, keys)`**: a movement of its own. An arm takes the place of its wrist, a bone takes degrees, a leg takes metres. What a key does not say is at rest there. Call it "attack" to replace the ready-made blow.
+- **`c.act(name, seconds, keys)`**: a movement of its own. An arm takes the place of its wrist, a bone takes degrees, a leg takes metres. What a key does not say is at rest there. `hit=`: the second when a blow lands. Call it "attack" or "hurt" to replace the ready-made blow or flinch. **Read `help acting` first**: what makes a movement live.
 - **`machine=False`** in `f.creature`: something alive, softer, which breathes.
-- Not walking right? `c.walk(speed, reach=, lift=, lean=)`, `c.run`, `c.gait` one by one instead of `c.moves`; then `c.death()` and `c.play()`.
+- Not walking right? `c.walk(speed, reach=, lift=, lean=)`, `c.run`, `c.gait` one by one instead of `c.moves`; then `c.hurt()`, `c.death()` and `c.play()`.
 - A creature that is alive starts from pictures of it, as animals do: `help animals`. Never from memory.
 
 ## Look
 
-`look NAME` films each movement in `.forge/NAME_clips.png`. Look at the feet, at parts that go through each other, and at the end of both falls. The backward and sideways gaits are filmed by `make` only, the diagonal ones never.
+`look NAME` films each movement in `.forge/NAME_clips.png`. Read the warnings first: they say which part goes into which, in which clip and when. Then look at the feet, and at the end of both falls. The backward and sideways gaits are filmed by `make` only, the diagonal ones never.
 
 ## In the game
 
 - `NAME_player.prefab` is a player: put it in the scene and press play. In a Forge scene: `s.player(0, 0, body="NAME")`.
-- The PlayerController of s&box says by itself how it goes and where it looks. The rest is yours: `Renderer.Animation.Parameters.Trigger( "b_attack" );`, `b_greet` or any other `act`.
+- The PlayerController of s&box says by itself how it goes and where it looks. The rest is yours: `Renderer.Animation.Parameters.Trigger( "b_attack" );`, `b_hurt` when it is hit (it flinches while its legs go on), `b_greet` or any other `act`.
 - `Set( "b_dead", true )` makes it fall where it stands, `b_dead_run` at a run. The ground is taken as flat. Cut the controls then (`UseInputControls = false`): the PlayerController would go on moving it. After a fall at a run the body lies up to 2 m ahead of its collider.
 - For a creature that you move yourself, use `NAME.prefab` and set `move_x` (ahead) and `move_y` (to the right), in inches per second.

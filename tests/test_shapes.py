@@ -445,6 +445,23 @@ def run():
                 him.gesture("far", 1, [(0, dict(right=(2, 0, 1)))])
             self.assertTrue(np.isfinite(him.points).all())
 
+        def test_what_goes_through_what(self):
+            """An arm that swings into a post is said, with the clip and the depth; not the arm and what carries it, nor two parts that touch at rest."""
+            import clash
+            f = self.f
+            f.bone("base", (0, 0, .1))
+            f.bone("arm", (0, 0, 1), parent="base", apart=True)
+            f.bone("post", (.6, 0, .1), apart=True)
+            f.part(f.box(.2, .2, 1, name="base"), "steel", bone="base", name="base")
+            f.part(f.box(.1, .1, .8, at=(0, 0, .95), name="arm"), "steel", bone="arm", name="arm")
+            f.part(f.box(.1, .3, 1.2, at=(.6, 0, 0), name="post"), "steel", bone="post", name="post")
+            f.clip("far", 1, {"arm": [(0, (0, 0, 0)), (1, (0, -80, 0))]})
+            self.assertEqual(clash.found(f), [])
+            f.clip("into", 1, {"arm": [(0, (0, 0, 0)), (1, (0, 80, 0))]})
+            said = clash.found(f)
+            self.assertEqual(len(said), 1)
+            self.assertRegex(said[0], r"clip into: arm \(arm\) goes [\d.]+ cm into post \(post\)")
+
         def test_compiled(self):
             """The skeleton of a compiled model, packed or not; a damaged one is said so."""
             sys.path.insert(0, str(ROOT / "tests"))
