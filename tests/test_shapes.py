@@ -100,6 +100,47 @@ def run():
             with self.assertRaises(K.RecipeError):
                 self.f.box(1, 1, 1).smooth_add(self.f.box(1, 1, 1), r=0)
 
+        # ---- broken edges
+        def test_chips(self):
+            f = self.f
+            whole = f.box(.8, .4, .5)
+            for much, look in ((.3, "concrete"), (.6, "concrete"), (1, "concrete"), (.6, "wood")):
+                s = whole.copy().chip(much, look)
+                self.assertEqual(s.leaks(), 0)
+                self.near(s.size(), whole.size(), 1e-3)                      # the flats stay where they are
+                self.assertTrue(.93 < s.volume() / whole.volume() < .999, (much, look, s.volume() / whole.volume()))
+                for v in s.me.vertices:                                      # and nothing sticks out
+                    self.assertTrue(abs(v.co.x) < .4001 and abs(v.co.y) < .2001 and -1e-4 < v.co.z < .5001, v.co)
+            little, much = (whole.copy().chip(k).volume() for k in (.2, .9))
+            self.assertLess(much, little)
+            one, same, other = (whole.copy().chip(.6, seed=k).volume() for k in (1, 1, 2))
+            self.assertEqual(one, same)
+            self.assertNotEqual(one, other)
+
+        def test_chips_of_a_turned_board(self):
+            """The same board, laid along x or turned: a plate keeps its two faces, however it lies."""
+            f = self.f
+            for turn in (0, 37):
+                s = f.box(1.2, .12, .024).rot(0, 20, turn).chip(.7, "wood")
+                self.assertEqual(s.leaks(), 0)
+                s.rot(0, 0, -turn).rot(0, -20, 0)
+                self.near(s.size(), (1.2, .12, .024), 1.5e-3)
+                self.assertGreater(s.volume(), .9 * 1.2 * .12 * .024)
+
+        def test_chips_only_when_asked(self):
+            f = self.f
+            s = f.box(.3, .3, .3)
+            f.part(s, "concrete")
+            self.assertIs(f.parts[-1]["solid"], s)
+            f.part(s, "concrete", chips=.6)
+            self.assertIsNot(f.parts[-1]["solid"], s)
+            self.assertAlmostEqual(s.volume(), .027, 6)                      # the recipe's own solid is still whole
+            self.assertLess(f.parts[-1]["solid"].volume(), .0269)
+            self.assertIs(f.box(1, 1, 1).chip(0).__class__, K.Solid)
+            for bad in (lambda: f.part(s, "steel", chips=.5), lambda: s.chip(1.5), lambda: s.chip(.5, size=.2)):
+                with self.assertRaises(K.RecipeError):
+                    bad()
+
         # ---- cuts at once
         def test_many_cuts(self):
             f = self.f

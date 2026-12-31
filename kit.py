@@ -14,6 +14,7 @@ from mathutils import Matrix, Vector, noise
 
 import beast
 import blend
+import chips as broken
 import creature
 import flesh
 import gaps
@@ -195,6 +196,34 @@ class Solid:
             bpy.data.objects.remove(ob)
         return self
 
+    def _flatter(self, needle):
+        """Its flat faces cut again into few wide triangles, and the needles of `decimate`, thinner than `needle`, turned: they show as dark lines."""
+        bm = self.bm()
+        bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=needle / 3)
+        bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(1.5), verts=bm.verts, edges=bm.edges)
+        bmesh.ops.triangulate(bm, faces=bm.faces, ngon_method="BEAUTY")
+        for _ in range(4):
+            thin = []
+            for f in bm.faces:
+                e = max(f.edges, key=lambda e: e.calc_length())
+                long = e.calc_length()
+                if long > 6 * needle and 2 * f.calc_area() / long < needle:
+                    thin.append(e)
+            done = set()
+            for e in thin:
+                if not e.is_valid or not e.is_manifold or done & {v for f in e.link_faces for v in f.verts}:
+                    continue
+                f, g = sorted(e.link_faces, key=lambda f: f.calc_area())
+                a, b = (next(v for v in h.verts if v not in e.verts) for h in (f, g))
+                g.normal_update()
+                made = [(b.co - a.co).cross(v.co - a.co) for v in e.verts]
+                if min(abs(m.normalized().dot(g.normal)) for m in made) > .98 and made[0].dot(made[1]) < 0:      # only within a flat face
+                    done |= {v for h in (f, g) for v in h.verts}
+                    bmesh.utils.edge_rotate(e)            # refuses by itself when the edge already exists
+            if not done:
+                break
+        return self._set(bm)
+
     def repair(self, weld=1e-5):
         """Tidies a loaded mesh: double points, faces without area, holes, faces turned the wrong way."""
         bm = self.bm()
@@ -254,6 +283,35 @@ class Solid:
     def smooth_intersect(self, *others, r, voxel=None, tris=1500):
         """Only what both have, the edge between them rounded."""
         return self._smooth(others, r, "intersect", voxel, tris)
+
+    def chip(self, much=.5, look="concrete", size=None, tris=None, seed=0):
+        """Broken edges, in the shape itself. much: 0 (nothing) to 1 (every edge). look: concrete (stone and brick too) breaks in lumps, wood in splinters along its long side.
+        size: metres, about how deep the largest pieces go; the thickness of the solid decides without it. Another seed breaks elsewhere.
+        For a whole part, `part(..., chips=.5)` does it."""
+        if look not in broken.BREAKS:
+            raise RecipeError(f"{self.name}: chips are for {' and '.join(broken.BREAKS)}, not {look}; metal and paint wear with wear=, and sheet metal with dent")
+        if not 0 <= much <= 1:
+            raise RecipeError(f"{self.name}: chips go from 0 to 1, not {much}")
+        if not much:
+            return self
+        thick = broken.thickness(self.me) * 2
+        size = size or min(.045, thick * .3)
+        if size > thick * .5:
+            raise RecipeError(f"{self.name}: chips of {size} m would eat through it, it is about {thick:.3f} m thick")
+        tris = tris or broken.enough(self.me, look)
+        for i, fine in enumerate((1, .93, .81, .87, .76)):
+            points, faces = broken.chip(self.me, much, size, look, seed, fine)
+            got = self.copy()
+            got.me = bpy.data.meshes.new(self.name)
+            got.me.from_pydata(points.tolist(), [], faces.tolist())
+            if not len(faces) or got.leaks() or got.decimate(tris + tris * i // 8).leaks():
+                continue
+            corners = np.array([v.co for v in got.me.vertices])
+            got.me.vertices.foreach_set("co", broken.within(corners, blend.tree(self.me)).ravel())
+            neat = got.copy()._flatter(size * .15)
+            self.me = got.me if neat.leaks() else neat.me
+            return self
+        raise RecipeError(f"{self.name}: its broken edges leak: try another seed= or size= (it was {size:.4f})")
 
     def _at_once(self, others, op):
         """Pieces that stand apart go in one operation, many times faster; what is left is done one by one, where a mistake can be named."""
@@ -480,6 +538,7 @@ class Kit:
     def __init__(self, seed=0, folder=".", game=None):
         self.hairs, self.fringe, self.lights, self.leaves, self.joints = [], None, [], None, []
         self.parts, self.hulls, self.marks, self.random, self.folder = [], [], [], random.Random(seed), folder
+        self.seed = seed
         self.falls = None            # the folder where `drop` keeps what it worked out
         self.rig, self.hull_bones, self.game, self.wearer, self.hand = rig.Rig(), [], game, None, None
 
@@ -1097,10 +1156,11 @@ class Kit:
         return float(least)
 
     # ---- the model
-    def part(self, solids, look, colour=None, wear=.5, dirt=.5, rust=0.0, smooth=35, name=None, on=None, bone="root", soft=0.0, follow=None, views=None, glow=None, moss=0.0, dust=0.0, photo=None, tile=None):
+    def part(self, solids, look, colour=None, wear=.5, dirt=.5, rust=0.0, smooth=35, name=None, on=None, bone="root", soft=0.0, follow=None, views=None, glow=None, moss=0.0, dust=0.0, photo=None, tile=None, chips=0.0):
         """Adds solids to the model. look: a material of looks.py; colour: "4a5238"; wear, dirt, rust: 0 to 1.
         moss, dust: 0 to 1, on what faces the sky. glow: how brightly it shines, .5 a dial, 1.5 a screen, 4 a bulb (what the look "light" has by itself).
         The looks glass and frosted are seen through: give a pane or a bottle as one closed solid, not a hollow one.
+        chips: 0 to 1, edges really broken, for concrete and wood: see `chip`. Nothing by itself; it takes more triangles.
         on: the name of the part it is attached to (or several, or "ground"): checked to the millimetre.
         bone: the one that carries it, or a list, and then it bends between them, over about `soft` metres.
         follow: the name of a part added before, a skin that bends: this one moves as if it grew on it (hair, an ear).
@@ -1128,6 +1188,8 @@ class Kit:
                 raise RecipeError(f"part {name or s.name}: the look \"scan\" goes with f.scan(...), and only with it")
             if worn and not tile and photo_module.OWN not in s.me.uv_layers:
                 raise RecipeError(f"{name or s.name}: the photo needs tile=, the metres across one copy of it; only plane, sheet and mesh(uvs=) say where it goes by themselves")
+            if chips:                                        # on a copy: the recipe may still use the whole one, for its collision
+                s = s.copy().chip(chips, look, seed=[self.seed, len(self.parts)])
             holes = bool(worn and worn["holes"])
             if look == "scan":                               # its own holes and its own light
                 own, holes = scan.shining(s.source), scan.pierced(s.source)

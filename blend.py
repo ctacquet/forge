@@ -101,6 +101,12 @@ def blend(one, two, r, how, voxel):
         crossed.append((np.stack([e - i - j, e - j, e, e - i], 1), full[tuple(e.T)]))
         places.append(p)
         ways.append(w)
+    return skin(crossed, places, ways, lo, n, voxel)
+
+
+def skin(crossed, places, ways, lo, n, voxel):
+    """(points, four-sided faces) from where the edges of a grid cross a surface: for each way of the grid, the four cells round each edge and whether it
+    leaves the solid, the place, the way out."""
     cells = np.concatenate([c for c, _ in crossed])
     p, w = np.concatenate(places).repeat(4, 0), np.concatenate(ways).repeat(4, 0)
     flat = np.ravel_multi_index(cells.reshape(-1, 3).T, n)
