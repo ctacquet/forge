@@ -8,6 +8,8 @@ This page is enough for an object built from parts (crate, can, barrel, furnitur
 |---|---|
 | `moving` | a lid, a door, a lever: parts that move, played by AnimGraph 2 |
 | `falling` | things that pile up, spill or collapse: worked out by physics, still or played in the game |
+| `sculpting` | a carved head, a rock, a mask, a root: strokes of a brush on a solid, as on clay |
+| `hanging` | a real cloth over things, a curtain, a flag; a rope, a cable or a chain that hangs |
 | `scan` | a statue, a rock, a trophy: a finished model from elsewhere made into a prop, Tripo (optional, paid) to generate it, SkinTokens (optional, free) to find the joints of one that moves |
 | `characters` | a robot or a creature with its own skeleton: any number of legs, arms, wheels; walks, runs, falls, playable |
 | `acting` | a blow, a gesture, a reaction: poses, timing, weight, the shapes of a hand. Read it before writing any `act` or `gesture` |
@@ -110,6 +112,7 @@ def make(f, colour="4a5238"):
 - `f.outline(points or sketch, depth, at=, plane="xz")`: a flat outline given a thickness. `xz` seen from the side, `xy` from above, `yz` from the front.
 - `f.tube(path, r, segs, bend=, cap="flat")`, `f.sweep(sketch, path, bend=, closed=)`: a round bar, or a profile, along points.
 - Ready-made: `f.barrel`, `f.rope`, `f.basket` (each returns several lists of solids), `f.sack`, `f.tarp`, `f.cover`.
+- `f.drape(w, h, at, on=crates)`: a cloth that really falls on things, or hangs by its `pin`. `f.hang(a, b, slack)`: the path of a rope or a chain between two points; `f.chain(path)`: its links. `help hanging`.
 - `f.scatter(small, on, count, gap=, sink=)`: copies strewn over a surface.
 - `f.drop(solids, on=bowl)`: they fall and lie where they end: `help falling`.
 - `f.plane(w, h, at=, facing=)`: thin, seen from both sides, for a picture: `help pictures`.
@@ -118,7 +121,7 @@ def make(f, colour="4a5238"):
 
 ### Moves on a solid (they change it and return it)
 
-`move(x, y, z)`, `rot(x, y, z)` in degrees, `scale`, `mirrored("y")`, `at((x, y, z, yaw), ...)` for copies, `bevel(width, segs, edges)`, `grid(step)` then `warp(fn)`, `dent(...)` or `noise(amount, scale)`, `shear(angle)`, `decimate(tris)`, `cut(others)`, `add(others)`, and `smooth_add / smooth_cut / smooth_intersect(other, r=.03)` for a rounded join. `copy()` first to keep the original. Give all the cuts together, `cut(list)`: much faster.
+`move(x, y, z)`, `rot(x, y, z)` in degrees, `scale`, `mirrored("y")`, `at((x, y, z, yaw), ...)` for copies, `bevel(width, segs, edges)`, `grid(step)` then `warp(fn)`, `dent(...)` or `noise(amount, scale)`, `shear(angle)`, `decimate(tris)`, `cut(others)`, `add(others)`, and `smooth_add / smooth_cut / smooth_intersect(other, r=.03)` for a rounded join, `sculpt(strokes...)` for what has no flat face: `help sculpting`. `copy()` first to keep the original. Give all the cuts together, `cut(list)`: much faster.
 
 ### Parts, markings, collision
 
@@ -137,7 +140,7 @@ def make(f, colour="4a5238"):
 - Real objects are made of parts: seams, rims, bolts, hinges, battens. Model those, and leave the grain and scratches to the textures.
 - Boards and bags are never identical: use `f.random` for differences of a millimetre or two.
 - Two surfaces in the same plane flicker: move one by a millimetre.
-- Before starting, read the one example nearest to your object, not all of them, in `recipes/`: `weapon_crate.py` (boards and `PARTS`), `jerrycan.py` (sheet metal), `water_pump.py` (joined shapes, sketches), `barrel.py` (ready-made shapes), `sandbag_wall.py`, `chest.py` (opens), `lantern.py` (glass, light, moss), `road_block.py` (broken edges), `robot.py` and `crawler.py` (characters), `wire_fence.py` (a picture with holes), `apple_bowl.py` and `brick_wall.py` (falling).
+- Before starting, read the one example nearest to your object, not all of them, in `recipes/`: `weapon_crate.py` (boards and `PARTS`), `jerrycan.py` (sheet metal), `water_pump.py` (joined shapes, sketches), `barrel.py` (ready-made shapes), `sandbag_wall.py`, `chest.py` (opens), `lantern.py` (glass, light, moss), `road_block.py` (broken edges), `robot.py` and `crawler.py` (characters), `wire_fence.py` (a picture with holes), `apple_bowl.py` and `brick_wall.py` (falling), `stone_guardian.py` (sculpted), `covered_crates.py` (cloth), `hanging_sign.py` (chains).
 
 ## Errors
 

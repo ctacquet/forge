@@ -16,6 +16,7 @@ import beast
 import blend
 import chips as broken
 import creature
+import drape
 import flesh
 import gaps
 import held
@@ -25,6 +26,7 @@ import photo as photo_module
 import plant
 import rig
 import scan
+import sculpt as clay
 import tumble
 import views
 from sketch import Sketch
@@ -313,6 +315,28 @@ class Solid:
             return self
         raise RecipeError(f"{self.name}: its broken edges leak: try another seed= or size= (it was {size:.4f})")
 
+    def sculpt(self, *strokes, mirror=None, tris=4000, detail=1.0):
+        """Strokes of a brush on a closed solid, as on clay, one after the other: (brush, (x, y, z) or [points], radius or [one for each point], height).
+        draw clay (flat on top) dig crease ridge inflate: height in metres, a quarter of the radius without it. pull: (dx, dy, dz), for horns, ears, a nose.
+        pinch flatten fill smooth: strength, 0 to 1. Points are brought onto the surface. mirror="y": also on the other side.
+        It makes its own triangles, then goes back to `tris`; detail: finer (2) or coarser (.5) work. `help sculpting`."""
+        if mirror not in (None, "x", "y", "z"):
+            raise RecipeError(f"{self.name}: mirror is x, y or z, not {mirror}")
+        if self.leaks():
+            raise RecipeError(f"{self.name}: sculpt needs a closed solid")
+        if not .1 <= detail <= 4:
+            raise RecipeError(f"{self.name}: detail goes from .1 to 4, not {detail}")
+        try:
+            points, faces = clay.sculpt(self.me, strokes, mirror and "xyz".index(mirror), detail)
+        except clay.SculptError as e:
+            raise RecipeError(f"{self.name}: {e}") from None
+        self.me = bpy.data.meshes.new(self.name)
+        self.me.from_pydata(points.tolist(), [], faces.tolist())
+        self.decimate(tris)
+        if self.leaks():
+            raise RecipeError(f"{self.name}: once sculpted, {tris} triangles are too few to keep it closed: more tris=")
+        return self
+
     def _at_once(self, others, op):
         """Pieces that stand apart go in one operation, many times faster; what is left is done one by one, where a mistake can be named."""
         left = []
@@ -441,8 +465,9 @@ def rounded(p, bend):
 
 
 def sheet_of(rows, thick, name):
-    """A closed solid from a grid of points: the sheet and its back, `thick` under it."""
+    """A closed solid from a grid of points: the sheet and its back, `thick` under it (one number, or one for each point)."""
     h, w = len(rows), len(rows[0])
+    thick = np.broadcast_to(thick, (h, w)).tolist()
     bm = bmesh.new()
 
     def normal(j, i):
@@ -450,7 +475,7 @@ def sheet_of(rows, thick, name):
         b = rows[min(j + 1, h - 1)][i] - rows[max(j - 1, 0)][i]
         return a.cross(b).normalized()
     top = [[bm.verts.new(rows[j][i]) for i in range(w)] for j in range(h)]
-    low = [[bm.verts.new(rows[j][i] - normal(j, i) * thick) for i in range(w)] for j in range(h)]
+    low = [[bm.verts.new(rows[j][i] - normal(j, i) * thick[j][i]) for i in range(w)] for j in range(h)]
     for j in range(h - 1):
         for i in range(w - 1):
             bm.faces.new((top[j][i], top[j][i + 1], top[j + 1][i + 1], top[j + 1][i]))
@@ -1001,6 +1026,116 @@ class Kit:
                 ring.append((q.x, q.y, sz - fall * t * (1 + .06 * wave * t)))
             rings.append(ring)
         return shell([[Vector(p) + Vector(at) for p in r] for r in rings], thick, name)
+
+    def drape(self, w, h, at, on=(), facing="top", pin=None, stiff=.3, thick=.003, step=None, floor=0.0, wind=(0, 0, 0), seconds=4.0, tris=3000, gather=1.0, name="cloth"):
+        """A real cloth that falls over solids, or hangs: a tablecloth, a tarp on a pile, a curtain, a flag. w, h: its two sides in metres; at: its middle before it falls, clear of everything.
+        on: the solids that it meets (they are not moved); floor: the height of the ground, None without one. facing="top": it starts lying flat; front back left right: upright.
+        pin: what holds it: "top" (its upper edge), "corners" (the four, or the upper two when upright), or places [(x, y, z), ...], each the nearest point of the cloth.
+        stiff: 0 silk, .3 cotton, 1 canvas; step: metres between two points, finer folds when smaller; wind: metres per second; gather: .5, a curtain drawn together to half its width, in pleats. One solid, `thick` metres thick. `help hanging`."""
+        ways = {"top": ((1, 0, 0), (0, 1, 0)), "front": ((0, 1, 0), (0, 0, 1)), "back": ((0, -1, 0), (0, 0, 1)), "left": ((-1, 0, 0), (0, 0, 1)), "right": ((1, 0, 0), (0, 0, 1))}
+        if facing not in ways:
+            raise RecipeError(f"{name}: facing is {', '.join(ways)}, not {facing}")
+        if not 0 <= stiff <= 1:
+            raise RecipeError(f"{name}: stiff goes from 0 to 1, not {stiff}")
+        step = step or max(w, h) / 56
+        nu, nv = max(3, round(w / step)), max(3, round(h / step))
+        if nu * nv > 10000:
+            raise RecipeError(f"{name}: {nu} x {nv} points, 10000 at most: a larger step=")
+        u, v = (np.array(x, float) for x in ways[facing])
+        rows = np.array(at, float) + np.linspace(-w / 2, w / 2, nu + 1)[None, :, None] * u + np.linspace(-h / 2, h / 2, nv + 1)[:, None, None] * v
+        if gather != 1:
+            if not .3 <= gather < 1 or facing == "top":
+                raise RecipeError(f"{name}: gather goes from .3 to 1, for a cloth that starts upright")
+            # pleats as deep as it takes for the cloth to keep its length along them
+            s, pleats, deep = np.linspace(0, 1, 20 * nu + 1), max(1, round(w * gather / .14)), 0.0
+            for deep in np.linspace(0, w, 2000):
+                line = np.stack((s * w * gather, deep * np.sin(2 * math.pi * pleats * s)), 1)
+                long = np.append(0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1)))
+                if long[-1] >= w:
+                    break
+            x, y = (np.interp(np.linspace(0, long[-1], nu + 1), long, line[:, k]) for k in range(2))
+            rows = np.array(at, float) + (x - w * gather / 2)[None, :, None] * u + y[None, :, None] * np.cross(u, v) + np.linspace(-h / 2, h / 2, nv + 1)[:, None, None] * v
+        held = np.zeros(rows.shape[:2], bool)
+        if pin == "top" and facing != "top":
+            held[-1] = True
+        elif pin == "corners":
+            held[[-1, -1] if facing != "top" else [0, 0, -1, -1], [0, -1] if facing != "top" else [0, -1, 0, -1]] = True
+        elif isinstance(pin, (list, tuple)) and pin:
+            for q in pin:
+                far = np.linalg.norm(rows - np.array(q, float), axis=2)
+                if far.min() > 2 * step:
+                    raise RecipeError(f"{name}: pin {tuple(q)} is {far.min():.2f} m from the cloth")
+                held[np.unravel_index(far.argmin(), far.shape)] = True
+        elif pin is not None:
+            raise RecipeError(f"{name}: pin is \"top\" (of a cloth that starts upright), \"corners\" or places, not {pin!r}")
+        solids, slack = list(flat([on])), min(.004, step * .15)      # it lies a little high, so that no corner comes through when its triangles go
+        if floor is None and not solids and not held.any():
+            raise RecipeError(f"{name}: nothing stops it: on=, floor= or pin=")
+        try:
+            rows = drape.kept(self.falls, rows, held, [s.me for s in solids], thick, slack, stiff, floor, tuple(wind), seconds)
+        except drape.DrapeError as e:
+            raise RecipeError(f"{name}: {e}") from None
+        # its back comes down that much, but for the hem, which shows how thick it is
+        deep = np.minimum.outer(*(np.minimum(np.arange(n), np.arange(n)[::-1]) for n in rows.shape[:2]))
+        return sheet_of([[Vector(p) for p in r] for r in rows], thick + (slack - .0004) * np.clip(deep / 3, 0, 1), name).decimate(tris)
+
+    def hang(self, a, b, slack=.05, points=24):
+        """The path of a rope, a cable or a chain that hangs between two points: for `tube`, `rope`, `sweep` or `chain`. slack: how much longer it is than the straight line (.05: 5 %)."""
+        a, b = Vector(a), Vector(b)
+        across, rise = math.hypot(b.x - a.x, b.y - a.y), b.z - a.z
+        if slack <= 0 or across < 1e-6:
+            raise RecipeError("hang: slack above 0, and two points that are not one above the other")
+        long = (b - a).length * (1 + slack)
+        want, lo, hi = math.sqrt(long ** 2 - rise ** 2) / across, 1e-6, 50.0      # sinh( x ) / x = want, x: half the width over the curve's size
+        for _ in range(80):
+            x = (lo + hi) / 2
+            lo, hi = (x, hi) if math.sinh(x) / x < want else (lo, x)
+        size = across / (2 * x)
+        low = across / 2 - size * math.atanh(rise / long)                     # where it is lowest
+        foot = a.z - size * math.cosh(low / size)
+        out = []
+        for i in range(points + 1):
+            t = i / points
+            p = a.lerp(b, t)
+            out.append((p.x, p.y, foot + size * math.cosh((t * across - low) / size)))
+        return out
+
+    def chain(self, path, link=.04, wire=.004, wide=None, segs=6, name="chain"):
+        """Links along a path, each turned a quarter from the last: a list of solids. link: length of one; wire: radius of its bar; wide: its width, .7 of its length.
+        About 100 to 200 triangles a link: a long chain seen from afar is better as a `tube`."""
+        wide = wide or link * .7
+        if wide < 6.4 * wire or link < wide:
+            raise RecipeError(f"{name}: links of {link} x {wide:.3f} m leave no room for a bar of radius {wire}: a tenth of their length, or less")
+        p = [Vector(q) for q in path]
+        ends = [0.0]
+        for a, b in zip(p, p[1:]):
+            ends.append(ends[-1] + (b - a).length)
+        # the inside of each link rests on the bar of the next; the links stretch or shorten a little to end with the path
+        n = max(1, round(ends[-1] / (link - 4 * wire)))
+        gap = ends[-1] / n
+        link = max(wide, gap + 4 * wire + min(.0005, .12 * wire))
+
+        def place(s):
+            i = next((i for i in range(1, len(ends)) if ends[i] >= s), len(ends) - 1)
+            return p[i - 1].lerp(p[i], (s - ends[i - 1]) / max(ends[i] - ends[i - 1], 1e-12))
+        r, straight = wide / 2 - wire, (link - wide) / 2
+        ring = [(side * straight + r * math.cos(w), r * math.sin(w)) for side, turn_ in ((1, -90), (-1, 90)) for w in (math.radians(turn_ + 45 * k) for k in range(5))]
+        out, side = [], None
+        for i in range(n):
+            a, b = place(i * gap), place((i + 1) * gap)
+            along = (b - a).normalized()
+            side = along.orthogonal().normalized() if side is None else (side - along * side.dot(along)).normalized()
+            flat_ = side if i % 2 else along.cross(side)
+            up, mid = along.cross(flat_), (a + b) / 2
+            rings = []
+            for j, (x, y) in enumerate(ring):
+                before, after = ring[j - 1], ring[(j + 1) % len(ring)]
+                way = Vector((after[0] - before[0], after[1] - before[1])).normalized()
+                outward = along * way[1] - flat_ * way[0]
+                c = mid + along * x + flat_ * y
+                rings.append([c + (outward * math.cos(w) + up * math.sin(w)) * wire for w in (2 * math.pi * k / segs for k in range(segs))])
+            out.append(skin(rings, name, closed_ends=False))
+        return out
 
     # ---- spread about
     def scatter(self, solid, on, count, faces="top", seed=0, gap=0.0, size=(.8, 1.2), sink=0.0, upright=False):

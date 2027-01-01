@@ -9,7 +9,7 @@
   python <forge> render NAME [NAME ...]  a picture to show, of finished models: a recipe already made, any model of the project, or a .vmdl, .glb, .fbx, .obj file (`help render`)
   python <forge> render NAME --film turn    a film: a full turn, or the movements of the model by name (open, or open,close)
   python <forge> list                   the recipes and their variants
-  python <forge> help WORD              one topic of the guide (moving, falling, scan, characters, clothes, building, plants, scenes, animals, pictures, render, settings) or one function (bevel, sweep, mark...)
+  python <forge> help WORD              one topic of the guide (moving, falling, sculpting, hanging, scan, characters, clothes, building, plants, scenes, animals, pictures, render, settings) or one function (bevel, sweep, mark...)
   python <forge> rule "..."             records a correction for every project (--here: for this one only); without text, prints them all
   python <forge> tripo [yes|no|forget]  whether you use Tripo (optional, paid) for the shapes Forge sbox cannot build; without a word, says what is saved
   python <forge> tripo [h3.5|h3.1]      which Tripo model to use: h3.5 (the finest) unless you choose the other

@@ -16,6 +16,7 @@ def run():
     import bpy
     import numpy as np
 
+    import blend
     import kit as K
     import pack
     import plant
@@ -37,6 +38,101 @@ def run():
         def near(self, got, want, slack=1e-5):
             for a, b in zip(got, want, strict=True):
                 self.assertAlmostEqual(a, b, delta=slack)
+
+        # ---- sculpting, cloth, chains
+        def ball(self):
+            return self.f.lathe([(0, 0), *((.2 * math.sin(a), .2 - .2 * math.cos(a)) for a in np.linspace(.2, math.pi - .2, 12)), (0, .4)], 24, name="ball")
+
+        def test_sculpt_goes_where_it_is_told(self):
+            whole = self.ball()
+            for brush, sign in (("draw", 1), ("clay", 1), ("inflate", 1), ("ridge", 1), ("dig", -1), ("crease", -1)):
+                s = self.ball().sculpt((brush, [(.2, -.05, .2), (.2, .05, .2)], .08, .02), tris=9000)
+                self.assertEqual(s.leaks(), 0, brush)
+                at = np.array([v.co for v in s.me.vertices])
+                front = at[at[:, 0] > 0]
+                here = front[np.linalg.norm(front[:, 1:] - (0, .2), axis=1).argmin()]
+                self.assertAlmostEqual(here[0] - .2, sign * .02, delta=.006, msg=brush)
+                self.assertAlmostEqual(at[:, 0].min(), whole.box()[0][0], 4, brush)        # the other side has not moved
+            self.assertGreater(s.sculpt(("pull", (0, 0, .4), .06, (0, 0, .15)), tris=9000).box()[1][2], .53)
+            lump = self.ball().sculpt(("draw", (.2, 0, .2), .08, .03), tris=9000)
+            high = lump.box()[1][0]
+            self.assertLess(lump.copy().sculpt(("flatten", (.23, 0, .2), .1), tris=9000).box()[1][0], high - .005)
+            self.assertLess(lump.copy().sculpt(("smooth", (.23, 0, .2), .1, 1), tris=9000).box()[1][0], high - .001)
+
+        def test_sculpt_mirror_and_budget(self):
+            s = self.ball().sculpt(("pull", (0, .12, .36), .05, (0, .08, .12)), mirror="y", tris=2000)
+            self.assertLessEqual(len(s.me.polygons), 2000)
+            self.assertEqual(s.leaks(), 0)
+            at = np.array([v.co for v in s.me.vertices])
+            for side in (1, -1):
+                self.assertGreater(at[at[:, 1] * side > .05][:, 2].max(), .44)
+
+        def test_sculpt_says_what_is_wrong(self):
+            for stroke, said in ((("blob", (0, 0, 0), .1), "stroke 1 .blob.: no such brush"), (("draw", (1, 0, .2), .1), "from the surface"), (("pull", (.2, 0, .2), .1), "dx, dy, dz"),
+                                 (("smooth", (.2, 0, .2), .1, 3), "0 to 1"), (("draw", (0, 0), .1), "written")):
+                with self.assertRaisesRegex(K.RecipeError, said):
+                    self.ball().sculpt(stroke)
+            with self.assertRaisesRegex(K.RecipeError, "mirror"):
+                self.ball().sculpt(mirror="left")
+
+        def test_drape_lies_on_a_box(self):
+            f = self.f
+            box = f.box(.4, .4, .3).bevel(.005, 1)
+            d = f.drape(.8, .8, (0, 0, .33), on=box, step=.03, thick=.003, seconds=2.5, tris=2500)
+            self.assertEqual(d.leaks(), 0)
+            lo, hi = d.box()
+            self.assertAlmostEqual(hi[2], .307, delta=.006)
+            self.assertLess(lo[2], .2)                                   # its sides came down
+            self.assertGreaterEqual(lo[2], -.001)
+            top = blend.tree(d.me)
+            for x, y in ((0, 0), (.15, .15), (.19, 0), (-.19, .1)):      # the box never shows through
+                hit = top.ray_cast((x, y, 1), (0, 0, -1))[0]
+                self.assertGreater(hit.z, .3)
+
+        def test_drape_hangs_and_is_kept(self):
+            f = self.f
+            f.falls = Path(self.folder.name) / "falls"
+            how = dict(facing="front", pin="corners", floor=None, step=.05, seconds=1)
+            a = f.drape(.6, .6, (0, 0, 1), **how)
+            self.assertAlmostEqual(a.box()[1][2], 1.3, delta=.01)
+            self.assertEqual(len(list(f.falls.glob("cloth_*.npz"))), 1)
+            with mock.patch("drape.fall", side_effect=AssertionError("worked out again")):
+                self.near(f.drape(.6, .6, (0, 0, 1), **how).box()[0], a.box()[0], 1e-4)
+            for bad, said in ((dict(pin="left"), "pin"), (dict(pin=[(5, 0, 0)]), "from the cloth"), (dict(facing="up"), "facing"), (dict(stiff=2), "stiff"), (dict(floor=None), "nothing stops"), (dict(step=.001), "larger step")):
+                with self.assertRaisesRegex(K.RecipeError, said):
+                    f.drape(.6, .6, (0, 0, 1), **bad)
+
+        def test_drape_gathers_and_flies(self):
+            f = self.f
+            how = dict(floor=None, step=.04, seconds=1)
+            c = f.drape(1, .8, (0, 0, 1), facing="front", pin="top", gather=.6, **how)
+            self.assertEqual(c.leaks(), 0)
+            self.assertAlmostEqual(c.size()[1], .6, delta=.08)
+            self.assertGreater(c.size()[0], .06)                         # pleats
+            pole = [(0, 0, .6 + .04 * i) for i in range(21)]
+            still, blown = (f.drape(1, .8, (.5, 0, 1), facing="right", pin=pole, wind=w, **dict(how, seconds=2.5)).box() for w in ((0, 0, 0), (8, 0, 0)))
+            self.assertGreater(blown[1][0], still[1][0] + .1)            # the wind holds it out from its pole
+            with self.assertRaisesRegex(K.RecipeError, "gather"):
+                f.drape(1, 1, (0, 0, 1), gather=.5)
+
+        def test_hang_and_chain(self):
+            f = self.f
+            path = f.hang((0, 0, 1), (1, 0, 1.3), .1, points=200)
+            self.near(path[0], (0, 0, 1))
+            self.near(path[-1], (1, 0, 1.3))
+            self.assertAlmostEqual(sum(math.dist(a, b) for a, b in zip(path, path[1:])), 1.1 * math.hypot(1, .3), 3)
+            self.assertLess(min(p[2] for p in path), 1)
+            for way in (path, [(0, 0, 1), (0, 0, .5)]):
+                links = f.chain(way, .04, .004)
+                self.assertEqual(sum(s.leaks() for s in links), 0)
+                self.assertTrue(all(s.volume() > 0 for s in links))
+                self.assertGreater(min(f.clearance(a, b) for a, b in zip(links, links[1:])), 0)        # none goes through the next
+                self.assertLess(max(f.clearance(a, b) for a, b in zip(links, links[1:])), .001)        # and each holds the next, for the checks
+            for a, b, slack in (((0, 0, 0), (0, 0, 1), .1), ((0, 0, 0), (1, 0, 0), 0)):
+                with self.assertRaisesRegex(K.RecipeError, "hang"):
+                    f.hang(a, b, slack)
+            with self.assertRaisesRegex(K.RecipeError, "no room"):
+                f.chain(path, .02, .003)
 
         # ---- sketches
         def test_sketch_area(self):
