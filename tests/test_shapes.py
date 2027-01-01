@@ -713,14 +713,14 @@ def run():
                     if leaves is f.leaves:
                         self.near(np.ptp(every, axis=0), (width, width, height), .06 * height)
                     first = np.flatnonzero(np.diff(leaves["card"], prepend=-1))
-                    feet = (leaves["points"][first] + leaves["points"][first + 1]) / 2
+                    feet = leaves["points"][first]
                     hold = np.array([(((at - p) ** 2).sum(1) + (wind[:, 2] - b) ** 2 * 1e3).argmin() for p, b in zip(feet, leaves["colours"][first, 2])])        # on its own branch
                     rest = feet - at[hold]
                     for time in (0, 1.3, 4.1):
                         gust = dict(wind=(1.3, .7, 0), strength=plant.sway(height))
                         w = plant.blown(at * 39.37, out, wind, time, **gust) / 39.37
                         l = plant.blown(leaves["points"] * 39.37, leaves["normals"], leaves["colours"], time, **gust) / 39.37
-                        moved = np.linalg.norm((l[first] + l[first + 1]) / 2 - w[hold] - rest, axis=1)
+                        moved = np.linalg.norm(l[first] - w[hold] - rest, axis=1)
                         self.assertLess(np.percentile(moved, 95), .03 * slack, f"{kind} at {time} s")
                         self.assertLess(moved.max(), .07 * slack, f"{kind} at {time} s")
                         self.assertGreater(np.linalg.norm(w - at, axis=1).max(), .003, kind)

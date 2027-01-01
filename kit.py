@@ -1206,21 +1206,27 @@ class Kit:
             self.toggle(parameter or f"b_{clip}", on=clip, off=f"{clip}_undo", seconds=.02)          # a longer blend would hurry its start
         return list(zip(solids, names))
 
-    def plant(self, height, width, kind="tree", leaf=None, colour="4a6a2a", tip="8a9a45", bark="5d4f40", trunk=None, size=None, count=None, droop=None, seed=1, moss=0.0, wind=1.0, at=(0, 0, 0)):
+    def plant(self, height, width, kind="tree", leaf=None, colour=None, tip=None, bark="5d4f40", trunk=None, size=None, count=None, droop=None, seed=1, moss=0.0, wind=1.0, at=(0, 0, 0)):
         """A whole plant, its leaves moved by the wind of the game; it adds its parts and its collision (the foot of the trunk) by itself.
-        kind: tree, fir or bush; leaf: broad, long or needle; colour, tip: the darkest and the palest leaves; trunk: its radius, in metres;
+        kind: tree, fir or bush; leaf: oak, elm, beech, maple, willow, fir, pine, or a picture of forge/ref (leaves side by side, stems at the bottom, on a
+        transparent background); colour, tip: the darkest and the palest leaves, those of the photo without them; trunk: its radius, in metres;
         size, count: how long a sprig of leaves is, and how many; droop: how much they hang;
         wind: how easily it moves, 2 twice as much, 0 still."""
         if kind not in plant.HABITS:
             raise RecipeError(f"plant: kind is {', '.join(plant.HABITS)}, not {kind}")
-        leaf = leaf or ("needle" if kind == "fir" else "broad")
-        if leaf not in plant.LEAVES:
-            raise RecipeError(f"plant: leaf is {', '.join(plant.LEAVES)}, not {leaf}")
+        leaf = leaf or ("fir" if kind == "fir" else "beech")
+        leaf = plant.OLD.get(leaf, leaf)
+        own = Path(leaf).suffix != ""
+        if not own and leaf not in plant.LEAVES:
+            raise RecipeError(f"plant: leaf is {', '.join(plant.LEAVES)}, or a .png of forge/ref, not {leaf}")
+        photo, leaf = Path(self.folder) / leaf if own else Path(__file__).parent / "leaves" / f"{plant.LEAVES[leaf][0]}.png", "beech" if own else leaf
+        if not photo.exists():
+            raise RecipeError(f"plant: no picture {photo.name} in {photo.parent}")
         if self.leaves:
             raise RecipeError("one plant per model: strew several models with the scatter of a scene")
         trunk = trunk or (.022 * height + .01 if kind != "bush" else .018 + .008 * height)
         size = size or (min(.75, .10 + .065 * height) if kind != "bush" else min(.42, .10 + .16 * height))
-        count = count or max(60, min(1100, round({"bush": 1.6, "tree": 1.35, "fir": 2.4}[kind] * math.pi * width * height / size ** 2)))
+        count = count or max(60, min(1900, round({"bush": 2.2, "tree": 2.5, "fir": 4.6}[kind] * math.pi * width * height / size ** 2)))
         made, cards = plant.fitted(kind, height, width, trunk, dict(kind=leaf, size=size, count=count, droop=droop if droop is not None else .10 if kind == "fir" else .22), seed)
         points, faces, uv, grain, tints = plant.wood(made)
         off = np.array(at, float)
@@ -1234,7 +1240,16 @@ class Kit:
         self.parts[-1]["sways"] = True
         for k in ("points", "roots"):
             cards[k] = cards[k] + off
-        self.leaves = dict(cards, picture=plant.picture(leaf, colour, tip, seed), pale=tip, height=height, wind=wind)
+        im = bpy.data.images.load(str(photo), check_existing=False)
+        strip = np.empty(len(im.pixels), np.float32)
+        im.pixels.foreach_get(strip)
+        strip = strip.reshape(im.size[1], im.size[0], -1)
+        bpy.data.images.remove(im)
+        try:
+            maps, mean = plant.picture(leaf, strip, colour, tip, size, seed)
+        except ValueError as e:
+            raise RecipeError(f"plant: {photo.name}: {e}")
+        self.leaves = dict(cards, maps=maps, mean=mean, height=height, wind=wind)
         self.hull(self.cyl(trunk * (1.25 if kind != "bush" else 1.6), min(height * (.45 if kind != "bush" else .30), 3.0), at=at, segs=8))
         return s
 

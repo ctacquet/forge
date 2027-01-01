@@ -586,11 +586,10 @@ def shown_hair(made, folder, key):
 
 
 def shown_leaves(kit, folder, key):
-    """The leaves as an object, for the pictures; and their two maps in the folder."""
+    """The leaves as an object, for the pictures; and their maps in the folder."""
     l = kit.leaves
-    a = l["picture"]
-    (folder / f"{key}_leaves_color.png").write_bytes(hair.png(a[..., :3]))
-    (folder / f"{key}_leaves_mask.png").write_bytes(hair.png(a[..., 3]))
+    for w, a in l["maps"].items():
+        (folder / f"{key}_leaves_{w}.png").write_bytes(hair.png(a))
     me = bpy.data.meshes.new("leaves")
     me.from_pydata(l["points"].tolist(), [], l["triangles"].tolist())
     me.uv_layers.new(name="UVMap").data.foreach_set("uv", l["uv"][l["triangles"].ravel()].astype(np.float32).ravel())
@@ -604,7 +603,11 @@ def shown_leaves(kit, folder, key):
     b.inputs["Roughness"].default_value = .7
     ink, mask = N.new("ShaderNodeTexImage"), N.new("ShaderNodeTexImage")
     ink.image, mask.image = (bpy.data.images.load(str(folder / f"{key}_leaves_{w}.png"), check_existing=False) for w in ("color", "mask"))
-    mask.image.colorspace_settings.name = "Non-Color"
+    lean, relief = N.new("ShaderNodeTexImage"), N.new("ShaderNodeNormalMap")
+    lean.image = bpy.data.images.load(str(folder / f"{key}_leaves_normal.png"), check_existing=False)
+    mask.image.colorspace_settings.name = lean.image.colorspace_settings.name = "Non-Color"
+    L.new(lean.outputs[0], relief.inputs["Color"])
+    L.new(relief.outputs[0], b.inputs["Normal"])
     cut = N.new("ShaderNodeMath")
     cut.operation, cut.inputs[1].default_value = "GREATER_THAN", .4
     L.new(mask.outputs[0], cut.inputs[0])
@@ -640,7 +643,7 @@ def growing(ob, kit, key, assets, folder):
         colours = np.concatenate([np.c_[wind[near], np.ones(len(near))], l["colours"]])
         dmx.mesh(out / f"{key}{n or ''}.dmx", key, [], np.concatenate([c[:, :3], l["points"]]) * INCH, np.concatenate([c[:, 5:], l["normals"]]),
                  np.concatenate([c[:, 3:5], l["uv"]]), sets, None, key, colours)
-    said = dict(key=key, folder=folder, sway=f"{sway:.3f}", edge=f"{plant.EDGE * blow:.3f}", branch=f"{plant.BRANCH * blow:.3f}", pale=" ".join(f"{v:.3f}" for v in looks.rgb(kit.leaves["pale"])[:3]))
+    said = dict(key=key, folder=folder, sway=f"{sway:.3f}", edge=f"{plant.EDGE * blow:.3f}", branch=f"{plant.BRANCH * blow:.3f}", through=" ".join(f"{min(1, v * k):.3f}" for v, k in zip(kit.leaves["mean"] ** (1 / 2.2), (1.35, 1.35, .9))))
     return {f"{key}_{w}.vmat": Template((TEMPLATES / f"{w}.vmat").read_text(encoding="utf-8")).substitute(said) for w in ("wood", "leaves")}
 
 
