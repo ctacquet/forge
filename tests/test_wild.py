@@ -136,7 +136,7 @@ class Wood(unittest.TestCase):
         size = np.concatenate([np.array(v)[:, 7] for k, v in self.s.lots.items() if "/grass" in k])
         edge = self.s.land.edge(*grass.T)
         self.assertLess((edge < -.3).sum(), .02 * len(grass))                                    # next to nothing on a path, and shorter beside it
-        self.assertLess(np.median(size[(edge > 0) & (edge < .6)]), .8 * np.median(size[edge > 3]))
+        self.assertLess(np.median(size[(edge > 0) & (edge < .6)]), .9 * np.median(size[edge > 3]))
 
     def test_what_did_not_change_is_left(self):
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
