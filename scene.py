@@ -338,8 +338,10 @@ class Scene:
         rough = wild.noise(x, y, 2.2, 77) - .5
         keep = r.uniform(size=len(x)) < np.clip(1.15 - 1.25 * c.read(c.shade, x, y) + rough * .5, .04, 1) * np.clip(2.2 - 3 * c.read(c.steep, x, y), 0, 1)
         side, lived = land.edge(x, y) - rough * .7 + .05, land.lived(x, y, rough)
+        lot = np.clip(.5 + 1.4 * (wild.noise(x, y, 5, 79) - .5), 0, 1)                                              # in patches: thick and tall here, short and thin there
+        keep &= r.uniform(size=len(x)) < .5 + .5 * lot
         keep &= r.uniform(size=len(x)) < np.where(side > 0, np.clip(.45 + side / .9, 0, 1), .05) * (1 - .55 * lived)
-        tall = np.clip(.5 + side / 1.6, .35, 1) * (1 - .35 * lived) * (.72 + .6 * wild.noise(x, y, 5, 79))          # feet keep it short; and it is never mown level
+        tall = np.clip(.5 + side / 1.6, .35, 1) * (1 - .35 * lived) * (.45 + .9 * lot)          # feet keep it short; and it is never mown level
         for px, py, turn, deep, wide in self.cleared:
             a, b = math.cos(math.radians(turn)), math.sin(math.radians(turn))
             keep &= (abs((x - px) * a + (y - py) * b) > deep / 2) | (abs((y - py) * a - (x - px) * b) > wide / 2)

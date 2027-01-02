@@ -133,7 +133,7 @@ def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reac
     seen: the views that paint the look "picture" (views.py). width: how far wear reaches from an edge, in metres (it follows the size of the model); reach: how far a recess is shaded."""
     own, under, tone_change, rough, relief, depth = LOOKS[look]
     if photo and look == "bark":
-        depth *= .15               # a photograph of bark has its shadows already: less relief than the painted one
+        depth *= .4               # a photograph of bark has its shadows already: less relief than the painted one
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     t = m.node_tree
@@ -260,7 +260,9 @@ def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reac
             crack = maths("SUBTRACT", 1.0, ramp(free("ABSOLUTE", free("SINE", free("MULTIPLY", turn, 2.5), 0.0), 0.0), .015, .07))
             ring = free("MULTIPLY", ring, free("SUBTRACT", 1.0, maths("MULTIPLY", crack, ramp(noise(.04, detail=2, shift=89), .45, .6))))
             ring = free("MULTIPLY", ring, free("ADD", .8, free("MULTIPLY", noise(.02, (1, 1, 1), 6), .4)))
-            tone = mix(yz.outputs[2], tone, mix(1.0, (photo_module.EVEN * 1.15,) * 3 + (1.0,), ring, "MULTIPLY"))
+            old = min(1, max(0, (dirt - .5) * 4))                                     # years of rain turn a sawn end grey and dark, never evenly
+            grey = mix(maths("MULTIPLY", ramp(noise(.09, detail=5, shift=97), .25, .6), old), (1.0,) * 4, (.44, .42, .40, 1.0))
+            tone = mix(yz.outputs[2], tone, mix(1.0, (photo_module.EVEN * 1.15,) * 3 + (1.0,), mix(1.0, ring, grey, "MULTIPLY"), "MULTIPLY"))
         lum = node("ShaderNodeRGBToBW")
         L.new(tone, lum.inputs[0])
         hairs = maths("POWER", lum.outputs[0], .5)

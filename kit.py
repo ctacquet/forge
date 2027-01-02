@@ -1233,7 +1233,7 @@ class Kit:
         photo, leaf = Path(self.folder) / leaf if own else Path(__file__).parent / "leaves" / f"{plant.LEAVES[leaf][0]}.png", "beech" if own else leaf
         if not photo.exists():
             raise RecipeError(f"plant: no picture {photo.name} in {photo.parent}")
-        rind = rind or ("pine" if leaf in plant.NEEDLES else "beech" if leaf == "beech" and not own else "oak")
+        rind = rind or ("pine" if leaf in plant.NEEDLES else "oak")
         if rind not in plant.RINDS:
             raise RecipeError(f"plant: rind is {', '.join(plant.RINDS)}, not {rind}")
         if self.leaves:

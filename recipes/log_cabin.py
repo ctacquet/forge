@@ -38,7 +38,7 @@ VARIANTS = {
 
 def log(f, a, b, z, axis="y", x=0.0, calm=1.0):
     """A peeled log from a to b, never quite round nor straight, but true at its two ends where the next piece takes over. calm=0: free ends."""
-    r, n = f.random, 12
+    r, n = f.random, 16
     s = f.cyl(LOG, b - a, at=(x, a, z) if axis == "y" else (a, x, z), axis=axis, segs=n, name="log").grid(.32)
     p, q, k = r.uniform(0, 6.3), r.uniform(0, 6.3), 1 if axis == "y" else 0
 
