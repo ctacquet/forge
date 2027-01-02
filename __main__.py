@@ -387,7 +387,7 @@ def main(args):
     ap.add_argument("--page", action="store_true")
     ap.add_argument("--here", action="store_true")
     ap.add_argument("--heavy", action="store_true")
-    for option, kind, usual in (("--film", str, None), ("--size", str, None), ("--view", str, "hero"), ("--skin", str, None), ("--fps", float, 30), ("--seconds", float, None), ("--zoom", float, 1.0), ("--pose", str, "0,0,0")):
+    for option, kind, usual in (("--film", str, None), ("--frames", str, None), ("--size", str, None), ("--view", str, "hero"), ("--skin", str, None), ("--fps", float, 30), ("--seconds", float, None), ("--zoom", float, 1.0), ("--pose", str, "0,0,0")):
         ap.add_argument(option, type=kind, default=usual)
     ap.add_argument("--set", choices=common.SETS, default="studio")
     ap.add_argument("--quality", choices=tuple(common.QUALITY), default="good")
@@ -429,7 +429,7 @@ def main(args):
         if not a.names:
             sys.exit("render what? the name of a model, or a .vmdl, .glb, .fbx or .obj file")
         try:
-            print("\n".join(render.make(project, a.names, blender(), a.film, a.set, a.size or "1920x1080", a.quality, a.view, a.fps, a.seconds, a.skin, a.out, a.cpu, a.zoom, a.pose)[1]))
+            print("\n".join(render.make(project, a.names, blender(), a.film, a.set, a.size or "1920x1080", a.quality, a.view, a.fps, a.seconds, a.skin, a.out, a.cpu, a.zoom, a.pose, a.frames)[1]))
         except render.AssetError as e:
             print(f"FAIL render: {e}")
             return True

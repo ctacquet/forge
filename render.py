@@ -135,6 +135,18 @@ def gathered(project, names, skin, film, fps, seconds, folder):
     return said, max(lasts, default=0), all(loops), notes
 
 
+def passage(text, frames):
+    """(first, last) of the frames asked for, counted from 1, both drawn: "60:90", "60:" goes on to the end."""
+    a, _, b = text.partition(":")
+    try:
+        first, last = int(a or 1), int(b or frames)
+    except ValueError:
+        first = 0
+    if ":" not in text or not 1 <= first <= last <= frames:
+        raise AssetError(f"--frames is the first and the last one to draw, such as 60:90, or 60: to go on to the end; this film has {frames}")
+    return first, last
+
+
 def signature(job, paths):
     """Changes with anything that changes a frame: the frames of a film that was stopped are used again only when nothing did."""
     h = hashlib.sha256(json.dumps({k: v for k, v in job.items() if k != "out"}, sort_keys=True, default=str).encode())      # with the number of frames: a turn is shared out between them
@@ -149,7 +161,7 @@ def pictures(said):
     return {f for m in said for p in m.get("pieces", ()) for paint in p["paints"] if paint for f in paint["maps"].values() if isinstance(f, str)}
 
 
-def make(project, names, blender, film=None, place="studio", size="1920x1080", quality="good", view="hero", fps=30, seconds=None, skin=None, out=None, cpu=False, zoom=1.0, pose="0,0,0"):
+def make(project, names, blender, film=None, place="studio", size="1920x1080", quality="good", view="hero", fps=30, seconds=None, skin=None, out=None, cpu=False, zoom=1.0, pose="0,0,0", only=None):
     """Draws the models, side by side, in one picture or one film. Returns the file and what to say about it."""
     wide, high = (int(x) for x in pair(size, "x", "--size is WIDTHxHEIGHT in pixels, such as 1920x1080"))
     if not 16 <= min(wide, high) <= max(wide, high) <= 8192:
@@ -165,6 +177,8 @@ def make(project, names, blender, film=None, place="studio", size="1920x1080", q
             raise ValueError
     except ValueError:
         raise AssetError(f"--pose is three angles in degrees about x, y and z, such as --pose=0,90,0, not {pose}") from None
+    if only and not film:
+        raise AssetError("--frames goes with --film: it draws a part of it")
     how = QUALITY[quality]
     wide, high = (max(16, round(x * how["scale"])) for x in (wide, high))
     if film:
@@ -178,9 +192,11 @@ def make(project, names, blender, film=None, place="studio", size="1920x1080", q
         frames = max(1, round(last * fps)) if film else 1
         if frames > MOST:
             raise AssetError(f"{frames} frames: a film has {MOST} at most; lower --seconds or --fps")
+        first, until = passage(only, frames) if only else (1, frames)
+        part = (first, until) != (1, frames)
         stem = "-".join(["_".join(m["name"] for m in said)[:80], *([skin] if skin else []), place, *([film.replace(",", "-")] if film else []), *([view.replace(",", "_")] if view != "hero" else []),
                          *(["draft"] if quality == "draft" else [])])
-        file = folder / (stem + (".png" if not film else ".webm" if place == "clear" else ".mp4"))
+        file = folder / (stem + (f"-{first}_{until}" if part else "") + (".png" if not film else ".webm" if place == "clear" else ".mp4"))
         job = dict(models=said, wide=wide, high=high, place=place, turn=turn, rise=rise, zoom=zoom, pose=turned, film=film, frames=frames, fps=fps, cpu=cpu, loops=loops, **{k: how[k] for k in ("samples", "noise", "bounces")})
         kept = folder / f"{stem}_frames"
         if film:
@@ -189,13 +205,13 @@ def make(project, names, blender, film=None, place="studio", size="1920x1080", q
                 shutil.rmtree(kept)
             kept.mkdir(exist_ok=True)
             (kept / "job").write_text(mark)
-        job.update(out=str(file), folder=str(kept))
+        job.update(out=str(file), folder=str(kept), first=first, until=until)
         (Path(tmp) / "job.json").write_text(json.dumps(job), encoding="utf-8")
         start = time.time()
-        device = run([*blender, str(HERE / "shot.py"), "--", str(Path(tmp) / "job.json")], frames)
-        if film:
+        device = run([*blender, str(HERE / "shot.py"), "--", str(Path(tmp) / "job.json")], until - first + 1)
+        if film and not part:                            # those of a passage wait for the whole film
             shutil.rmtree(kept)
-    lines = [f"ok   {file}", f"     {wide}x{high}" + (f", {frames} frames, {frames / fps:.1f} s{', loops' if loops else ''}" if film else "") + f", {device}, {time.time() - start:.0f} s"]
+    lines = [f"ok   {file}", f"     {wide}x{high}" + (f", frames {first} to {until} of {frames}, {(until - first + 1) / fps:.1f} s" if part else f", {frames} frames, {frames / fps:.1f} s{', loops' if loops else ''}" if film else "") + f", {device}, {time.time() - start:.0f} s"]
     return file, lines + [f"     warning: {n}" for n in notes]
 
 

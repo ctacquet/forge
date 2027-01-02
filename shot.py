@@ -526,12 +526,12 @@ def film(job, stem):
     """The frames as one file."""
     scene = bpy.data.scenes.new("film")
     bpy.context.window.scene = scene
-    names = [f"{i:05}.png" for i in range(job["frames"])]
+    names = [f"{i:05}.png" for i in range(job["first"] - 1, job["until"])]
     scene.sequence_editor_create()
     strip = scene.sequence_editor.strips.new_image("frames", str(stem / names[0]), 1, 1)
     for n in names[1:]:
         strip.elements.append(n)
-    scene.frame_start, scene.frame_end = 1, job["frames"]
+    scene.frame_start, scene.frame_end = 1, len(names)
     r = scene.render
     r.resolution_x, r.resolution_y, r.resolution_percentage = job["wide"], job["high"], 100
     r.fps, r.fps_base = max(1, round(job["fps"])), max(1, round(job["fps"])) / job["fps"]
@@ -594,7 +594,7 @@ def shoot(job):
     scene.render.use_motion_blur, scene.render.motion_blur_shutter = True, .5
     scene.render.use_persistent_data = True
     folder = Path(job["folder"])
-    for f in range(last):
+    for f in range(job["first"] - 1, job["until"]):
         file = folder / f"{f:05}.png"
         new = not file.exists()
         if new:
@@ -602,7 +602,7 @@ def shoot(job):
             scene.render.filepath = str(folder / "part.png")
             bpy.ops.render.render(write_still=True)
             os.replace(folder / "part.png", file)        # never half a picture under its final name
-        say("frame", f + 1, int(new))
+        say("frame", f + 2 - job["first"], int(new))
     film(job, folder)
 
 

@@ -158,9 +158,14 @@ class Render(unittest.TestCase):
         with self.assertRaisesRegex(asset.AssetError, "`make jerrycan:rusty` first"):
             render.found(project, "jerrycan:rusty")
 
+    def test_a_passage_of_a_film(self):
+        for text, want in (("60:90", (60, 90)), ("60:", (60, 180)), (":5", (1, 5)), ("180:180", (180, 180))):
+            self.assertEqual(render.passage(text, 180), want)
+
     def test_options_refused(self):
         for how, said in ((dict(size="big"), "--size"), (dict(size="9000x100"), "--size"), (dict(view="behind"), "--view"), (dict(view="0,95"), "--view"), (dict(pose="90"), "--pose"),
-                          (dict(fps=0), "--fps"), (dict(film="turn", seconds=60), "frames")):
+                          (dict(fps=0), "--fps"), (dict(film="turn", seconds=60), "frames"), (dict(only="1:5"), "--film"), (dict(film="turn", only="5"), "--frames"), (dict(film="turn", only="9:3"), "--frames"),
+                          (dict(film="turn", only="170:181"), "has 180"), (dict(film="turn", only="a:"), "--frames")):
             with self.assertRaisesRegex(asset.AssetError, said):
                 render.make(Project(self.root), ["box"], ["nothing"], **how)
 

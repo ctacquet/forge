@@ -55,7 +55,7 @@ python ../forge render chest --set clear --size 512x512   sans fond, pour une ic
 
 - **Décors** (`--set`) : `studio` (gris clair), `dark` (noir, éclairé par derrière), `day` et `dusk` (dehors), `clear` (transparent). La lumière et le cadrage suivent la taille du modèle.
 - **Finesse** (`--quality`) : `draft`, `good`, `best`. **Vue** (`--view`) : `hero`, `front`, `back`, `left`, `right`, `top`, ou deux angles, `--view=-38,14`. **Redresser** un modèle couché : `--pose=0,90,0`.
-- Tout va dans `.forge/renders/`. La carte graphique sert si Blender en trouve une ; sans elle, une image prend quelques minutes et un film des heures. Un film arrêté reprend où il en était, avec la même commande.
+- Tout va dans `.forge/renders/`. La carte graphique sert si Blender en trouve une ; sans elle, une image prend quelques minutes et un film des heures. Un film arrêté reprend où il en était, avec la même commande. `--frames 60:90` n'en dessine qu'un passage, à juger avant de lancer le reste : le film entier reprend ensuite ces images.
 - Le reste des réglages : `help render`.
 
 ## Demander un objet à une IA
