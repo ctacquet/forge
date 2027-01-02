@@ -7,8 +7,8 @@ CLOSE = [(.15, 0, 1.68, .46), (.05, .42, .90, .62)]
 VARIANTS = {"grey": dict(colour="6f7674", SEED=1), "rusty": dict(rust=.8, wear=.9, SEED=2)}
 
 
-def make(f, colour="b5832a", rust=.25, wear=.65):
-    paint = dict(look="paint", colour=colour, wear=wear, rust=rust, dirt=.6)
+def make(f, colour="b5832a", rust=.45, wear=.85):
+    paint = dict(look="paint", colour=colour, wear=wear, rust=rust, dirt=.85)
     steel = dict(look="steel", colour="55585a", wear=.6, rust=rust * .6, dirt=.7)
     dark = dict(look="gunmetal", colour="303234", wear=.5, dirt=.6)
     rubber = dict(look="rubber", colour="1f1f1e", wear=.4, dirt=.6)
@@ -64,9 +64,9 @@ def make(f, colour="b5832a", rust=.25, wear=.65):
     f.part(f.outline(f.rect2d(.236, .012, r=.004), .07, at=(.120, 0, 1.787), plane="yz", name="brow"), **steel, bone="head", name="brow", on="head")
     def eye(solid, y, z):
         return solid.rot(0, 90, 0).move(.108, y, z)
-    f.part(eye(f.lathe([(.040, 0), (.040, .046), (.034, .052), (.031, .046), (.031, .030), (0, .030)], 28, name="ring"), .040, 1.735), **dark, bone="head", name="ring", on="head")
-    f.part(eye(f.lathe([(.0305, .026), (.0305, .034), (.024, .041), (.012, .0445), (0, .0455)], 24, name="lens"), .040, 1.735), "eye", "c22a0c", glow=1.6, wear=0, dirt=0, smooth=80, bone="head", name="lens", on="ring")
-    f.part(eye(f.lathe([(.020, 0), (.020, .034), (.016, .037), (0, .037)], 18, name="lamp"), -.052, 1.722), look="light", colour="ffe2b0", glow=2.5, dirt=0, bone="head", name="lamp", on="head")
+    f.part(eye(f.lathe([(.040, 0), (.040, .046), (.034, .052), (.031, .046), (.031, .030), (0, .030)], 44, name="ring"), .040, 1.735), **dark, bone="head", name="ring", on="head")
+    f.part(eye(f.lathe([(.0305, .026), (.0305, .034), (.024, .041), (.012, .0445), (0, .0455)], 44, name="lens"), .040, 1.735), "eye", "c22a0c", glow=1.6, wear=0, dirt=0, smooth=80, bone="head", name="lens", on="ring")
+    f.part(eye(f.lathe([(.020, 0), (.020, .034), (.016, .037), (0, .037)], 32, name="lamp"), -.052, 1.722), look="light", colour="ffe2b0", glow=2.5, dirt=0, bone="head", name="lamp", on="head")
     c.part(f.lathe([(.058, 0), (.058, .014), (.050, .022), (.022, .022), (.020, .032), (0, .032)], 20, name="ear").rot(-90, 0, 0).move(-.02, .133, 1.755), **steel, bone="head", both=True, name="ear", on="head")
     f.part(f.tube([(-.060, .125, 1.79), (-.075, .125, 1.92), (-.09, .125, 2.02)], [.006, .004, .003], 6, name="antenna"), **dark, bone=("antenna_1", "antenna_2"), name="antenna", on="head")
 

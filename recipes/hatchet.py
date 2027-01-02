@@ -1,15 +1,15 @@
 """Hatchet with a forged head and an ash handle bound in leather: struck from one side, then from the other."""
 SIZE = (.1645, .0341, .3805)
-TRIS = 6000
+TRIS = 9000
 SURFACE = "wood"
 DENSITY = 3200
 WEAR_WIDTH = .0018
 CLOSE = [(.05, 0, .345, .20), (.0, .0, .09, .17)]
 
 
-def make(f, wood="8a6238", metal="4c4f52", leather="4a2d1b"):
-    ash = dict(look="wood", colour=wood, wear=.5, dirt=.5)
-    steel = dict(look="steel", colour=metal, wear=.7, dirt=.35, rust=.18)
+def make(f, wood="7d5a35", metal="3a3b3c", leather="4a2d1b"):
+    ash = dict(look="wood", colour=wood, wear=.75, dirt=.8)
+    steel = dict(look="steel", colour=metal, wear=.8, dirt=.6, rust=.35)
     m = f.math
 
     # the handle: an oval that swells at the foot, bends a little, and passes through the head
@@ -18,10 +18,10 @@ def make(f, wood="8a6238", metal="4c4f52", leather="4a2d1b"):
         return .0135 + .0055 * foot, .0098 + .0030 * foot
     shaft = f.outline(f.circle2d(.006, segs=20), .372, at=(0, 0, .186), plane="xy", name="handle").grid(.012)
     shaft.warp(lambda x, y, z: (x / .006 * across(z)[0] - .0060 * m.sin(m.pi * z / .33) + .010 * m.exp(-(z / .035) ** 2), y / .006 * across(z)[1], z))
-    f.part(shaft.decimate(1100), **ash)
+    f.part(shaft.decimate(1100), name="handle", **ash)
 
     # leather wound round the grip, one turn over the next
-    turns, low, high = 9, .046, .152
+    turns, low, high = 14, .046, .205
     pitch = (high - low) / turns
 
     def wound(x, y, z):
@@ -30,7 +30,7 @@ def make(f, wood="8a6238", metal="4c4f52", leather="4a2d1b"):
         out = .0012 + .0013 * (((z - low) / pitch - a / (2 * m.pi)) % 1)
         return (rx + out) * m.cos(a) - .0060 * m.sin(m.pi * z / .33) + .010 * m.exp(-(z / .035) ** 2), (ry + out) * m.sin(a), z
     wrap = f.outline(f.circle2d(.004, segs=20), high - low, at=(0, 0, (low + high) / 2), plane="xy", name="binding").grid(pitch / 4)
-    f.part(wrap.warp(wound).decimate(1500), "cloth", leather, wear=.6, dirt=.6)
+    f.part(wrap.warp(wound).decimate(2000), "cloth", leather, wear=.6, dirt=.6)
     for z in (low - .006, high + .003):
         rx, ry = across(z)
         bend = -.0060 * m.sin(m.pi * z / .33) + .010 * m.exp(-(z / .035) ** 2)
@@ -50,7 +50,19 @@ def make(f, wood="8a6238", metal="4c4f52", leather="4a2d1b"):
         return .0168 * (1 - k) ** 1.25 + .0011
     blade = f.outline(head, .02, name="head").bevel(.0016, 2).grid(.008).warp(lambda x, y, z: (x, y / .01 * thick(x), z))
     blade.cut(f.outline(f.ellipse2d(.0150, .0112, segs=20), .1, at=(-.0060 * m.sin(m.pi * .345 / .33), 0, .345), plane="xy"))
-    f.part(blade.decimate(1500), **steel)
+    blade.noise(.0007, .016)                                 # the marks of the hammer
+    edge = blade.copy().cut(f.box(.4, .08, .4, at=(.0, 0, .12)).cut(f.cyl(.11, .1, at=(.214, -.05, .326), axis="y", segs=48))).scale(1, 1.06, 1)
+    f.part(blade.decimate(1900), name="head", **steel)
+    f.part(edge.decimate(500), "steel", "a9acae", wear=.3, dirt=.15, name="edge", on="head")                   # ground bright, where the stone went
+    f.mark("2 LB", (.030, .0160, .3460), "left", height=.0085, colour="191919", wear=.3, stencil=False, on="head")
+    f.mark("2 LB", (.030, -.0160, .3460), "right", height=.0085, colour="191919", wear=.3, stencil=False, on="head")
+    # a collar of leather under the head, where a missed blow would break the wood
+    for k in range(7):
+        z = .2860 + .0054 * k
+        rx, ry = across(z)
+        bend = -.0060 * m.sin(m.pi * z / .33)
+        ring = [((rx + .0014) * m.cos(2 * m.pi * i / 20) + bend, (ry + .0014) * m.sin(2 * m.pi * i / 20), z + .0011 * m.cos(2 * m.pi * i / 20)) for i in range(20)]
+        f.part(f.sweep(f.rect2d(.0030, .0058, r=.0012), ring, closed=True, name="collar"), "cloth", leather, wear=.7, dirt=.7, name="collar", on="handle")
     f.part(f.box(.0210, .0022, .0100, at=(0, 0, .3655), rot=(0, 0, 12), name="wedge"), "steel", "7b7d80", wear=.4, rust=.3)
     # it starts at minus half its length: the same head of rivet shows on both faces
     f.part(f.cyl(.0032, .0350, at=(-.0290, -.0175, .3470), axis="y", segs=12, name="rivet").bevel(.0008, 1).scale(1, .8, 1), **steel)

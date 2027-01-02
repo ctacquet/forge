@@ -4,7 +4,9 @@ import datetime
 import importlib.util
 import inspect
 import json
+import shutil
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -111,6 +113,23 @@ def variant(module, name, which=None):
     if unknown:
         sys.exit(f"{name}:{which}: make() takes no {', '.join(sorted(unknown))}")
     return values, {**how, **{k: v for k, v in said.items() if k.isupper()}}
+
+
+def settle(made, folder):
+    """Puts what was made in its folder of Assets, all at once. A file that did not change is left alone, so that s&box does not compile it again; one that it is reading is waited for."""
+    for new in sorted(p for p in made.rglob("*") if p.is_file()):
+        old = folder / new.relative_to(made)
+        if old.exists() and old.stat().st_size == new.stat().st_size and old.read_bytes() == new.read_bytes():
+            continue
+        old.parent.mkdir(parents=True, exist_ok=True)
+        for left in range(120, -1, -1):
+            try:
+                shutil.copyfile(new, old)
+                break
+            except PermissionError:
+                if not left:
+                    raise
+                time.sleep(.5)
 
 
 class Project:

@@ -186,21 +186,22 @@ def bring(name, ref, size="2k", heavy=False):
     return folder, kind, weight, files
 
 
-USE = {"sky": 's.sky("{0}")', "surface": 'f.part(..., photo="{0}/{1}", tile=2), or s.ground(under="{0}")', "model": 'f.scan("{0}/{0}.gltf", size), or f.grown("{0}/{0}.gltf", height) for a plant'}
+USE = {"sky": 's.sky("{0}")', "surface": 'f.part(..., photo="{0}/{1}", tile=2), or s.ground(photos=dict(open="{0}"))', "model": 'f.scan("{0}/{0}.gltf", size), or f.grown("{0}/{0}.gltf", height) for a plant'}
 
 
 def run(ref, names, size="2k", heavy=False):
     """The command: True when something went wrong."""
     try:
-        if len(names) == 1 and (re.search(r"[\d_]", names[0])):
-            folder, kind, weight, files = bring(names[0], ref, size, heavy)
-            colour = next((f for f in files if f.startswith("color")), "")
-            print(f"ok   {names[0]}: a {kind}, {f'{weight:.1f} MB' if weight else 'already there'}, free of any right (CC0), in {folder}\n     in a recipe: {USE[kind].format(names[0], colour)}")
+        if all(re.search(r"[\d_]", n) for n in names):
+            for name in names:
+                folder, kind, weight, files = bring(name, ref, size, heavy)
+                colour = next((f for f in files if f.startswith("color")), "")
+                print(f"ok   {name}: a {kind}, {f'{weight:.1f} MB' if weight else 'already there'}, free of any right (CC0), in {folder}\n     in a recipe: {USE[kind].format(name, colour)}")
             return False
         found = search(names)
         print("\n".join(f"{n:34} {k:8} {s:11} {w}" for n, k, s, w in found) or "nothing found: fewer words, in English")
         if found:
-            print("then: fetch NAME (--size 1k, 2k, 4k)")
+            print("then: fetch NAME [NAME ...] (--size 1k, 2k, 4k)")
         return False
     except FetchError as e:
         print(f"FAIL fetch: {e}")

@@ -18,7 +18,7 @@ c.moves(walk=1.25, run=3.4)                                  # last: it falls on
 
 - **Left and right**: say the left only (y above 0); the right is its mirror. Parts on `leg_1` go on both. `both=True` for two parts on a single bone (ears), `pair=False` for one thing off the middle.
 - **Limbs**: as many legs as you like, with as many joints. A leg must be a little bent at rest: that says which way it folds. `foot=False` for a leg that ends in a point.
-- **Also**: `c.wheel(name, at, r)`, `c.tail(name, points)` (antenna, cable, tentacle), `c.piston(name, foot=(bone, place), head=(bone, place))`, whose bones are `name_a` and `name_b`.
+- **Also**: `c.wheel(name, at, r)`, `c.tail(name, points)` (antenna, cable, tentacle), `c.piston(name, foot=(bone, place), head=(bone, place))`, whose bones are `name_a` and `name_b`. `look` warns when its rod leaves the tube in a movement: make the tube longer or move its ends.
 - **`c.hang(solid, bone)`** lays a part drawn hanging down from (0, 0, 0) along its bone.
 - **`c.act(name, seconds, keys)`**: a movement of its own. An arm takes the place of its wrist, a bone takes degrees, a leg takes metres. What a key does not say is at rest there. `hit=`: the second when a blow lands. Call it "attack" or "hurt" to replace the ready-made blow or flinch. **Read `help acting` first**: what makes a movement live.
 - **`machine=False`** in `f.creature`: something alive, softer, which breathes.

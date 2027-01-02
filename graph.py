@@ -382,7 +382,7 @@ def lit(name, model, lights):
     def id(what):
         return str(uuid.uuid5(SPACE, f"{model} prefab {what}"))
     root = {"__guid": id("object"), "__version": 2, "Flags": 0, "Name": name, "Position": "0,0,0", "Rotation": "0,0,0,1", "Scale": "1,1,1", "Tags": "", "Enabled": True,
-            "NetworkMode": 2, "Components": [{"__type": "Sandbox.ModelRenderer", "__guid": id("renderer"), "__enabled": True, "Model": model},
+            "NetworkMode": 2, "Components": [{"__type": "Sandbox.ModelRenderer", "__guid": id("renderer"), "__enabled": True, "Model": model, "RenderType": "Off"},        # no shadow: so near its lamp, its bars would be as wide as the room
                                              {"__type": "Sandbox.ModelCollider", "__guid": id("solid"), "__enabled": True, "Model": model, "Static": True}],
             "Children": lamps(model, lights)}
     return packed(root)

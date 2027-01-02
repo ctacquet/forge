@@ -1,6 +1,6 @@
 # Walls, corners, doors that fit together
 
-A kit is one recipe: the wall is its plain model, the other pieces are its `VARIANTS`. Read `recipes/cabin.py` before writing one. `make cabin:all` makes the eight pieces.
+A kit is one recipe: the wall is its plain model, the other pieces are its `VARIANTS`. Read `recipes/cabin.py` (boards, flat roof) or `recipes/log_cabin.py` (logs, shingles, chimney) before writing one. `make cabin:all` makes the eight pieces.
 
 ```python
 U = .0254                    # one unit of the s&box editor
@@ -30,3 +30,13 @@ s.build("cabin", ["+-+W+",          # the front (+x) at the top, one letter for 
 ```
 
 It turns the outside of each wall away from the floor, and adds the roof, its rim and its corners when the kit has pieces called `roof`, `rim`, `cap`.
+
+**A roof with two slopes** is what makes a house out of a box. A kit that has a piece called `slope` gets one: the plan is then two rows of `.` deep, as wide as you like, the ridge from left to right.
+
+```python
+s.build("log_cabin", ["+-+D+W+", "|. . .|", "+     +", "W. . .|", "+-+W+-+"], x=-2, y=9, turn=-84)
+```
+
+- `slope`: one square, from the ridge (towards -x) to the eave, past the wall at +x. `gable_l`, `gable_r`: half of the wall under each end of it. `verge_l`, `verge_r`: what goes past the gable, with its board. `corner`: an outer corner whose logs stick out towards +x and +y.
+- Seen from twenty metres, only the outline is left: a roof that goes well past the walls (40 to 60 cm), a chimney higher than the ridge, ends of beams. Look at it from there before working on the boards.
+- A house nobody lives in looks like a test. Put inside what one person uses in a day, and outside what they left: wood against the wall, a bench by the door, a worn path to the step (`paths` of the ground).

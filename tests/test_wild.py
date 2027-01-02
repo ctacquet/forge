@@ -1,18 +1,22 @@
 """What grows in a scene, the ground under it, the photographed skies and the command that brings them. Without Blender, s&box nor internet."""
 import hashlib
 import json
+import os
 import re
 import sys
 import tempfile
 import types
 import unittest
 import unittest.mock as mock
+import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import numpy as np  # noqa: E402
+from PIL import Image  # noqa: E402
 
+import common  # noqa: E402
 import fetch  # noqa: E402
 import plant  # noqa: E402
 import scene  # noqa: E402
@@ -21,6 +25,9 @@ from rig import INCH  # noqa: E402
 
 
 def spots(scene_, name):
+    lot = next((v for k, v in scene_.lots.items() if f"/{name}.vmdl" in k), None)        # sown, or an object each
+    if lot is not None:
+        return np.array(lot)[:, :3] / INCH
     group = next(o for o in scene_.objects if o["Name"] == name)
     return np.array([[float(v) / INCH for v in c["Position"].split(",")] for c in group["Children"]])
 
@@ -33,7 +40,7 @@ class Wood(unittest.TestCase):
         cls.project = types.SimpleNamespace(folder="models/props", prefix="", assets=root, work=root / ".forge", root=None, ref=root / "ref")
         for name in ("lawn", "litter", "mud"):
             (cls.project.ref / name).mkdir(parents=True)
-            (cls.project.ref / name / "color.jpg").write_bytes(name.encode())
+            Image.new("RGB", (8, 8), {"lawn": "#6a8a3a"}.get(name, "#705040")).save(cls.project.ref / name / "color.jpg")
             (cls.project.ref / name / "source.json").write_text(json.dumps(dict(kind="surface", files=["color.jpg"], metres=2.0)))
         cls.s = s = scene.Scene(cls.project, "wood")
         s.ground(size=60, hills=1.5, flat=[(5, 4, 4)], paths=[[(-28, -8), (-5, -3), (28, -10)]], path_wide=1.5, photos=dict(open="lawn", shade="litter", path="mud"))
@@ -41,6 +48,8 @@ class Wood(unittest.TestCase):
         s.strew("fern", 15, "shade", gap=.6)
         s.strew("tuft", 15, "open", gap=.5, shadows=False)
         s.strew("rock", 1, gap=2, solid=True, sink=.2)
+        s.strew("pebble", 6, "path", gap=.2, clump=0)
+        s.strew("weed", 6, "verge", gap=.2, clump=0)
         s.grass(per_m2=3)
         s.camera(-10, -5)
         s.write(root)
@@ -80,6 +89,20 @@ class Wood(unittest.TestCase):
         self.assertGreater((k == k[d.argmin(1)]).mean(), .6)
         self.assertTrue(.25 < k.mean() < .75)
 
+        y = np.linspace(0, 1, len(x))                        # one that asks for a place is nearly never elsewhere
+        k = wild.species(x, x * 0, [("a", 1), ("b", 1, "damp")], 3, likes=lambda place: np.where(y > .5, 1.0, 0.0))
+        self.assertLess((k[y < .5] == 1).mean(), .1)
+        self.assertGreater((k[y > .5] == 1).mean(), .3)
+
+    def test_on_the_path_and_beside_it(self):
+        land = self.s.land
+        pebble, weed = (land.edge(*spots(self.s, n)[:, :2].T) for n in ("pebble", "weed"))
+        self.assertLess(pebble.max(), .6)
+        self.assertLess(np.median(pebble), 0)
+        self.assertTrue((weed > 0).all() and np.median(weed) < .8)
+        with self.assertRaises(scene.SceneError):
+            self.s.planted("x", np.zeros((1, 3)), [("a", 1, "moon")], 1, False, False, 0, False)
+
     def test_the_ground_follows(self):
         mesh = self.s.files["ground.dmx"]
         x, y = mesh["points"][:, 0] / INCH, mesh["points"][:, 1] / INCH
@@ -95,6 +118,35 @@ class Wood(unittest.TestCase):
             self.assertTrue((self.project.assets / name).exists(), name)
         self.assertIn(b"VertexPaintBlendParams$0", (self.out / "ground.dmx").read_bytes())
         self.assertFalse((self.out / "ground.obj").exists())
+
+    def test_what_is_sown(self):
+        """The file that s&box reads beside the scene, byte for byte as its own brush writes it, and the short grass off the paths."""
+        rows = [(1, 2, 3, 0, 0, .5 ** .5, .5 ** .5, 1.5), (4, 5, 6, 0, 0, 0, 1, .5)]
+        data, part = scene.sown({"models/props/wild_tuft/wild_tuft.vmdl": rows, "models/props/bush/bush.vmdl": rows[:1]}, "x")
+        self.assertEqual((data[:8] + data[24:48]).hex(), "0100000001000000" + "020000002800000000000000bb000000" + "0200000002000000")
+        self.assertEqual(data[48:52].hex() + data[89:93].hex(), "2500000002000000")
+        self.assertEqual(data[93:126].hex(), "0000803f" "00000040" "00004040" "00000000" "00000000" "f304353f" "f304353f" "0000c03f" "00")
+        self.assertEqual(len(data), 227)
+        text, beside = (self.project.assets / "scenes" / f"wood.scene{e}" for e in ("", "_d"))
+        said = json.loads(text.read_text())["SceneProperties"]["GameObjectSystems"]["Sandbox.Clutter.ClutterGridSystem"]["Storage"]
+        self.assertEqual(uuid.UUID(bytes_le=beside.read_bytes()[8:24]), uuid.UUID(said["$blob"]))
+        self.assertEqual(set(said["$refs"]), set(self.s.lots))
+        grass = np.concatenate([np.array(v)[:, :2] / INCH for k, v in self.s.lots.items() if "/grass" in k])
+        self.assertGreater(len(grass), 3000)
+        self.assertGreater(self.s.land.off(*grass.T).min(), .25)
+
+    def test_what_did_not_change_is_left(self):
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+            for name, old, new in (("same", b"1", b"1"), ("other", b"1", b"2"), ("new", None, b"3")):
+                (Path(a) / "x").mkdir(exist_ok=True)
+                (Path(b) / "x").mkdir(exist_ok=True)
+                (Path(a) / "x" / name).write_bytes(new)
+                if old:
+                    (Path(b) / "x" / name).write_bytes(old)
+                    os.utime(Path(b) / "x" / name, (1, 1))
+            common.settle(Path(a), Path(b))
+            self.assertEqual([(Path(b) / "x" / n).read_bytes() for n in ("same", "other", "new")], [b"1", b"2", b"3"])
+            self.assertEqual([(Path(b) / "x" / n).stat().st_mtime == 1 for n in ("same", "other")], [True, False])
 
     def test_said_when_wrong(self):
         s = scene.Scene(self.project, "no")

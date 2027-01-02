@@ -1,4 +1,4 @@
-"""Parts of a model that go through each other while it moves, though they do not at rest: a hand in the trunk, a foot in the other leg. Runs in Blender."""
+"""Parts of a model that go through each other while it moves, though they do not at rest: a hand in the trunk, a foot in the other leg; a piston that comes apart. Runs in Blender."""
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
@@ -40,6 +40,26 @@ def depth(points, other):
     return worst, at
 
 
+def apart(rig, own, pairs):
+    """Warnings for the pistons whose rod leaves its tube. pairs: [(bone of the tube, bone of the rod)], each at its own end and looking at the other."""
+    out = []
+    for one, two in pairs:
+        a, b = rig.index(one), rig.index(two)
+        if a not in own or b not in own:
+            continue
+        way = np.array(rig.at[b]) - rig.at[a]
+        way /= np.linalg.norm(way)
+        long = ((own[a][0] - rig.at[a]) @ way).max() + ((own[b][0] - rig.at[b]) @ -way).max()
+        worst = (0.0, "", 0.0)
+        for clip in rig.clips.values():
+            for t in np.linspace(0, 1, 25):
+                places, _ = rig.world(clip, t)
+                worst = max(worst, (float(np.linalg.norm(places[b] - places[a]) - long), clip.name, t * clip.seconds))
+        if worst[0] > 0:
+            out.append(f"clip {worst[1]}: the rod {two} leaves its tube {one} by {worst[0] * 100:.1f} cm, at {worst[2]:.2f} s: draw one of them longer")
+    return out
+
+
 def found(kit):
     """Warnings, the deepest first."""
     rig, own = kit.rig, solids(kit)
@@ -75,4 +95,4 @@ def found(kit):
                 if far > max(DEEP, worst.get((a, b), (0,))[0]):
                     i, j = crossed[0]
                     worst[a, b] = far, clip.name, t * clip.seconds, own[a][1][i], own[b][1][j]
-    return [f"clip {clip}: {one} ({rig.names[a]}) goes {far * 100:.1f} cm into {two} ({rig.names[b]}), at {t:.2f} s" for (a, b), (far, clip, t, one, two) in sorted(worst.items(), key=lambda w: -w[1][0])]
+    return apart(rig, own, rig.pistons) + [f"clip {clip}: {one} ({rig.names[a]}) goes {far * 100:.1f} cm into {two} ({rig.names[b]}), at {t:.2f} s" for (a, b), (far, clip, t, one, two) in sorted(worst.items(), key=lambda w: -w[1][0])]

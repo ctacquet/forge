@@ -201,6 +201,7 @@ class Creature:
                 ends.append(f"{name}_{n}" + (f"_{side}" if side else ""))
                 self.rig.bone(ends[-1], np.array(at, float) * (1, k, 1), self.named(bone, side), other, self.machine)
             self.pistons.append(tuple(ends))
+            self.rig.pistons.append(tuple(ends))
             self.rig.kin.update((self.rig.index(e), self.rig.index(self.named(b, side))) for e in ends for b in (foot[0], head[0]))
 
     # ---- its shape
@@ -302,6 +303,8 @@ class Creature:
     def add(self, name, seconds, pose, loop=False):
         self.rig.clip(name, seconds, pose, loop)
         self.said[name] = loop
+        if name != "air" and not name.startswith("death"):
+            self.rig.paces[name] = (0.0, 0.0)            # in place, until `loop` says that it goes
 
     def waves(self, t, much=1.0, droop=0.0):
         """What tails do by themselves, t from 0 to 1 of a loop."""
@@ -377,7 +380,7 @@ class Creature:
     def loop(self, name, seconds, pose, speed, way):
         self.add(name, seconds, pose, True)
         a = math.radians(way)
-        self.goes[name] = (speed * math.cos(a), speed * math.sin(a))
+        self.goes[name] = self.rig.paces[name] = (speed * math.cos(a), speed * math.sin(a))
 
     def gait_pose(self, speed, way, reach, quick, lift, dip, lean, swing, lands, down, after=1):
         """(the pose at a time from 0 to 1, seconds of a cycle). after: -1 when it will be played the other way round in time."""
@@ -398,7 +401,7 @@ class Creature:
         swing = swing if swing is not None else (34 if quick else 20) * soft ** .5
         ahead, left = math.cos(math.radians(way)), math.sin(math.radians(way))
         # two legs that go sideways would knock each other: the hips turn that way, the feet a little more, and each keeps to its own track beside the other's
-        turn = 40 * left if two else 0
+        turn = (58 if quick else 40) * left if two else 0        # a run to the side is a run turned that way: with the hips ahead it would be the splits
         middle = np.mean([g.sole for g in self.legs], 0) if n else self.middle
         hips = turn if "chest" in self.rig.names else 0
         wide = np.mean([abs(g.sole[1]) for g in self.legs]) if n else 0

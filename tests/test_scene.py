@@ -99,6 +99,27 @@ class Scenes(unittest.TestCase):
         with self.assertRaises(scene.SceneError):
             self.s.build("hut", ["+-+", "|.|", "+-+"], x=17, y=0)                    # on a slope
 
+    def test_a_roof_with_two_slopes(self):
+        """Two rows of squares under one ridge: each slope goes down outwards, each half gable is highest at the ridge."""
+        kit = types.SimpleNamespace(GRID=2.0, VARIANTS=dict.fromkeys(("door", "corner", "post", "floor", "slope", "gable_l", "gable_r", "verge_l", "verge_r")))
+        self.project.recipe = lambda name: (None, kit)
+        self.s.ground(size=40, flat=[(0, 0, 6)])
+        made = {}
+        for c in self.s.build("hut", ["+-+D+", "|. .|", "+   +", "|. .|", "+-+-+"])["Children"]:
+            turn = matrix([float(v) for v in c["Rotation"].split(",")])
+            made.setdefault(c["Name"], []).append((place(c["Position"]), turn @ (1, 0, 0), turn @ (0, 1, 0)))
+        self.assertEqual({k: len(v) for k, v in made.items()}, dict(hut_corner=4, hut_post=4, hut=7, hut_door=1, hut_floor=4, hut_slope=4, hut_gable_l=2, hut_gable_r=2, hut_verge_l=2, hut_verge_r=2))
+        for at, ahead, _ in made["hut_slope"]:
+            self.assertGreater(at[0] * ahead[0], .9)
+        for name, high in (("hut_gable_l", 1), ("hut_gable_r", -1)):
+            for at, ahead, left in made[name]:
+                self.assertGreater(at[1] * ahead[1], 1.9)                            # its outside
+                self.assertAlmostEqual((at + high * left)[0], 0, places=3)            # its high end, under the ridge
+        for at, ahead, left in made["hut_corner"]:
+            self.assertTrue(((ahead + left) * at > 0)[:2].all())                       # its logs stick out of the house
+        with self.assertRaises(scene.SceneError):
+            self.s.build("hut", ["+-+", "|.|", "+-+"])
+
     def test_a_scene_changed_by_hand_is_kept(self):
         def again():
             s = scene.Scene(self.project, "try")

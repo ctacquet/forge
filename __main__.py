@@ -6,6 +6,7 @@
   python <forge> check [name ...]       what is wrong with models (all those of the project's props folder without a name; a .vmdl or .obj path works too)
   python <forge> lod [name ...]         sets again from where the lighter versions of models already made are drawn, and how far they may stray, without making them again
   python <forge> scene clearing         a place to walk in, from scenes/*.py: ground, grass, light, weather, and the models made before
+  python <forge> fetch "old axe"         photographed models, surfaces and skies, free of any right (CC0), that carry those words; fetch NAME [NAME ...] brings them to ref/ (--heavy: past 300 MB)
   python <forge> render NAME [NAME ...]  a picture to show, of finished models: a recipe already made, any model of the project, or a .vmdl, .glb, .fbx, .obj file (`help render`)
   python <forge> render NAME --film turn    a film: a full turn, or the movements of the model by name (open, or open,close)
   python <forge> list                   the recipes and their variants
@@ -131,8 +132,8 @@ def build(project, name, full, assets, fresh=False, draw=False, page=False):
     folder = f"{project.folder}/{key}"
     project.work.mkdir(parents=True, exist_ok=True)
     (project.work / ".gitignore").write_text("*\n", encoding="utf-8")
-    with tempfile.TemporaryDirectory() as views:
-        job = dict(source=str(source), key=key, folder=folder, material=str(project.material), full=full, assets=str(assets), views=views,
+    with tempfile.TemporaryDirectory() as views, tempfile.TemporaryDirectory() as making:
+        job = dict(source=str(source), key=key, folder=folder, material=str(project.material), full=full, assets=making, views=views,
                    values=values, how={k: v for k, v in how.items() if k in PASSED}, seed=seed, metal=project.metal, game=project.game, flats=flats,
                    draw=str(project.work / f"{key}.svg") if draw else None, falls=str(project.work / "falls"))
         run = subprocess.run([*blender(), str(HERE / "build.py"), "--", json.dumps(job)],
@@ -146,6 +147,7 @@ def build(project, name, full, assets, fresh=False, draw=False, page=False):
         if "failed" in did:
             print(f"FAIL {key}: {did['failed']}")
             return True
+        common.settle(Path(making), Path(assets))
         with np.load(Path(views) / "solids.npz") as z:
             triangles = [z[str(i)] for i in range(len(did["solids"]))]
         solids = [(n, on, t) for (n, on, *_), t in zip(did["solids"], triangles)]
@@ -160,7 +162,7 @@ def build(project, name, full, assets, fresh=False, draw=False, page=False):
         picture = project.work / f"{key}.png"
         whole.save(picture)
         out = assets / folder
-        info, errors, warnings = audit.audit(out / f"{key}.obj", out / f"{key}_col.obj", how.get("TRIS"), how.get("SIZE"), not how.get("HANGS", False))
+        info, errors, warnings = audit.audit(out / f"{key}.obj", out / f"{key}_col.obj", how.get("TRIS"), how.get("SIZE"), not how.get("HANGS", False) and not did["grown"])
         loose, near = audit.attachments(solids)
         forgotten, unlike = audit.planned(how.get("PARTS"), did["solids"], [t for *_, t in solids], colours=not values)
         apart, uneven = joints.review(project.work / "joints", key, source.stem, did["joints"], triangles, project.recipes())

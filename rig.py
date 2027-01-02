@@ -79,6 +79,7 @@ def struck(name, hit, keys):
 
 
 JOLT = 30                       # degrees between two frames, when the frames around are calm
+SLIP = .12                     # metres a second that a sole may slide over the ground: more is seen
 
 
 class Clip:
@@ -101,6 +102,8 @@ class Clip:
 
 class Rig:
     def __init__(self):
+        self.pistons = []                                # [(bone of the tube, bone of the rod)]
+        self.paces = {}                                  # {clip: metres a second ahead and to the left} of what stands on the ground
         self.names, self.up, self.at, self.tip, self.apart, self.girth, self.reach, self.ahead = ["root"], [-1], [np.zeros(3)], [None], [False], [0.0], [None], [None]
         self.clips, self.graph, self.masks = {}, None, {}       # masks: name -> the bones that a movement played over another one takes
         self.kin = set()                                 # pairs of bones that hold on each other without one carrying the other: a piston and its two ends
@@ -274,12 +277,25 @@ class Rig:
             under = min((self.posed(points, links, c, f / 12)[:, 2].min(), f) for f in range(13))
             if under[0] < low - .01:
                 warnings.append(f"clip {c.name} goes {(low - under[0]) * 100:.1f} cm under the ground, {under[1] / 12:.0%} through")
+            slip = self.slip(points, links, c, low) if c.name in self.paces else 0
+            if slip > SLIP:
+                warnings.append(f"clip {c.name}: what stands on the ground slides {slip * 100:.0f} cm a second over it: {'its speed does not match its steps' if any(self.paces[c.name]) else 'keep the feet where they are'}")
             jolt = None if c.name.startswith("death") else self.jolt(c)      # a fall has shocks
             if jolt:
                 warnings.append("clip {}: {} turns {:.0f} degrees in a single frame, at {:.2f} s: a jolt (a hand that passes too near its shoulder, or two keys too close)".format(c.name, *jolt))
         if self.clips and not self.graph:
             warnings.append("clips but no graph: nothing plays them (toggle or play)")
         return errors, warnings
+
+    def slip(self, points, links, clip, low):
+        """Metres a second that the soles slide over the ground, on average while they touch it, when it advances at the speed it is made for."""
+        at, step = [self.posed(points, links, clip, f / 24) for f in range(25)], clip.seconds / 24
+        far, often = 0.0, 0
+        for a, b in zip(at, at[1:]):
+            on = (a[:, 2] < low + .003) & (b[:, 2] < low + .003)
+            if on.any():
+                far, often = far + np.median(np.linalg.norm((b - a)[on, :2] + np.array(self.paces[clip.name]) * step, axis=1)), often + 1
+        return far / step / often if often else 0.0
 
     def jolt(self, clip):
         """(bone, degrees, second) of the worst lonely jump between two frames: a quick movement has quick neighbours, a joint that flips has none."""

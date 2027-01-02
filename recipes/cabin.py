@@ -63,25 +63,25 @@ def clad(f, hole=None):
         f.joint("wall end", (0, s * LONG / 2, 0), (0, s, 0))
 
 
-def cased(f, wide, low, high, bottom=True):
-    """The boards round an opening, on both faces, and those that line it."""
+def cased(f, wide, low, high, bottom=True, more=0.0):
+    """The boards round an opening, on both faces, and those that line it. more: metres that each face stands further out, in a thicker wall."""
     paint = dict(look="wood", colour="b3a888", wear=.8, dirt=.6)
-    deep, mid = .118, .005
+    deep, mid = .118 + 2 * more, .005
     for s in (-1, 1):
         f.part(f.box(deep, .024, high - low, at=(mid, s * (wide / 2 - .012), low), name="jamb").bevel(.002, 1), **paint, on="frame")
-        for x in (CORE + .034, -CORE - .024):
+        for x in (CORE + .034 + more, -CORE - .024 - more):
             f.part(f.box(.022, .10, high - low + (.0 if bottom else -.004), at=(x, s * (wide / 2 + .035), low), name="casing").bevel(.003, 1), **paint, on="jamb")
     f.part(f.box(deep, wide - .046, .024, at=(mid, 0, high - .024), name="head").bevel(.002, 1), **paint, on="jamb")
-    for x in (CORE + .036, -CORE - .026):
+    for x in (CORE + .036 + more, -CORE - .026 - more):
         f.part(f.box(.026, wide + .21, .11, at=(x, 0, high - .012), name="lintel").bevel(.003, 1), **paint, on="casing")
     return paint
 
 
-def window(f):
+def window(f, clad=clad, more=0.0):
     wide, low, high = 1.00, .98, 2.02
     clad(f, (wide, low, high))
-    paint = cased(f, wide, low, high)
-    f.part(f.box(.176, wide + .26, .034, at=(.040, 0, low - .022), name="sill").bevel(.005), **paint, dust=.7, moss=.25, name="sill", on="frame")
+    paint = cased(f, wide, low, high, more=more)
+    f.part(f.box(.176 + 2 * more, wide + .26, .034, at=(.040, 0, low - .022), name="sill").bevel(.005), **paint, dust=.7, moss=.25, name="sill", on="frame")
     w, h, z = wide - .05, high - low - .038, low + .013
     for s in (-1, 1):
         f.part(f.box(.036, .05, h, at=(0, s * (w / 2 - .025), z), name="stile").bevel(.003, 1), **paint, name="stile", on="sill")
@@ -92,11 +92,11 @@ def window(f):
     f.hull(f.box(.12, LONG, TALL))
 
 
-def door(f):
+def door(f, clad=clad, more=0.0):
     wide, low, high = 1.02, FLOOR + .004, 2.36         # s&box lifts a player 46 cm to climb a step: less than 2.32 and the head stops them
     clad(f, (wide, low, high))
-    paint = cased(f, wide, low, high, bottom=False)
-    f.part(f.box(.150, wide - .046, .022, at=(.015, 0, low - .002), name="threshold").bevel(.003, 1), "wood", DARK, wear=.9, name="threshold", on="frame")
+    paint = cased(f, wide, low, high, bottom=False, more=more)
+    f.part(f.box(.150 + 2 * more, wide - .046, .022, at=(.015, 0, low - .002), name="threshold").bevel(.003, 1), "wood", DARK, wear=.9, name="threshold", on="frame")
     free = wide - .048 - .008                                # between the jambs, 4 mm of play on each side
     z, tall, x = low + .027, high - low - .056, .036
     hinge = (x + .026, free / 2 + .002, z)

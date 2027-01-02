@@ -15,9 +15,9 @@ This page is enough for an object built from parts (crate, can, barrel, furnitur
 | `acting` | a blow, a gesture, a reaction: poses, timing, weight, the shapes of a hand. Read it before writing any `act` or `gesture` |
 | `clothes` | a garment or a gesture for the s&box human |
 | `held` | a weapon, a tool, a flask: what a player holds, with both hands and its movements |
-| `building` | walls, windows, doors, floors that fit together on a grid, and a building from its plan |
-| `plants` | a tree, a fir, a bush, moved by the wind |
-| `scenes` | a whole place to walk in |
+| `building` | walls, windows, doors, floors, roofs that fit together on a grid, and a building from its plan |
+| `plants` | a tree, a fir, a bush, a fern, grass, moved by the wind |
+| `scenes` | a whole place to walk in: ground, woods, paths, light, a camp |
 | `animals` | a four-legged animal, only from generated pictures |
 | `pictures` | a picture on a part (poster, tiles) or cut by its transparency (fence, lace, leaves); a reference, an icon or a ground texture from an image generator: the request, and what to check |
 | `render` | a fine picture or a film of a finished model, to show it: site, icon, trailer |
@@ -46,6 +46,8 @@ It does not make human bodies (only clothes and gestures for the one of s&box): 
 | `--draw` | with `look` or `make`: also a dimensioned drawing, `.forge/NAME.svg` |
 | `render NAME` | a picture to show, or a film with `--film turn` or `--film CLIP`, of any finished model; try `--quality draft` first |
 | `back NAME` | with a flat picture of the real thing: puts back the recipe of the best try; `back NAME 3`, of try 3 |
+| `fetch WORDS` | searches photographed models, surfaces and skies, free of any right (CC0); `fetch NAME` brings one into `forge/ref/` |
+| `scene NAME` | a place to walk in, from `forge/scenes/NAME.py`: `help scenes` |
 | `check` | checks the models of the project, without Blender |
 | `lod` | sets again the far versions of the models of the project (or of `NAME`), without making them again: for those made before 26/12/2026 |
 | `rule "..."` | records a correction from the person; without text, prints them all; with `--here`, for this project only |
@@ -140,7 +142,7 @@ def make(f, colour="4a5238"):
 - Real objects are made of parts: seams, rims, bolts, hinges, battens. Model those, and leave the grain and scratches to the textures.
 - Boards and bags are never identical: use `f.random` for differences of a millimetre or two.
 - Two surfaces in the same plane flicker: move one by a millimetre.
-- Before starting, read the one example nearest to your object, not all of them, in `recipes/`: `weapon_crate.py` (boards and `PARTS`), `jerrycan.py` (sheet metal), `water_pump.py` (joined shapes, sketches), `barrel.py` (ready-made shapes), `sandbag_wall.py`, `chest.py` (opens), `lantern.py` (glass, light, moss), `road_block.py` (broken edges), `robot.py` and `crawler.py` (characters), `wire_fence.py` (a picture with holes), `apple_bowl.py` and `brick_wall.py` (falling), `stone_guardian.py` (sculpted), `covered_crates.py` (cloth), `hanging_sign.py` (chains).
+- Before starting, read the one example nearest to your object, not all of them, in `recipes/`: `weapon_crate.py` (boards and `PARTS`), `jerrycan.py` (sheet metal), `water_pump.py` (joined shapes, sketches), `barrel.py` (ready-made shapes), `sandbag_wall.py`, `chest.py` (opens), `lantern.py` (glass, light, moss), `road_block.py` (broken edges), `robot.py` and `crawler.py` (characters), `wire_fence.py` (a picture with holes), `apple_bowl.py` and `brick_wall.py` (falling), `stone_guardian.py` (sculpted), `covered_crates.py` (cloth), `hanging_sign.py` (chains), `log_cabin.py` (a building), `firewood.py`.
 
 ## Errors
 

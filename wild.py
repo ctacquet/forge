@@ -9,13 +9,17 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 STEP = .5                                                    # metres between two values of a field
-# how much a thing likes a place, from the shade there (0 to 1), how deep in the wood (0 outside, 1 from ten metres in) and the damp (0 to 1)
+# how much a thing likes a place, from the shade there (0 to 1), how deep in the wood (0 outside, 1 from ten metres in), the damp (0 to 1)
+# and how far from the edge of a path (metres, below 0 on it)
 PLACES = {
-    "any": lambda shade, deep, damp: np.ones_like(shade),
-    "shade": lambda shade, deep, damp: np.clip(shade * 1.6 - .25, 0, 1) * (.35 + .65 * damp),
-    "edge": lambda shade, deep, damp: np.exp(-((deep - .22) / .20) ** 2) * np.clip(1.5 - shade * 1.3, 0, 1),
-    "open": lambda shade, deep, damp: np.clip(1 - shade * 2.2, 0, 1),
-    "damp": lambda shade, deep, damp: np.clip(damp * 2 - .9, 0, 1),
+    "any": lambda shade, deep, damp, off: np.ones_like(shade),
+    "shade": lambda shade, deep, damp, off: np.clip(shade * 1.6 - .25, 0, 1) * (.35 + .65 * damp),
+    "edge": lambda shade, deep, damp, off: np.exp(-((deep - .22) / .20) ** 2) * np.clip(1.5 - shade * 1.3, 0, 1),
+    "open": lambda shade, deep, damp, off: np.clip(1 - shade * 2.2, 0, 1),
+    "damp": lambda shade, deep, damp, off: np.clip(damp * 2 - .9, 0, 1),
+    "dry": lambda shade, deep, damp, off: np.clip(1.1 - damp * 2, 0, 1),
+    "path": lambda shade, deep, damp, off: smooth(1 - off / .35),                     # the one place where things lie on a path
+    "verge": lambda shade, deep, damp, off: np.exp(-((off - .35) / .35) ** 2),
 }
 
 
@@ -69,10 +73,11 @@ def between(field, size, x, y):
 
 
 class Country:
-    """The fields of a piece of country. height(x, y): metres; free(x, y): metres to the nearest thing that must stay clear."""
+    """The fields of a piece of country. height(x, y): metres; free(x, y): metres to the nearest thing that must stay clear;
+    off(x, y): metres to the edge of a path."""
 
-    def __init__(self, size, height, free, seed=1):
-        self.size, self.height, self.free, self.seed = size, height, free, seed
+    def __init__(self, size, height, free, seed=1, off=None):
+        self.size, self.height, self.free, self.seed, self.off = size, height, free, seed, off or (lambda x, y: np.full(np.shape(x), 1e9))
         n = round(size / STEP) + 1
         self.at = np.linspace(-size / 2, size / 2, n)
         self.x, self.y = np.meshgrid(self.at, self.at, indexing="ij")
@@ -100,15 +105,16 @@ class Country:
         slope = np.hypot(*np.gradient(v, STEP)).mean()
         return np.clip((v - line) / (slope * 10), -1, 1)     # about ten metres from the edge to the heart
 
-    def drawn(self, r, tries, like, gap, grow=(1, 1)):
-        """Places drawn where `like` (a field, 0 to 1) is high, `gap` metres from each other and from what stands: (x, y, size, how deep)."""
+    def drawn(self, r, tries, like, gap, grow=(1, 1), trodden=False):
+        """Places drawn where `like` (a field, 0 to 1) is high, `gap` metres from each other and from what stands: (x, y, size). trodden: on the paths too."""
         out = []
         half = self.size / 2 - 1
         x, y = r.uniform(-half, half, (2, tries))
         keep = r.random(tries) < self.read(like, x, y)
         x, y = x[keep], y[keep]
         size = r.uniform(*grow, len(x))
-        keep = (self.free(x, y) > gap * size * .5) & (self.read(self.steep, x, y) < .8)
+        away = self.free(x, y) if trodden else np.minimum(self.free(x, y), self.off(x, y))
+        keep = (away > gap * size * .5) & (self.read(self.steep, x, y) < .8)
         if len(self.stood) and len(x):                       # not in the trunk of what is already there
             for near in cKDTree(np.stack([x, y], 1)).query_ball_point(self.stood[:, :2], self.stood[:, 2] + gap * .2):
                 keep[near] = False
@@ -151,31 +157,38 @@ class Country:
             clear[part] *= 1 - .8 * smooth(1.5 - np.hypot(self.x[part] - a, self.y[part] - b) / k)
         self.shade = 1 - clear
 
+    def likes(self, where):
+        return PLACES[where](self.shade, self.deep, self.damp, self.off(self.x, self.y))
+
     def strewn(self, per_100m2, where, gap, grow, clump, seed):
         """Places of smaller things: (x, y, size). where: a word of PLACES; clump: metres across their patches, 0 for none."""
         r = np.random.default_rng(seed)
-        like = PLACES[where](self.shade, self.deep, self.damp)
+        like = self.likes(where)
         if clump:
             like = like * smooth((noise(self.x, self.y, clump, seed + 9) - .42) / .22)
         top = like.max()
         if top <= 0:
             return np.empty((0, 3))
         tries = round(per_100m2 * self.size ** 2 / 100 / max(like.mean(), .02) * top)
-        return self.drawn(r, min(tries, 400_000), like / top, gap, grow)[:round(per_100m2 * self.size ** 2 / 100)]
+        return self.drawn(r, min(tries, 400_000), like / top, gap, grow, where == "path")[:round(per_100m2 * self.size ** 2 / 100)]
 
 
-def species(x, y, kinds, seed, patch=22):
-    """Which of the kinds [(name, how often)] each one is: neighbours are often alike."""
+def species(x, y, kinds, seed, patch=22, likes=None):
+    """Which of the kinds [(name, how often)] each one is: neighbours are often alike. likes(place): how much each spot is such a place, for those that carry a third
+    word, the place they ask for: elsewhere they are rare, and leave the room to the others."""
     r = np.random.default_rng(seed)
-    weight = np.array([w for _, w in kinds], float)
+    weight = np.array([k[1] for k in kinds], float)
     liked = np.stack([w * np.exp(4.5 * (noise(x, y, patch, seed + 31 * i) - .5)) for i, w in enumerate(weight / weight.sum())], 1)
+    for i, k in enumerate(kinds):
+        if len(k) > 2 and likes:
+            liked[:, i] *= .03 + likes(k[2])
     return (np.cumsum(liked / liked.sum(1, keepdims=True), 1) < r.random(len(x))[:, None]).sum(1).clip(0, len(kinds) - 1)
 
 
 # ---- a sky that was photographed
 
 def light(path):
-    """The sun of a .hdr picture of a whole sky: dict(up, way: degrees, colour: 0 to 1, clear: how much brighter than the sky, 0 to 1)."""
+    """The sun of a .hdr picture of a whole sky: dict(up, way: degrees, colour: 0 to 1, blue: how bright the sky is, clear: how much brighter the sun is, 0 to 1)."""
     data = Path(path).read_bytes()
     head, _, rest = data.partition(b"\n\n")
     if not data.startswith(b"#?") or b"32-bit_rle_rgbe" not in head:
@@ -207,4 +220,4 @@ def light(path):
     way = math.atan2((np.sin(a) * share).sum(), (np.cos(a) * share).sum())
     colour = rgb[:h // 2][sky >= np.quantile(sky, .998)].mean(0)
     return dict(up=90 - 180 * float(((y + .5) * share).sum() / share.sum()) / h, way=math.degrees(way) % 360, colour=(colour / colour.max()).tolist(),
-                clear=float(np.clip(math.log10(max(sky.max() / np.median(sky), 1)) / 3, 0, 1)))
+                blue=float(np.median(sky)), clear=float(np.clip(math.log10(max(sky.max() / np.median(sky), 1)) / 3, 0, 1)))

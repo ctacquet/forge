@@ -560,6 +560,22 @@ def run():
             self.assertEqual(len(said), 1)
             self.assertRegex(said[0], r"clip into: arm \(arm\) goes [\d.]+ cm into post \(post\)")
 
+        def test_a_piston_that_comes_apart(self):
+            """Its rod leaves its tube when the lid opens too far."""
+            import clash
+            f = self.f
+            c = f.creature((0, 0, .5))
+            c.bone("lid", (0, 0, 1.0))
+            c.piston("ram", ("body", (.3, 0, .5)), ("lid", (.3, 0, 1.0)))
+            f.part(f.cyl(.03, .3, at=(.3, 0, .5), name="tube"), "steel", bone="ram_a", name="tube")
+            f.part(f.cyl(.015, .35, at=(.3, 0, .65), name="rod"), "steel", bone="ram_b", name="rod")
+            f.clip("little", 1, {"ram_b": {"move": [(0, (0, 0, 0)), (1, (0, 0, .10))]}})
+            self.assertEqual(clash.apart(f.rig, clash.solids(f), f.rig.pistons), [])
+            f.clip("far", 1, {"ram_b": {"move": [(0, (0, 0, 0)), (1, (0, 0, .25))]}})
+            said = clash.apart(f.rig, clash.solids(f), f.rig.pistons)
+            self.assertEqual(len(said), 1)
+            self.assertRegex(said[0], r"clip far: the rod ram_b leaves its tube ram_a by 10.0 cm")
+
         def test_compiled(self):
             """The skeleton of a compiled model, packed or not; a damaged one is said so."""
             sys.path.insert(0, str(ROOT / "tests"))

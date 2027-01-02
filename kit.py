@@ -1295,7 +1295,7 @@ class Kit:
             foot.me.attributes.new(name, "FLOAT_VECTOR", "POINT").data.foreach_set("vector", np.full(len(foot.me.vertices) * 3, tint, np.float32))
         self.part(foot, "bark", "5d4f40", name="foot", on="ground")
         self.parts[-1]["sways"] = True
-        self.leaves = dict(cards, maps=maps, mean=mean, height=height, wind=wind)
+        self.leaves = dict(cards, maps=maps, mean=mean, height=height, wind=wind, grown=True)        # its leaves may be loose: it is a photograph, `look` lets them be
         self.hull(self.cyl(.02, max(.05, min(.2, height * .3)), segs=5))
         return foot
 

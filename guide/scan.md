@@ -13,6 +13,8 @@ def make(f):
     f.hull(f.box(1.05, .50, .30), f.box(.60, .45, 1.25, at=(.1, 0, 0)))
 ```
 
+**Without Tripo nor payment**: `python ../forge fetch "wooden table"` searches photographed models free of any right (CC0) on Poly Haven, `fetch wooden_table_02` brings one into `forge/ref/`; then `f.scan("wooden_table_02/wooden_table_02.gltf", 1.14)`. Look there first for furniture, tools, rocks, stumps and plants. Their front looks to -y: `turn=90` brings it to +x. `piece=` takes one object out of a file that holds several.
+
 The second argument is its longest side in metres (or three sizes, which stretch it). `calm=.007` is for sculpted hair, scales or bark (see step 7). `turn` brings its front to +x, `at` places it: do it there, because a scan moved afterwards loses its textures, and `make` says so. `wear`, `dirt` and `rust` do nothing on a scan; `f.mark` works, and other parts can stand beside it. The holes its pictures cut (leaves, wire, lace) and what shines in it (lamps, screens) are kept: `glow=2` makes it brighter, `glow=0` puts it out.
 
 **Tripo is optional.** It is a paid service that makes such models from a picture or a sentence. Forge sbox works fully without it, and never calls it by itself: you do, through its connector.

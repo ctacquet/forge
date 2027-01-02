@@ -8,11 +8,15 @@ import json
 import math
 import re
 import shutil
+import struct
+import tempfile
 import uuid
+import zlib
 from pathlib import Path
 
 import numpy as np
 
+import common
 import dmx
 import hair
 import lod
@@ -33,6 +37,7 @@ class SceneError(Exception):
     pass
 
 
+SKY = 1.5               # how bright the blue of a photographed sky is shown: they come at any exposure
 LEAN = .20              # metres: how far a tuft beside a thing reaches into it
 
 
@@ -49,6 +54,19 @@ def spin(yaw=0.0, pitch=0.0, roll=0.0):
 
 def said(v):
     return ",".join(f"{x + 0:.6g}" for x in v)
+
+
+def sown(lots, name):
+    """What the brush of s&box writes beside a scene for thousands of plants drawn in batches, without an object each: (the bytes of the .scene_d, the name of its only part).
+    lots: {model: rows of place in inches, quaternion, size}."""
+    body = struct.pack("<2i", 2, len(lots))
+    row = np.dtype([("v", "<f4", 8), ("solid", "u1")])
+    for model, some in lots.items():
+        rows = np.zeros(len(some), row)
+        rows["v"] = some
+        body += struct.pack("<i", len(model.encode())) + model.encode() + struct.pack("<i", len(rows)) + rows.tobytes()
+    part = uuid.uuid5(uuid.NAMESPACE_URL, f"{name}/{zlib.crc32(body)}")
+    return struct.pack("<2i", 1, 1) + part.bytes_le + struct.pack("<iqi", 2, 40, len(body)) + body, str(part)
 
 
 def clouds(n, waves, seed, fall=1.6):
@@ -78,6 +96,10 @@ class Ground:
         z = sum(a * np.sin(kx * x + ky * y + p) for a, kx, ky, p in self.waves)
         return self.hills * z / 2.4
 
+    def edge(self, x, y):
+        """Metres to the edge of a path, whose width changes as one goes: below 0 on it."""
+        return self.off(x, y) - self.path_wide * .6 * (.55 + .9 * wild.noise(x, y, 8, 76))
+
     def off(self, x, y):
         """Metres to the nearest path."""
         return wild.between(self.far, self.size, x, y) if self.paths else np.full(np.shape(x), 1e9)
@@ -106,7 +128,7 @@ class Scene:
         self.objects, self.files, self.count, self.land = [], {}, 0, None
         self.missing, self.sky_said, self.seen, self.wet = [], None, False, 0.0
         self.placed, self.cleared = [], []
-        self.country, self.photos = None, {}
+        self.country, self.photos, self.lots, self.turf = None, {}, {}, None
         self.kept = None                                     # the copy of a scene changed by hand, when `write` replaces one
 
     # ---- the pieces of the file
@@ -130,7 +152,7 @@ class Scene:
     def ground(self, size=60, hills=.8, rim=5.0, flat=(), grass="575c36", dirt="5d4c37", bare=.35, seed=1, photos=None, paths=(), path_wide=1.6):
         """A piece of country, `size` metres across. hills: how high; rim: how much it rises at the edge; flat: [(x, y, radius)] kept level;
         bare: how much of it is earth, from 0 to 1.
-        photos: surfaces brought by `fetch`, instead of the painted one: dict(open="leafy_grass", shade=, path=, rock=), for the open ground, under the trees, on the paths and on what is steep;
+        photos: surfaces brought by `fetch`, instead of the painted one: dict(open="leafy_grass", shade=, path=, rock=), for the open ground, under the trees, on the paths and on what is steep; (name, "9a8f7c") darkens one;
         paths: [[(x, y), ...]], worn into the ground, where nothing grows; path_wide: metres."""
         if self.land:
             raise SceneError("one ground per scene")
@@ -178,20 +200,34 @@ class Scene:
             raise SceneError("photos of a ground: open, and if wanted shade, path, rock")
         first = None
         for letter, what in zip("ABCD", order):
-            folder, source = self.photographed(self.photos[what])
+            name, tint = (self.photos[what], "") if isinstance(self.photos[what], str) else self.photos[what]
+            folder, source = self.photographed(name)
             wide = source.get("metres") or 2.0
             wide = wide if .5 <= wide <= 8 else 2.0
+            if not first:
+                from PIL import Image
+                with Image.open(folder / next(f for f in source["files"] if f.startswith("color"))) as im:
+                    self.tone = np.asarray(im.convert("RGB").resize((64, 64)), float).mean((0, 1))
+                if tint:
+                    self.tone = self.tone * [int(tint[i:i + 2], 16) / 255 for i in (0, 2, 4)]
             first = first or wide
             files = {Path(f).stem: f for f in source["files"]}
             for w in ("color", "normal", "rough", "ao", "height"):
                 if w in files:
-                    self.files[f"ground_{what}_{w}{Path(files[w]).suffix}"] = folder / files[w]
-            at = lambda w, none: f"{self.base}/ground_{what}_{w}{Path(files[w]).suffix}" if w in files else none
-            said += [(f"TextureColor{letter}", at("color", "")), (f"TextureNormal{letter}", at("normal", "[0.500 0.500 1.000 1.000]")), (f"TextureRoughness{letter}", at("rough", "[0.900 0.900 0.900 1.000]")),
+                    if w == "rough":                          # seen from near: at a low angle, with the sun in front, such a ground would shine white to the horizon
+                        from PIL import Image
+                        with Image.open(folder / files[w]) as im:
+                            self.files[f"{name}_dull.png"] = (255 - (255 - np.asarray(im.convert("L"), float)) * .3).astype(np.uint8)
+                        continue
+                    self.files[f"{name}_{w}{Path(files[w]).suffix}"] = folder / files[w]        # its own name: s&box keeps the old picture when another takes its place
+            at = lambda w, none: f"{self.base}/{name}_{w}{Path(files[w]).suffix}" if w in files else none
+            said += [(f"TextureColor{letter}", at("color", "")), (f"TextureNormal{letter}", at("normal", "[0.500 0.500 1.000 1.000]")), (f"TextureRoughness{letter}", f"{self.base}/{name}_dull.png" if "rough" in files else "[0.900 0.900 0.900 1.000]"),
                      (f"TextureAmbientOcclusion{letter}", at("ao", "[1.000 1.000 1.000 1.000]")), (f"TextureMetalness{letter}", "[0.000 0.000 0.000 1.000]"),
                      (f"TextureBlendMask{letter}", at("height", "[0.500 0.500 0.500 1.000]"))]
+            if tint:
+                said.append((f"g_flTintColor{letter}", f"[{' '.join(f'{v:.3f}' for v in lin(tint))} 0.000]"))
             if letter != "A":
-                said += [(f"g_flBlendSoftness{letter}", "0.350"), (f"g_vTexCoordScale{'ABCD'.index(letter) + 1}", f"[{first / wide:.3f} {first / wide:.3f}]")]
+                said += [(f"g_flBlendSoftness{letter}", "0.250"), (f"g_vTexCoordScale{'ABCD'.index(letter) + 1}", f"[{first / wide:.3f} {first / wide:.3f}]")]
         self.fill("ground.vmat", (HERE / "templates" / "ground.vmat").read_text(encoding="utf-8"), more=len(order) - 1, layers="".join(f'\t"{k}"\t\t"{v}"\n' for k, v in said))
         del self.files["ground.obj"]
         self.mixed = order, dict(points=np.stack([x, y, z], 1) * INCH, normals=up, uv=np.stack([x, y], 1) / first, corners=faces)
@@ -204,7 +240,7 @@ class Scene:
         country = self.wilds()
         shade = country.read(country.shade, x, y)
         how = {"shade": np.clip(shade * 1.5 - .15 + rough * .7, 0, 1),
-               "path": wild.smooth(1.15 - self.land.off(x, y) / (self.land.path_wide * .62) + rough * .5),
+               "path": wild.smooth(.35 - self.land.edge(x, y) / (self.land.path_wide * .45) + rough * .7) * np.clip(.92 + rough * .9, .45, 1),
                "rock": np.clip((country.read(country.steep, x, y) - .55) * 4 + rough * .6, 0, 1)}
         for fx, fy, radius in self.land.flat:                # worn by those who stay there
             how["path"] = np.maximum(how["path"], .75 * wild.smooth(1.1 - np.hypot(x - fx, y - fy) / max(radius, 1) + rough * .6))
@@ -224,37 +260,46 @@ class Scene:
             land = self.land
 
             def free(x, y):
-                out = land.off(x, y) - land.path_wide * .6
+                out = np.full(np.shape(x), 1e9)
                 for fx, fy, radius in land.flat:
                     out = np.minimum(out, np.hypot(x - fx, y - fy) - radius)
                 for _, px, py in self.placed:
                     out = np.minimum(out, np.hypot(x - px, y - py) - .9)
                 return out
-            self.country = wild.Country(land.size, land.height, free)
+            self.country = wild.Country(land.size, land.height, free, off=lambda x, y: land.edge(x, y))
         return self.country
 
     def planted(self, name, found, kinds, seed, solid, shadows, sink, lean):
-        """One object for each place found, under a single one that carries the name."""
-        r, which, children = np.random.default_rng(seed + 50), wild.species(found[:, 0], found[:, 1], kinds, seed), []
+        """What is found solid is one object each, under a single one that carries the name; the rest is sown."""
+        country = self.wilds()
+        for k in kinds:
+            if len(k) > 2 and k[2] not in wild.PLACES:
+                raise SceneError(f"{k[0]} lives where? {', '.join(wild.PLACES)}, not {k[2]}")
+        likes = lambda place: country.read(country.likes(place), found[:, 0], found[:, 1])
+        r, which, children = np.random.default_rng(seed + 50), wild.species(found[:, 0], found[:, 1], kinds, seed, likes=likes), []
         for (x, y, size), k in zip(found, which):
             key = self.project.prefix + kinds[k][0]
             path = kinds[k][0] if "/" in kinds[k][0] else f"{self.project.folder}/{key}/{key}.vmdl"
             if "/" not in kinds[k][0] and self.project.assets and not (self.project.assets / path).exists():
                 self.missing.append(kinds[k][0])
-            parts = [self.part("ModelRenderer", Model=path, **({} if shadows else {"RenderType": "Off"}))] + ([self.part("ModelCollider", Model=path, Static=True)] if solid else [])
+            parts = [self.part("ModelRenderer", Model=path, **({} if shadows else {"RenderType": "Off"})), self.part("ModelCollider", Model=path, Static=True)]
             z, tilt, d = self.height(x, y), r.normal(0, 2.0, 2) if not lean else (0, 0), .3
             turn = r.uniform(0, 360)
             if lean:                                         # lies along the slope, whichever way it is turned
                 gx, gy = (self.height(x + d, y) - self.height(x - d, y)) / (2 * d), (self.height(x, y + d) - self.height(x, y - d)) / (2 * d)
                 c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
                 tilt = -math.degrees(math.atan(gx * c + gy * s)), math.degrees(math.atan(gy * c - gx * s))
-            self.add(kinds[k][0], (x, y, z - sink * size), *parts, turn=spin(turn, *tilt), scale=round(float(size), 3), tags="clutter" if solid else "")
+            if not solid:
+                self.lots.setdefault(path, []).append((*(np.array([x, y, z - sink * size]) * INCH), *spin(turn, *tilt), size))
+                continue
+            self.add(kinds[k][0], (x, y, z - sink * size), *parts, turn=spin(turn, *tilt), scale=round(float(size), 3), tags="clutter")
             children.append(self.objects.pop())
-        self.add(name, (0, 0, 0), children=children)
-        return len(children)
+        if solid:
+            self.add(name, (0, 0, 0), children=children)
+        return len(found)
 
     def wood(self, trees, gap=4.0, share=.6, patch=26, size=(.7, 1.2), crown=1.8, seed=1):
-        """A wood, with its edge, its glades, and young trees in front of old ones. trees: [(model, how often)]; gap: metres from one trunk to the next;
+        """A wood, with its edge, its glades, and young trees in front of old ones. trees: [(model, how often)], or (model, how often, where) for one that asks for a place of `strew`; gap: metres from one trunk to the next;
         share: how much of the country it covers; patch: metres across its glades; size: the youngest and the oldest, 1 as made; crown: metres from the trunk to the end of its branches.
         It leaves alone the paths, what is flat and what is already put. Call it after those and before `strew`."""
         country = self.wilds()
@@ -264,7 +309,8 @@ class Scene:
         return self.planted("Wood", found, trees, seed, True, True, .05, False)
 
     def strew(self, models, per_100m2, where="any", gap=.5, size=(.75, 1.25), clump=6, solid=False, shadows=True, sink=.01, lean=True, name=None, seed=1):
-        """Smaller things where they live: ferns, nettles, rocks, dead wood. models: a name, or [(name, how often)]; where: any, shade (under the trees), edge (of the wood), open, damp (hollows);
+        """Smaller things where they live: ferns, nettles, rocks, dead wood. models: a name, or [(name, how often)]; where: any, shade (under the trees), edge (of the wood), open, damp (hollows), dry, path (on it), verge (beside it);
+        a kind may ask for its own, (name, how often, "damp");
         gap: metres between two; clump: metres across their patches, 0 for none; solid: one bumps into it; sink: metres into the ground."""
         if where not in wild.PLACES:
             raise SceneError(f"strew where? {', '.join(wild.PLACES)}, not {where}")
@@ -275,28 +321,36 @@ class Scene:
             country.stands(found, gap * .6)
         return self.planted(name or models[0][0], found, models, seed, solid, shadows, sink, lean)
 
+    def tone_as(self, much):
+        """The mean colour of the open ground, darker or lighter."""
+        return "".join(f"{min(255, round(v * much)):02x}" for v in self.tone)
+
+    def turfed(self, kinds, per_m2, seed):
+        """The short grass of a whole country, where it grows: thin in the shade, none on the paths, on rock, nor under what is put."""
+        c, r, land = self.wilds(), np.random.default_rng(seed + 9), self.land
+        n = max(2, round(land.size * per_m2 ** .5))
+        x, y = ((g + r.uniform(0, 1, g.shape)).ravel() / n * land.size - land.size / 2 for g in np.meshgrid(np.arange(n), np.arange(n), indexing="ij"))
+        rough = wild.noise(x, y, 2.2, 77) - .5
+        keep = r.uniform(size=len(x)) < np.clip(1.15 - 1.25 * c.read(c.shade, x, y) + rough * .5, .04, 1) * np.clip(2.2 - 3 * c.read(c.steep, x, y), 0, 1)
+        keep &= land.edge(x, y) > rough * .7 - .05
+        for px, py, turn, deep, wide in self.cleared:
+            a, b = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+            keep &= (abs((x - px) * a + (y - py) * b) > deep / 2) | (abs((y - py) * a - (x - px) * b) > wide / 2)
+        x, y = x[keep], y[keep]
+        turn, size, which = r.uniform(0, math.pi, len(x)), r.uniform(.7, 1.25, len(x)), r.integers(len(kinds), size=len(x))
+        rows = np.stack([x * INCH, y * INCH, (land.height(x, y) - .02) * INCH, 0 * x, 0 * x, np.sin(turn), np.cos(turn), size], 1)
+        for k, model in enumerate(kinds):
+            self.lots[model] = rows[which == k]
+        self.cleared = []
+
     def teeth(self):
         """Small steep ridges, 2 cm high, on the solid ground only: what is strewn stays off slopes, so nothing grows there."""
-        if self.country:                                     # nor in the dark of a wood, nor on a path
-            land, half = self.land, self.land.size / 2
-            for x in np.arange(-half + .5, half, .5):
-                run = 0
-                y = np.arange(-half + .5, half, .5)
-                dark = (self.country.read(self.country.shade, 0 * y + x, y) > .62) | (land.off(0 * y + x, y) < land.path_wide * .55)
-                for v, no in zip(np.r_[y, half], np.r_[dark, False]):
-                    if no and run < 3:
-                        run += 1
-                    else:
-                        if run:
-                            self.cleared.append((x, v - .25 - run * .25, 0, .5, run * .5, .08))
-                        run = int(no)
         out, first = [], self.files["ground_col.obj"].count("\nv ") + self.files["ground_col.obj"].startswith("v ") + 1
-        for x, y, turn, deep, wide, *pitch in self.cleared:
-            pitch = pitch[0] if pitch else .04
-            n, c, s = max(1, round(deep / pitch)) * 2, math.cos(math.radians(turn)), math.sin(math.radians(turn))
+        for x, y, turn, deep, wide in self.cleared:
+            n, c, s = max(1, round(deep / .04)) * 2, math.cos(math.radians(turn)), math.sin(math.radians(turn))
             u, v = (np.arange(n + 1) / n - .5).repeat(2) * deep, np.tile((-wide / 2, wide / 2), n + 1)
             a, b = x + u * c - v * s, y + u * s + v * c
-            z = self.land.height(a, b) + .002 + .525 * pitch * (np.arange(n + 1) % 2).repeat(2)
+            z = self.land.height(a, b) + .002 + .021 * (np.arange(n + 1) % 2).repeat(2)
             out += [f"v {q:.4f} {h:.4f} {p:.4f}\n" for p, q, h in zip(a, b, z)]
             for i in range(first, first + 2 * n, 2):
                 out.append(f"f {i} {i + 2} {i + 3}\nf {i} {i + 3} {i + 1}\n")
@@ -326,7 +380,7 @@ class Scene:
                 "ground_metal.png": np.zeros((8, 8), np.uint8)}
 
     def sky(self, kind="day", height=None, way=None, strength=None, far=None):
-        """day, overcast, sunrise or night, or a photographed one (`fetch`): the sky, the sun and the haze that go together. height, way: degrees of the sun; far: metres one sees."""
+        """day, overcast, sunrise or night, or a photographed one (`fetch`): the sky, the sun and the haze that go together. height, way: degrees of the sun (the whole of a photographed sky turns with `way`; keep `height` near its own); far: metres one sees."""
         if kind in SKIES:
             colour, power, up, round_, clear, open_ = LIGHTS[kind]
             material = SKIES[kind]
@@ -337,14 +391,15 @@ class Scene:
             if source["kind"] != "sky":
                 raise SceneError(f"{kind} is a {source['kind']}, not a sky")
             sun = wild.light(folder / "small.hdr")
-            colour, power = "".join(f"{round(255 * c ** .5):02x}" for c in sun["colour"]), .25 + .9 * sun["clear"]
+            colour, power = "".join(f"{round(255 * c ** .5):02x}" for c in sun["colour"]), .25 + 1.45 * sun["clear"]
             up, round_, clear, open_, material = max(4, sun["up"]), sun["way"], 300, 0, f"{self.base}/sky.vmat"
-            self.files["sky.exr"] = folder / f"{kind}.exr"
-            self.fill("sky.vmat", (HERE / "templates" / "sky.vmat").read_text(encoding="utf-8"), source=kind, bias="0.000")
+            self.files[f"{kind}.exr"] = folder / f"{kind}.exr"
+            self.fill("sky.vmat", (HERE / "templates" / "sky.vmat").read_text(encoding="utf-8"), source=kind, bias=f"{min(3, max(-3, math.log2(SKY / sun['blue']))):.3f}")
+        drawn = round_                                       # where the sun is in the picture: the whole sky turns when it is asked elsewhere
         power, up, round_, clear = (d if v is None else v for v, d in ((strength, power), (height, up), (way, round_), (far, clear)))
         self.sky_said = dict(kind=kind, up=up, way=round_, open=open_)
-        self.add("Sky", (0, 0, 20), self.part("SkyBox2D", SkyMaterial=material, SkyIndirectLighting=True, Tint="1,1,1,1"))
-        self.add("Sun", (0, 0, 20), self.part("DirectionalLight", LightColor=said([c * power * 2 for c in lin(colour)] + [1]), Shadows=True, SkyColor="0,0,0,0", FogMode="Enabled", FogStrength=1),
+        self.add("Sky", (0, 0, 20), self.part("SkyBox2D", SkyMaterial=material, SkyIndirectLighting=True, Tint="1,1,1,1"), turn=spin(0 if kind in SKIES else round_ - drawn))
+        self.add("Sun", (0, 0, 20), self.part("DirectionalLight", LightColor=said([c * power * 2 for c in lin(colour)] + [1]), Shadows=True, SkyColor="0,0,0,0", FogMode="Enabled", FogStrength=1, ContactShadows=not self.land),
                  turn=spin(round_ + 180, up))
         self.add("Haze", (0, 0, 0), self.part("Fog", FogEnabled=True, DistanceEnabled=True, Mode="Exponential", StartDistance=round(clear * .04 * INCH), AttenuationDistance=round(clear * 1.04 * INCH),
                                              MaximumOpacity=.92, ColorSource="SceneSky", SunLightingEnabled=True, SkyAffect=0))
@@ -402,11 +457,15 @@ class Scene:
                     if what != " ":
                         todo.append(("floor", a, b, 0))
                         squares.append((x + a * c - b * s, y + a * s + b * c))
-                    if what == ".":
+                    if what == "." and "slope" not in pieces:
                         todo.append(("roof", a, b, 0))
                 elif i % 2 == j % 2:
                     if what == "+":
-                        todo.append(("post", a, b, 0))
+                        inside = [(p, q) for p in (-1, 1) for q in (-1, 1) if at(i + p, j + q) in ".,"]
+                        if "corner" in pieces and len(inside) == 1:             # its ends of logs stick out, away from the only square it has
+                            todo.append(("corner", a, b, {(1, 1): 0, (1, -1): 270, (-1, -1): 180, (-1, 1): 90}[inside[0]]))
+                        else:
+                            todo.append(("post", a, b, 0))
                     if {at(i + p, j + q) for p in (-1, 1) for q in (-1, 1)} > {"."}:             # some of the squares round it have a roof, not all
                         todo.append(("cap", a, b, 0))
                 else:
@@ -416,6 +475,18 @@ class Scene:
                         todo.append(({"W": "window", "D": "door"}.get(what, "wall"), a, b, side + 180 * (front != " " and back == " ")))
                     if (front == ".") != (back == "."):
                         todo.append(("rim", a, b, side + 180 * (front == ".")))
+        if "slope" in pieces:                                # a roof with two slopes, its ridge from left to right
+            under = [(i, j) for i in range(1, len(rows), 2) for j in range(1, wide, 2) if at(i, j) == "."]
+            top, left, right = min(i for i, _ in under), min(j for _, j in under), max(j for _, j in under)
+            if sorted(under) != [(i, j) for i in (top, top + 2) for j in range(left, right + 1, 2)]:
+                raise SceneError(f"the roof of {kit} has two slopes: it covers a rectangle of two rows of squares")
+            for i, j in under:
+                a, b, back = (len(rows) - 1) / 4 * grid - i * grid / 2, (wide - 1) / 4 * grid - j * grid / 2, i != top
+                todo.append(("slope", a, b, 180 * back))
+                for end, way in ((left, 1), (right, -1)):
+                    if j == end:
+                        todo.append((f"verge_{'lr'[(way < 0) != back]}", a, b, 180 * back))
+                        todo.append((f"gable_{'lr'[(way < 0) != back]}", a, b + way * grid / 2, 90 * way))
         lows = [self.height(p + i * grid / 2, q + j * grid / 2) for p, q in squares for i in (-1, 1) for j in (-1, 1)] or [self.height(x, y)]
         if max(lows) - min(lows) > .06:
             raise SceneError(f"the ground is not level under {name or kit}: ground(flat=[({x:g}, {y:g}, {math.hypot(len(rows), wide) * grid / 4 + 1:.0f})])")
@@ -439,8 +510,13 @@ class Scene:
             text = text.replace(old, self.id(old))
         return json.loads(text)
 
-    def grass(self, per_m2=9, tall=.32, colour="66752f", tip="a3a257", blades=16, far=30, seed=3):
-        """Tufts everywhere on what is solid, near the camera only, moved by the wind. tall: metres; far: metres."""
+    def grass(self, per_m2=9, tall=.32, colour=None, tip=None, blades=16, far=30, seed=3):
+        """Tufts everywhere on what is solid, near the camera only, moved by the wind. tall: metres; far: metres;
+        colour, tip: those of the blades, taken from the photographed ground when there is one. On such a ground it grows everywhere, thin in the shade and not on the paths."""
+        root = .38
+        if self.photos:                                      # blades of the colour of their ground: no seam where they stop
+            colour, tip, root = colour or self.tone_as(.80), tip or self.tone_as(1.45), .75
+        colour, tip = colour or "66752f", tip or "a3a257"
         r = np.random.default_rng(seed)
         kinds = []
         for k in range(3):
@@ -448,7 +524,7 @@ class Scene:
             points, uv, normals, colours, faces = [], [], [], [], []
             for _ in range(blades):
                 a, off, lean = r.uniform(0, 2 * math.pi), r.uniform(0, .10) ** .8, r.uniform(.15, .75)
-                high, wide, tone, phase = tall * r.uniform(.45, 1.1), r.uniform(.004, .008), r.uniform(.05, .95), r.uniform()
+                high, wide, tone, phase = tall * r.uniform(.45, 1.1), r.uniform(.0022, .0048) if self.photos else r.uniform(.004, .008), r.uniform(.05, .95), r.uniform()
                 foot = np.array([math.cos(a), math.sin(a), 0]) * off
                 out, side = np.array([math.cos(a + .5), math.sin(a + .5), 0]), np.array([-math.sin(a + .5), math.cos(a + .5), 0])
                 base = len(points)
@@ -470,10 +546,13 @@ class Scene:
         x *= 255 / 63
         low, up = (np.array(lin(c)) for c in (colour, tip))
         dry = np.clip((x - .78) * 6, 0, 1)[..., None]
-        tone = (low * .38 + (low * (1 - t[..., None]) + up * t[..., None] - low * .38) * np.clip(t * 2.2, 0, 1)[..., None]) * (.75 + .5 * x[..., None])
+        tone = (low * root + (low * (1 - t[..., None]) + up * t[..., None] - low * root) * np.clip(t * 2.2, 0, 1)[..., None]) * (.75 + .5 * x[..., None])
         tone = tone * (1 - dry * .6) + np.array(lin("b59d63")) * dry * .6 * (.4 + .6 * t[..., None])
         self.files["grass_color.png"] = (np.clip(tone, 0, 1) * 255).astype(np.uint8)
         self.fill("grass.vmat", (HERE / "templates" / "grass.vmat").read_text(encoding="utf-8"))
+        if self.photos or self.land and self.land.paths:
+            self.turf = [f"{self.base}/{k}.vmdl" for k in kinds], per_m2, seed
+            return
         self.scatter("Grass", [(f"{self.base}/{k}.vmdl", 1) for k in kinds], per_m2, (.7, 1.25), far, solid=False, shadows=False, sink=.02, lean=False, seed=seed)
 
     def scatter(self, name, models, per_m2, size=(.8, 1.2), far=60, solid=True, shadows=True, sink=0.0, lean=True, seed=1):
@@ -529,7 +608,7 @@ class Scene:
         self.seen = x, y
         self.add("Main Camera", eye, self.part("CameraComponent", BackgroundColor="0.33,0.46,0.52,1", ClearFlags="All", EnablePostProcessing=True, FieldOfView=fov, FovAxis="Horizontal", IsMainCamera=True,
                                                Orthographic=False, Priority=1, RenderExcludeTags="", RenderTags="", TargetEye="None", Viewport="0,0,1,1", ZFar=20000, ZNear=4),
-                 self.part("Tonemapping", ExposureCompensation=(self.sky_said or {}).get("open", 0)), turn=turn, tags="maincamera")
+                 self.part("Tonemapping", ExposureCompensation=(self.sky_said or {}).get("open", 0), **({"Mode": "ACES"} if (self.sky_said or {}).get("kind", "day") not in SKIES else {})), turn=turn, tags="maincamera")
 
     def player(self, x, y, turn=0.0, third=True, wears=("shirt/tshirt/tshirt", "trousers/jeans/jeans", "shoes/boots/army_boots"), body=None, holds=()):
         """The s&box human with its own controller: walks, runs, jumps. wears: clothes that come with s&box, or the name of one made with Forge;
@@ -593,13 +672,16 @@ class Scene:
         elif getattr(self, "falling", None):                 # nobody walks: it falls round the camera
             x, y = self.seen
             self.falling["Position"] = said(np.array([x, y, self.height(x, y) + (9 if self.falling["Name"] == "Rain" else 7)]) * INCH)
+        sown_ = {"GameObjectSystems": {"Sandbox.Clutter.ClutterGridSystem": {"Storage": {"$blob": sown(self.lots, self.name)[1], "$refs": list(self.lots)}}}} if self.lots else {}
         return json.dumps({"__guid": self.id("scene"), "GameObjects": self.objects,
-                           "SceneProperties": {"NetworkInterpolation": True, "TimeScale": 1, "WantsSystemScene": True, "Metadata": {"Title": self.name},
+                           "SceneProperties": {"NetworkInterpolation": True, "TimeScale": 1, "WantsSystemScene": True, "Metadata": {"Title": self.name}, **sown_,
                                                "NavMesh": {"Enabled": True, "IncludeStaticBodies": True, "IncludeKeyframedBodies": True, "EditorAutoUpdate": True, "AgentHeight": 64, "AgentRadius": 16,
                                                            "AgentStepSize": 18, "AgentMaxSlope": 40, "ExcludedBodies": "", "IncludedBodies": ""}},
                            "ResourceVersion": 3, "Title": self.name, "Description": None, "__references": [], "__version": 3}, indent=2) + "\n"
 
     def write(self, assets):
+        if self.turf:
+            self.turfed(*self.turf)
         text = self.text()
         if self.land:
             if self.photos:
@@ -607,8 +689,8 @@ class Scene:
             else:
                 self.files.update(self.earth(*self.painted))
             self.files["ground_col.obj"] += self.teeth()
-        out = assets / self.base
-        out.mkdir(parents=True, exist_ok=True)
+        making = tempfile.TemporaryDirectory()
+        out = Path(making.name)
         for name, v in self.files.items():
             if isinstance(v, Path):                          # a picture of `fetch`, as it is
                 shutil.copyfile(v, out / name)
@@ -618,6 +700,8 @@ class Scene:
                 dmx.mesh(out / name, name[:-4], [], v["points"], v["normals"], v["uv"], v["corners"], None, name[:-4].rstrip("123"), v.get("colours"), v.get("paint", ()))
             else:
                 (out / name).write_text(v, encoding="utf-8", newline="\n")
+        common.settle(out, assets / self.base)
+        making.cleanup()
         path = assets / "scenes" / f"{self.name}.scene"
         path.parent.mkdir(parents=True, exist_ok=True)
         last = self.project.work / "scenes" / path.name      # what Forge wrote last time: anything else is the work of a person
@@ -629,11 +713,15 @@ class Scene:
             self.kept.write_bytes(path.read_bytes())
         path.write_text(text, encoding="utf-8", newline="\n")
         last.write_text(text, encoding="utf-8", newline="\n")
+        beside = path.with_suffix(".scene_d")
+        if self.lots:
+            beside.write_bytes(sown(self.lots, self.name)[0])
+        elif beside.exists():
+            beside.unlink()
         return path
 
 
 def make(project, name, assets):
-    import common
     found = {p.stem: p for folder in [HERE / "scenes"] + ([project.root / "forge" / "scenes"] if project.root else []) for p in sorted(folder.glob("*.py"))}
     if name not in found:
         raise SceneError(f"no scene {name}: {', '.join(found) or 'none'}")

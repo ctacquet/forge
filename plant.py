@@ -322,8 +322,8 @@ class Sprig:
         self.n = n
         self.tone, self.cover, self.lean, self.open = np.zeros((n, n, 3)), np.zeros((n, n)), np.zeros((n, n, 2)), np.ones((n, n))
 
-    def lay(self, sheet, foot, way, long, pitch, roll, tint, narrow=1.0):
-        """A leaf: its foot (0 to 1, y up), the way it goes, its length, how far its tip comes up and how far it turns round its stem, in radians."""
+    def lay(self, sheet, foot, way, long, pitch, roll, tint, narrow=1.0, shade=.42):
+        """A leaf: its foot (0 to 1, y up), the way it goes, its length, how far its tip comes up and how far it turns round its stem, in radians; shade: on what is under it."""
         h, w = sheet.shape[:2]
         d, s = np.array((math.cos(way), math.sin(way))), np.array((math.sin(way), -math.cos(way)))
         a, b = long * self.n * math.cos(pitch), long * self.n * math.cos(roll) * narrow         # pixels for the height of the photo, along and across
@@ -342,7 +342,7 @@ class Sprig:
         p, q = np.clip(u - i, 0, 1)[..., None], np.clip(v - j, 0, 1)[..., None]
         at, flat = i * w + j, sheet.reshape(-1, 5)
         seen = (flat[at] * (1 - q) + flat[at + 1] * q) * (1 - p) + (flat[at + w] * (1 - q) + flat[at + w + 1] * q) * p
-        self.open[part] *= 1 - .42 * seen[..., 4]
+        self.open[part] *= 1 - shade * seen[..., 4]
         on = seen[..., 3]
         mid = np.tanh((v - w / 2) / (w * .10))                                  # the two halves of a leaf, folded along its vein
         n = -math.sin(pitch) * d + math.sin(roll) * s
@@ -418,10 +418,11 @@ def sprig(kind, leaves, draw, size, seed, inner=False, n=CELL):
         room = min([1.0, *((.97 - at[i]) / (tip[i] - at[i]) if tip[i] > .97 else (at[i] - .03) / (at[i] - tip[i]) if tip[i] < .03 else 1 for i in (0, 1))])        # never cut by the edge of the card
         if room < .55:
             continue
-        s.lay(leaves[r.integers(len(leaves))], at, way, far * room, float(np.clip(pitch, -.9, .9)), float(np.clip(roll, -1.1, 1.1)), draw(r), narrow)
+        s.lay(leaves[r.integers(len(leaves))], at, way, far * room, float(np.clip(pitch, -.9, .9)), float(np.clip(roll, -1.1, 1.1)), draw(r) * (r.uniform(.6, 1.4) if conifer else 1), narrow, .72 if conifer else .42)        # twigs of needles still told apart once the needles are too small to see
     dark = .62 if inner else 1.0
     s.open = np.clip(s.open, .25, 1)
-    return spread(s.tone, s.cover) * (.60 + .40 * s.open[..., None]) * (.72 if inner else 1), s.cover, s.lean, s.open * dark
+    seen = spread(np.concatenate([s.tone, s.lean, s.open[..., None]], 2), s.cover)           # the light too: bright holes would outline each leaf from afar
+    return seen[..., :3] * (.60 + .40 * seen[..., 5:]) * (.72 if inner else 1), s.cover, seen[..., 3:5], seen[..., 5] * dark
 
 
 def picture(kind, strip, colour=None, tip=None, size=.5, seed=1, n=CELL):

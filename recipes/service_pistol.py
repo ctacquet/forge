@@ -10,8 +10,8 @@ WEB = (-.0395, 0, .0985)     # where the hollow of the hand is
 SLIDE = .1095                # the foot of the slide
 
 
-def make(f, metal="2b2d31", wood="5b3620"):
-    steel = dict(look="gunmetal", colour=metal, wear=.55, dirt=.25)
+def make(f, metal="35383d", wood="5b3620"):
+    steel = dict(look="gunmetal", colour=metal, wear=.85, dirt=.25)
     bright = dict(look="steel", colour="8d8f92", wear=.5, dirt=.3)
     grip = dict(look="wood", colour=wood, wear=.45, dirt=.4)
     f.bone("slide", (0, 0, SLIDE), apart=True)
@@ -24,7 +24,7 @@ def make(f, metal="2b2d31", wood="5b3620"):
                     (-.0535, .0110), (-.0370, .0790), (-.0385, .0900), (-.0500, .1020), (-.0500, .1055)).fillet(.0022)
     frame = f.outline(side, .0225, name="frame").bevel(.0022, 2)
     frame.cut(f.outline([(-.0420, -.01), (-.0065, -.01), (.0125, .0790), (-.0225, .0790)], .0145))
-    f.part(frame, **steel)
+    f.part(frame, name="frame", **steel)
     # the bow round the trigger
     bow = [(.0230, 0, .0905), (.0215, 0, .0790), (.0290, 0, .0695), (.0480, 0, .0675), (.0590, 0, .0740), (.0610, 0, .0935)]
     f.part(f.sweep(f.rect2d(.0100, .0032, r=.0010), bow, bend=.007, up=(1, 0, 0), name="guard"), **steel)
@@ -51,7 +51,12 @@ def make(f, metal="2b2d31", wood="5b3620"):
             f.cyl(.0083, .03, at=(tip - .02, 0, SLIDE + .0125), axis="x", segs=28), f.cyl(.0060, .024, at=(tip - .020, 0, SLIDE + .0035), axis="x", segs=20),
             f.box(.0130, .0080, .0150, at=(end + .003, 0, SLIDE - .002))]
     cuts += [f.box(.0014, .0030, .0170, at=(end + .0075 + i * .0032, y * .0124, SLIDE + .0025), rot=(0, 8, 0)) for i in range(9) for y in (-1, 1)]
-    f.part(slide.cut(cuts), bone="slide", **steel)
+    cuts += [f.box(.0014, .0030, .0120, at=(.1180 + i * .0032, y * .0124, SLIDE + .0025), rot=(0, 8, 0)) for i in range(6) for y in (-1, 1)]
+    cuts += [f.box(.2, .0012, .0011, at=(.056, y * .0121, SLIDE + .0163)) for y in (-1, 1)]                    # a line along each flank, and five on top, so that it does not shine in the eye
+    cuts += [f.box(.1560, .0009, .0016, at=(.0570, -.0032 + i * .0016, SLIDE + .0252)) for i in range(5)]
+    f.part(slide.cut(cuts), bone="slide", name="slide", **steel)
+    f.mark("FORGE ARMS  .45 CAL", (.0560, .0120, SLIDE + .0098), "left", height=.0042, colour="9a9c9e", wear=.25, stencil=False, on="slide")
+    f.mark("N 20417", (.0980, -.0115, .0995), "right", height=.0032, colour="9a9c9e", wear=.25, stencil=False, on="frame")
     barrel = f.cyl(.0074, .1900, at=(tip - .1870, 0, SLIDE + .0125), axis="x", segs=28, name="barrel").bevel(.0008, 1)
     barrel.cut(f.cyl(.0047, .06, at=(tip - .05, 0, SLIDE + .0125), axis="x", segs=20))
     f.part(barrel, **bright)
@@ -61,6 +66,10 @@ def make(f, metal="2b2d31", wood="5b3620"):
     f.part(f.outline(f.poly2d((.1440, 0), (.1545, 0), (.1525, .0052), (.1490, .0052)), .0030, at=(0, 0, SLIDE + .0252), name="blade").bevel(.0004, 1), bone="slide", **steel)
     rear = f.outline(f.poly2d((-.0420, 0), (-.0290, 0), (-.0330, .0058), (-.0420, .0058)), .0150, at=(0, 0, SLIDE + .0252), name="notch").bevel(.0006, 1)
     f.part(rear.cut(f.box(.03, .0034, .01, at=(-.036, 0, SLIDE + .0252 + .0024))), bone="slide", **steel)
+
+    for x, y, z in ((-.0424, -.0048, .0024), (-.0424, .0048, .0024), (.1446, 0, .0032)):                       # three white dots to aim by
+        f.part(f.cyl(.0011, .0006, at=(x, y, SLIDE + .0252 + z), axis="x", segs=14, name="dot"), "plastic", "e4e1d2", wear=.1, dirt=.2, bone="slide", name="dot")
+    f.part(f.box(.0300, .0016, .0034, at=(.0180, -.0118, SLIDE + .0120), name="extractor").bevel(.0004, 1), bone="slide", **bright)
 
     # hammer, tang, levers, pins
     spur = f.poly2d((-.0425, .1040), (-.0360, .1045), (-.0375, .1140), (-.0465, .1245), (-.0545, .1270), (-.0560, .1240), (-.0490, .1190), (-.0455, .1120)).fillet(.0012)

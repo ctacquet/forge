@@ -72,8 +72,11 @@ def unlike(a, b):
 def forget(folder, keys, whole=()):
     """Drops the kept ends of the pieces about to be made again, and all those of the recipes made whole: a variant renamed since would stay for ever."""
     for p in list(Path(folder).glob("*.json")):
-        if p.stem in keys or json.loads(p.read_text(encoding="utf-8"))["recipe"] in whole:
-            p.unlink()
+        try:
+            if p.stem in keys or json.loads(p.read_text(encoding="utf-8"))["recipe"] in whole:
+                p.unlink(missing_ok=True)
+        except FileNotFoundError:                            # another command, run at the same time, has just dropped it
+            pass
 
 
 def review(folder, key, recipe, joints, solids, known):

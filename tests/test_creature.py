@@ -108,6 +108,23 @@ class Movements(unittest.TestCase):
                     pace = np.diff(soles, axis=0)[down, :2] * 120 / clip.seconds + (ahead, left)
                     self.assertLess(np.median(np.linalg.norm(pace, axis=1)), most, (name, leg.key))
 
+    def test_soles_that_slide_are_said(self):
+        c = biped()
+        c.walk(1.0, ways=1)
+        c.idle()
+        c.attack()
+        points, which = [], []
+        for leg in c.legs:
+            for x in np.linspace(-leg.heel, leg.toe, 8):
+                points.append(leg.sole + (x, 0, 0))
+                which.append(c.rig.index(leg.bones[-1]))
+        points = np.array(points)
+        said = lambda: [w for w in c.rig.problems(points, (np.array(which)[:, None], np.ones((len(which), 1))))[1] if "slides" in w]
+        self.assertEqual(said(), [])
+        c.rig.paces["walk"] = (1.4, 0.0)                     # the game moves it faster than its feet go
+        self.assertEqual(len(said()), 1)
+        self.assertIn("walk", said()[0])
+
     def test_the_ways_are_at_the_same_pace(self):
         for make in (biped, crawler):
             c = make()

@@ -195,11 +195,17 @@ Exemple : `recipes/lantern.py`.
 
 ## Plantes
 
-`f.plant(6.5, 3.1, "tree")` fait un arbre entier (`tree`, `fir` ou `bush`), avec ses feuilles, la collision du tronc et deux versions légères pour le lointain. Le vent de s&box le fait bouger. Une autre `seed` donne une autre plante. Exemples : `leafy_tree`, `fir`, `bush`. Le détail : `help plants`.
+`f.plant(6.5, 3.1, "tree")` fait un arbre entier (`tree`, `fir` ou `bush`), avec ses feuilles, la collision du tronc et deux versions légères pour le lointain. Le vent de s&box le fait bouger. Une autre `seed` donne une autre plante. Les feuilles sont des photos livrées avec Forge (chêne, orme, hêtre, érable, saule, sapin, pin). Exemples : `leafy_tree` (chêne, hêtre, bouleau), `fir`, `bush`. Le détail : `help plants`.
+
+Pour les fougères, l'herbe ou les orties, `f.grown` prend une plante photographiée et la fait bouger au vent.
+
+## Modèles, sols et ciels photographiés
+
+`python ../forge fetch "wooden table"` cherche sur Poly Haven et ambientCG, où tout est libre de droits (CC0), et `fetch wooden_table_02` le range dans `forge/ref/` après contrôle, avec un `source.json` qui dit d'où il vient. Seuls les mots cherchés sont envoyés. Un modèle sert avec `f.scan`, une plante avec `f.grown`, un sol ou un ciel dans une scène. Au-delà de 300 Mo, il faut ajouter `--heavy`.
 
 ## Murs, angles et portes
 
-`recipes/cabin.py` est une cabane en huit pièces (mur, fenêtre, porte qui s'ouvre, poteau, plancher, toit, bordure, coin) qui tombent sur la grille de l'éditeur : `make cabin:all`.
+`recipes/cabin.py` est une cabane en huit pièces (mur, fenêtre, porte qui s'ouvre, poteau, plancher, toit, bordure, coin) qui tombent sur la grille de l'éditeur : `make cabin:all`. `recipes/log_cabin.py` est une cabane en rondins sur la même grille, avec un toit à deux pentes en bardeaux, des pignons et une cheminée en pierres.
 
 - **`f.joint(nom, at, way)`** dit où une pièce s'arrête. `look` et `make` vérifient qu'elle y arrive au millimètre et que son bout est le même que celui des pièces voisines ; sinon, ils disent laquelle et où.
 - **Dans un lieu**, `s.build("cabin", ["+-+W+", "|. .|", "+-+D+"])` pose le bâtiment d'après son plan vu d'en haut. Les lettres : `help building`.
@@ -297,6 +303,8 @@ def scene(s):
     s.put("chest", 1.9, -.4, turn=200, clear=(.60, .95))     # `clear` : pas d'herbe à travers le fond du coffre ouvert
     s.grass(per_m2=9)
     s.rain(.5)                                             # ou s.snow()
+    s.wood([("fir", 3), ("leafy_tree_oak", 2, "dry")])     # un bois avec sa lisière et ses clairières
+    s.strew("wild_fern", 22, "shade")                      # ce qui pousse à l'ombre, à la lisière, dans les creux, au bord du sentier
     s.player(-4.5, -3, turn=35)
     s.camera(-6.9, -6.2, up=1.7, look=(-.8, 1.0, .8))
 ```
@@ -319,8 +327,8 @@ Il lit le `.obj` seul : il ne sait pas ce que la matière cache, ni ce que s&box
 
 ## Fichiers
 
-`kit.py` formes, `sketch.py` croquis, `blend.py` fondus, `gaps.py` distances exactes, `drawing.py` plan coté, `looks.py` matières, `scan.py` modèles tout faits, `slivers.py` éclats trop fins pour un pixel, `marks.py` marquages, `pack.py` dépliage, cuisson et fichiers s&box, `sheet.py` images, `build.py` ce qui tourne dans Blender, `photo.py` images posées sur une pièce et leurs trous, `tumble.py` chutes calculées par la physique, `sculpt.py` coups de pinceau sur un solide, `drape.py` tissu qui tombe ou pend, `rig.py` os et clips, `dmx.py` et `graph.py` leurs fichiers, `motion.py` leurs images, `flesh.py` corps sculptés, `views.py` peau peinte par des images, `hair.py` poils découpés, `beast.py` gestes d'un quadrupède, `creature.py` personnages au squelette libre, `fall.py` chutes, `held.py` mains, prises et mouvements de ce qu'on tient, `compiled.py` squelette d'un modèle compilé de s&box, `scene.py` lieux (essai), `lod.py` versions de loin, `audit.py` contrôles (sans Blender), `compare.py` comparaison aux références et essais gardés (sans Blender), `inside.py` lignes à l'intérieur du contour (sans Blender), `plant.py` arbres et buissons, `joints.py` raccords entre pièces (sans Blender), `common.py` projet et réglages, `skeleton.py` et `plain.py` articulations trouvées par SkinTokens (facultatif), `words.py` la commande `help`, `guide/` ses sujets, `page.py` et `web/` la page web (avec [three.js](https://threejs.org), licence MIT, texte à côté), `templates/` textes des `.vmdl` et `.vmat`, `recipes/` les exemples (`chest` s'ouvre, `boar` est un sanglier qui marche, court, charge et meurt, `water_pump` montre croquis, fondus, `sweep`, `scatter` et `swing_clear`, `wire_fence` une image trouée, `brick_wall` un mur qui s'écroule, `apple_bowl` un bol rempli, `stone_guardian` une tête sculptée, `covered_crates` une bâche tombée sur des caisses, `hanging_sign` une enseigne au bout de ses chaînes).
-Tests : `python tests/test_forge.py`, `test_rig.py`, `test_scene.py`, `test_creature.py`, `test_render.py` et `test_skeleton.py`, sans Blender ; `python tests/test_shapes.py`, qui lance Blender lui-même.
+`kit.py` formes, `sketch.py` croquis, `blend.py` fondus, `gaps.py` distances exactes, `drawing.py` plan coté, `looks.py` matières, `scan.py` modèles tout faits, `slivers.py` éclats trop fins pour un pixel, `marks.py` marquages, `pack.py` dépliage, cuisson et fichiers s&box, `sheet.py` images, `build.py` ce qui tourne dans Blender, `photo.py` images posées sur une pièce et leurs trous, `tumble.py` chutes calculées par la physique, `sculpt.py` coups de pinceau sur un solide, `drape.py` tissu qui tombe ou pend, `rig.py` os et clips, `dmx.py` et `graph.py` leurs fichiers, `motion.py` leurs images, `flesh.py` corps sculptés, `views.py` peau peinte par des images, `hair.py` poils découpés, `beast.py` gestes d'un quadrupède, `creature.py` personnages au squelette libre, `fall.py` chutes, `held.py` mains, prises et mouvements de ce qu'on tient, `compiled.py` squelette d'un modèle compilé de s&box, `scene.py` lieux (essai), `lod.py` versions de loin, `audit.py` contrôles (sans Blender), `compare.py` comparaison aux références et essais gardés (sans Blender), `inside.py` lignes à l'intérieur du contour (sans Blender), `plant.py` arbres et buissons, `leaves/` leurs feuilles photographiées, `wild.py` où poussent les choses dans un lieu, `fetch.py` modèles, sols et ciels libres de droits, `joints.py` raccords entre pièces (sans Blender), `common.py` projet et réglages, `skeleton.py` et `plain.py` articulations trouvées par SkinTokens (facultatif), `words.py` la commande `help`, `guide/` ses sujets, `page.py` et `web/` la page web (avec [three.js](https://threejs.org), licence MIT, texte à côté), `templates/` textes des `.vmdl` et `.vmat`, `recipes/` les exemples (`chest` s'ouvre, `boar` est un sanglier qui marche, court, charge et meurt, `water_pump` montre croquis, fondus, `sweep`, `scatter` et `swing_clear`, `wire_fence` une image trouée, `brick_wall` un mur qui s'écroule, `apple_bowl` un bol rempli, `stone_guardian` une tête sculptée, `covered_crates` une bâche tombée sur des caisses, `hanging_sign` une enseigne au bout de ses chaînes, `log_cabin` une cabane en rondins, `firewood` du bois fendu et une clôture).
+Tests : `python tests/test_forge.py`, `test_rig.py`, `test_scene.py`, `test_creature.py`, `test_wild.py`, `test_render.py` et `test_skeleton.py`, sans Blender ; `python tests/test_shapes.py`, qui lance Blender lui-même.
 
 ## Vu dans s&box
 
