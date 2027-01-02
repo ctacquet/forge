@@ -208,7 +208,7 @@ def roaming(g, said, clips):
     others = ["Move"]
     if said["air"]:
         ground = g.boolean("b_grounded", yes=True)
-        states.append(g.state("Air", g.plays(clips[said["air"]][0], True), 340, -140))
+        states.append(g.state("Air", g.plays(*clips[said["air"]]), 340, -140))
         leads.append(g.when("Move", "Air", ground, False, .12))
         others.append("Air")
         if said.get("land"):                                 # bends where it comes down; not when it goes on running: its feet would slide

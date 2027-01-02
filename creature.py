@@ -387,6 +387,7 @@ class Creature:
         n, tall = len(self.legs), self.tall
         two, side = n == 2, abs(math.sin(math.radians(way))) > 1e-6
         soft = .6 if self.machine else 1.0
+        heavy = (1.0 if self.machine else .35) * two          # how hard it comes down on each foot, and how much of it goes over that foot
         if n:
             # as long a step whatever the way: s&box mixes the clips of two ways, and feet only stay put when both go at the same pace
             share = (.85 if quick else .66) if two else (.60 if quick else .45)
@@ -405,7 +406,7 @@ class Creature:
         middle = np.mean([g.sole for g in self.legs], 0) if n else self.middle
         hips = turn if "chest" in self.rig.names else 0
         wide = np.mean([abs(g.sole[1]) for g in self.legs]) if n else 0
-        bob = tall * ((.030 if quick else .016) if two else .012) * (soft if n else 0)
+        bob = tall * ((.030 if quick else .016) if two else .012) * ((1 if two else soft) if n else 0)
         rows = max(1, len({g.name for g in self.legs}))
         sway = wide * (.10 if quick else .30) if two else 0
         yaw = turn * TOES
@@ -443,14 +444,17 @@ class Creature:
             mid = WAVE * down / 2                        # the left foot is under the body then
             up = bob * math.cos(2 * (w - mid)) * (-1 if quick else 1) if two or not n else bob * math.cos(2 * rows * w)
             over = sway * math.cos(w - mid)
-            twist = (10 if quick else 5) * soft * math.cos(w) * (two and ahead)
+            twist = (10 if quick else 5) * (1 if two else soft) * math.cos(w) * (two and ahead)
+            # a foot lands every half cycle: the legs give way under the weight, then the chest, a little after
+            hit, late = (heavy * keyed((2 * t - d) % 1, (0, 0), (.24, 1), (.52, .3), (.80, 0), (1, 0)) for d in (0, .13))
+            tip = heavy * (4.5 if quick else 3) * math.cos(w - mid)
             pitch, roll = lean * ahead, -lean * (1.3 if quick else 1) * left
             if not n and not self.wheels:                # it floats
                 up = .02 * tall * math.sin(w)
-            body = {"body": ((roll, pitch, hips - twist), (0, over, up - low))}
-            back = np.array(rig.turned((0, pitch * (.3 if quick else 0), 1.6 * twist - hips)))
-            body.update(self.has(chest=back, neck=(0, -pitch * .5, -.3 * twist), head=(0, -pitch * .4 + .8 * soft * math.sin(2 * w), -.3 * twist)) if "neck" in self.rig.names
-                        else self.has(chest=back, head=(0, -pitch * .8, -.6 * twist)))
+            body = {"body": ((roll - tip, pitch + 2 * hit, hips - twist), (0, over, up - low - (.022 if quick else .012) * tall * hit))}
+            back = np.array(rig.turned((1.7 * tip, pitch * (.3 if quick else 0) + (8 if quick else 4) * late, 1.6 * twist - hips)))
+            body.update(self.has(chest=back, neck=(0, -pitch * .5, -.3 * twist), head=(-.7 * tip, -pitch * .4 - (6 if quick else 3) * late + .8 * soft * math.sin(2 * w), -.3 * twist)) if "neck" in self.rig.names
+                        else self.has(chest=back, head=(-.7 * tip, -pitch * .8 - (6 if quick else 3) * late, -.6 * twist)))
             for bone, r in self.wheels:
                 rounds = max(1, round(max(q for _, q in self.wheels) / r)) if not n else 0
                 body[bone] = (0, 360 * rounds * t * (1 if ahead >= -.5 else -1), 0)
@@ -462,7 +466,7 @@ class Creature:
                 # the elbow comes after the shoulder, and the hand after the elbow: an arm that turns in one piece is a plank
                 drag = after * DRAG * soft
                 hand = -.35 * soft * a.swing * swing * math.sin(w - drag) * a.hand * (1 if two else .25) * along * after
-                arms[a.key] = ("swing", (a.hand * a.swing * (12 * abs(left) + 12 * quick) * two, s * along - (10 if quick and two else 0) * a.swing, 0), (1 + a.swing * (bend - 1) - .12 * a.swing * math.cos(w - drag) * a.hand * bend, hand))
+                arms[a.key] = ("swing", (a.hand * a.swing * ((12 + 10 * heavy * quick) * abs(left) + 12 * quick) * two, s * along - (10 if quick and two else 0) * a.swing, 0), (1 + a.swing * (bend - 1) - .12 * a.swing * math.cos(w - drag) * a.hand * bend, hand))
             return self.stand({**body, **self.waves(t, 1.0, 12 if quick else 0)}, {g.key: foot(g, (t - lands[g.key]) % 1) for g in self.legs}, arms)
 
         def missing(low):
@@ -497,15 +501,18 @@ class Creature:
         self.ways("run", speed or (1.15 if len(self.legs) == 2 else .9) * math.sqrt(9.81 * self.tall), ways, dict(more, quick=True))
 
     def jump(self, name="air"):
-        """What it does while it is off the ground."""
+        """Off the ground: its legs push and trail, fold at the top, then reach for the ground and wait for it there."""
         tall = self.tall
 
         def pose(t):
-            w = WAVE * t
-            feet = {g.key: (.06 * tall * g.hand * (len(self.legs) == 2), 0, tall * (.16 + .02 * math.sin(w + g.hand)), 18 if g.held else 0, 0) for g in self.legs}
-            arms = {a.key: ("swing", (28 * a.swing * a.hand, -14 * a.swing + 4 * a.swing * math.sin(w), 0), 1.3 if a.swing else 1) for a in self.arms}
-            return self.stand({"body": (0, 4, 0), **self.has(chest=(0, 5, 0), head=(0, 4, 0)), **self.waves(t, 1.6)}, feet, arms)
-        self.add(name, .8, pose, True)
+            two = len(self.legs) == 2
+            fold = keyed(t, (0, .12), (.42, 1), (.85, .30), (1, .30))
+            back = keyed(t, (0, 1), (.40, .1), (.85, -.5), (1, -.5))          # 1: behind it, as when it left the ground
+            reach = keyed(t, (0, -.6), (.30, -.1), (.85, 1), (1, 1))           # the arms go up as it falls
+            feet = {g.key: (tall * (.06 * g.hand * two * fold - .09 * back), 0, tall * .17 * fold, (18 * fold + 22 * max(0, back)) if g.held else 0, 0) for g in self.legs}
+            arms = {a.key: ("swing", ((20 + 16 * max(0, reach)) * a.swing * a.hand, -20 * a.swing * reach, 0), 1.3 if a.swing else 1) for a in self.arms}
+            return self.stand({"body": (0, 7 * back + 3, 0), **self.has(chest=(0, 3 + 8 * fold, 0), head=(0, 9 * reach, 0)), **self.waves(t, 1.6)}, feet, arms)
+        self.add(name, .75, pose)
 
     def land(self, name="land", seconds=.55):
         """What it does when it comes down and stays there: its weight goes into its legs, its arms come down after, and it stands up again."""
