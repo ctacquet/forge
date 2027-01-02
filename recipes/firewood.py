@@ -58,7 +58,10 @@ def fence(f):
         a, b = r.uniform(0, 6), r.uniform(.008, .02)
         s.warp(lambda x, y, h: (x, y, h + b * math.sin(2.2 * y + a) + .02 * y * (1 if z < .6 else -1)))
         f.part(s, "wood", tone(f, "8a8072"), photo="wood", wear=.7, dirt=.6, moss=.3, name="rail", on="post")
-    f.hull(f.box(.16, 2.5, 1.1))
+    for y in (-1.25, 1.25):
+        f.hull(f.box(.14, .14, 1.2, at=(0, y, 0)))
+    for z in (.42, .84):                              # one per rail: shots go between them, nobody does
+        f.hull(f.box(.10, 2.5, .13, at=(.085, 0, z - .065)))
 
 
 def loose(f):

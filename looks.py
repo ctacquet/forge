@@ -428,7 +428,7 @@ def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reac
             cover = maths("MAXIMUM", cover, s)
         shown = maths("MULTIPLY", shown, maths("SUBTRACT", 1.0, cover))
     # recesses: only what the light of the sky does not reach, so softer and wider than the dirt
-    shade = maths("POWER", open_(reach), 1.2)
+    shade = maths("ADD", .3, maths("MULTIPLY", maths("POWER", open_(reach), 1.2), .7))          # light bounces into the narrowest gap: at 0, a side in the shade is a black hole in the game
     lit_by = glow                                        # what covers a lamp dims it
     for s in [grime, mud, *settled] if glow else ():
         lit_by = maths("MULTIPLY", lit_by, maths("SUBTRACT", 1.0, maths("MULTIPLY", s, .85)))

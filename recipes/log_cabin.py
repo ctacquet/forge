@@ -86,12 +86,12 @@ def stone(f, wide, deep, high, at, on, axis="y", segs=2):
 
 
 def corner(f):
-    """Two walls end here: one row in two goes on past the other, to +x and to +y."""
+    """Two walls end here: one row in two goes on past the other, to +x and to +y. The top one stops short: it would go through the roof."""
     half, out = POST / 2, .30
     f.part(f.box(POST - .03, POST - .03, TALL - .012, name="core"), "concrete", CHINK, dirt=.7, name="core", on="ground")
     for i in range(ROWS):
         axis, z = "xy"[i % 2], (i + .5) * PITCH
-        f.part(log(f, -half, half + out + (.05 if i in (4, 5) else f.random.uniform(-.17, .05)), z, axis, calm=0), "wood", tone(f, BARK, .26), photo="wood", wear=.4, dirt=.7, name="log", on="core")
+        f.part(log(f, -half, half + (.04 if i == ROWS - 1 else out + (.05 if i in (4, 5) else f.random.uniform(-.17, .05))), z, axis, calm=0), "wood", tone(f, BARK, .26), photo="wood", wear=.4, dirt=.7, name="log", on="core")
         f.part(log(f, -half, half + .030, z, "yx"[i % 2], calm=0), "wood", tone(f, BARK, .16), photo="wood", dirt=.7, name="log", on="core")
     f.hull(f.box(POST, POST, TALL))
 
