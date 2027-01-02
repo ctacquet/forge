@@ -12,7 +12,7 @@ SIDE = .38                              # and at the ends
 TILT = math.degrees(math.atan(STEEP))
 FALL = math.hypot(1, STEEP) * (GRID + EAVE)
 BARK = "86725a"
-CHINK = "a79d88"
+CHINK = "857b69"
 SHAKE = "6f675c"
 
 SIZE = (0.29, 2.23, 2.64)
@@ -20,9 +20,11 @@ TRIS = 5200
 SURFACE = "wood"
 DENSITY = 430
 VARIANTS = {
+    "wall_b": dict(SEED=11),                            # other logs: `s.build` takes the walls in turn
+    "wall_c": dict(SEED=12),
     "window": dict(piece="window", SIZE=(0.30, 2.23, 2.63), TRIS=8500, SEED=1),
     "door": dict(piece="door", SIZE=(0.29, 2.23, 2.64), TRIS=8500, SEED=2),
-    "corner": dict(piece="corner", SIZE=(0.51, 0.55, 2.64), TRIS=3000, SEED=3),
+    "corner": dict(piece="corner", SIZE=(0.56, 0.56, 2.64), TRIS=3000, SEED=3),
     "post": dict(piece="post", SIZE=(.196, .196, 2.64), TRIS=300),
     "floor": dict(piece="floor", SIZE=(2.44, 2.44, 0.10), TRIS=1500),
     "slope": dict(piece="slope", SIZE=(3.13, 2.44, 2.01), TRIS=5000, HANGS=True, SEED=4),
@@ -30,7 +32,7 @@ VARIANTS = {
     "gable_r": dict(piece="gable", SIZE=(0.14, 2.44, 1.66), way=-1, TRIS=1500, HANGS=True, SEED=6),
     "verge_l": dict(piece="verge", SIZE=(3.14, 0.41, 2.04), way=1, TRIS=1500, HANGS=True, SEED=7),
     "verge_r": dict(piece="verge", SIZE=(3.13, 0.41, 2.04), way=-1, TRIS=1500, HANGS=True, SEED=8),
-    "chimney": dict(piece="chimney", SIZE=(0.73, 1.28, 5.40), TRIS=11000, SEED=9, SURFACE="concrete", DENSITY=330),
+    "chimney": dict(piece="chimney", SIZE=(0.74, 1.28, 5.40), TRIS=11000, SEED=9, SURFACE="concrete", DENSITY=330),
 }
 
 
@@ -61,7 +63,7 @@ def logs(f, hole=None):
         return s.cut(way) if way and lo < hole[2] and hi > hole[1] else s
     f.part(opened(f.box(.084, LONG - .004, TALL - .012, name="frame")), "concrete", CHINK, wear=.3, dirt=.7, name="frame", on="ground")
     for i in range(ROWS):
-        f.part(opened(log(f, -LONG / 2, LONG / 2, (i + .5) * PITCH)), "wood", tone(f, BARK, .16), wear=.65, dirt=.75, name="log", on="frame")
+        f.part(opened(log(f, -LONG / 2, LONG / 2, (i + .5) * PITCH)), "wood", tone(f, BARK, .24), wear=.65, dirt=.75, name="log", on="frame")
     y = -LONG / 2 + .02
     while y < LONG / 2 - .12:
         wide = min(r.uniform(.22, .46), LONG / 2 - .02 - y)
@@ -80,7 +82,7 @@ def stone(f, wide, deep, high, at, on, axis="y", segs=2):
     lean = [r.uniform(-.10, .10) for _ in range(4)]
     cx, cy, cz = at[0], at[1], at[2] + high / 2
     s.warp(lambda x, y, z: (cx + (x - cx) * (1 + lean[0] * (z - cz) / high + lean[1] * (y - cy) / wide), cy + (y - cy) * (1 + lean[2] * (z - cz) / high), z))
-    f.part(s, "concrete", tone(f, r.choice(("7d776c", "8a8172", "6b675f", "857663")), .12), wear=.5, dirt=.7, moss=.35, name="stone", on=on)
+    f.part(s, "concrete", tone(f, r.choice(("7d776c", "8a8172", "6b675f", "857663")), .2), wear=.5, dirt=.7, moss=.35, name="stone", on=on)
 
 
 def corner(f):
@@ -89,7 +91,7 @@ def corner(f):
     f.part(f.box(POST - .03, POST - .03, TALL - .012, name="core"), "concrete", CHINK, dirt=.7, name="core", on="ground")
     for i in range(ROWS):
         axis, z = "xy"[i % 2], (i + .5) * PITCH
-        f.part(log(f, -half, half + out + f.random.uniform(-.06, .05), z, axis, calm=0), "wood", tone(f, BARK, .16), wear=.7, dirt=.7, name="log", on="core")
+        f.part(log(f, -half, half + out + (.05 if i in (4, 5) else f.random.uniform(-.17, .05)), z, axis, calm=0), "wood", tone(f, BARK, .26), wear=.7, dirt=.7, name="log", on="core")
         f.part(log(f, -half, half - .004, z, "yx"[i % 2], calm=0), "wood", tone(f, BARK, .16), dirt=.7, name="log", on="core")
     f.hull(f.box(POST, POST, TALL))
 
@@ -176,9 +178,10 @@ def chimney(f):
         for s in (-1, 1):
             y = -dy
             while y < dy - .02:                              # front and back
-                wide = r.uniform(.22, .42)
+                wide = r.uniform(.18, .46)
                 wide = dy - y if dy - y - wide < .14 else wide
-                stone(f, wide - .012, .17 + r.uniform(0, .02), high + .006, (s * (dx - .085 + r.uniform(0, .014)), y + wide / 2, z), on="core", segs=1)
+                up, low = (r.uniform(-.045, .045) if 0 < z < top - .5 else 0 for _ in "ab")                       # no two of a row end at the same height
+                stone(f, wide - .012, .17 + r.uniform(0, .03), high + .006 + up - low, (s * (dx - .085 + r.uniform(0, .014)), y + wide / 2, z + low), on="core", segs=1)
                 y += wide
             stone(f, 2 * dx - .33, .17 + r.uniform(0, .02), high + .006, (0, s * (dy - .085 + r.uniform(0, .014)), z), on="core", axis="x", segs=1)
         z += high

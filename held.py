@@ -21,7 +21,7 @@ FIELD = 80                      # degrees across the picture in the first person
 # The kinds: how the body of the player carries it (a WeaponHolds of s&box), how the right hand takes it, how the left one does, where the grip is in the view (metres),
 # how it is turned there (degrees), how hard it kicks
 KINDS = {
-    "pistol": dict(hold="pistol_two_handed", right="gun", left="cup", at=(.250, -.098, -.084), tilt=(5, 0, 0), kick=1.0),
+    "pistol": dict(hold="pistol_two_handed", right="gun", left="cup", at=(.290, -.100, -.092), tilt=(5, 0, 0), kick=1.0),
     "smg": dict(hold="smg", right="gun", left="under", at=(.17, -.095, -.105), tilt=(4, 0, 0), kick=.55),
     "rifle": dict(hold="rifle", right="gun", left="under", at=(.17, -.095, -.108), tilt=(4, 0, 0), kick=.8),
     "shotgun": dict(hold="shotgun", right="gun", left="under", at=(.17, -.095, -.108), tilt=(4, 0, 0), kick=1.8),
@@ -36,10 +36,12 @@ SHOULDERS = {"R": (-.28, -.177, -.134), "L": (-.224, -.05, -.125)}
 ELBOWS = {"R": (-.1, -.55, -.8), "L": (-.1, .45, -.85)}
 # the hands before their fingers close: way of the fingers and way from the little finger to the index; a left hand is told as it is, not as a mirror
 GUN = dict(fingers=(.99, -.036, .156), up=(-.15, .10, .98), wrist=(-.050, -.029, -.0523))      # wrist: from the web between thumb and index
-CUP = dict(fingers=(.94, .304, .161), up=(-.33, .663, .667), wrist=(-.046, .001, -.1034))
+CUP = dict(fingers=(.980, -.096, -.174), up=(.199, .421, .885), wrist=(-.0633, .0407, -.0672))      # the palm on the left side of the handle, its fingers over the others
 FIST = dict(fingers=(1, 0, -.06), up=(.06, 0, 1))
 UNDER = dict(fingers=(.80, -.55, .20), up=(.405, .72, .36))
 PALM = .070                     # from the wrist to where a bar crosses the palm
+# a thumb along the side of a gun: where its tip goes from the grip, the least its last joint is to the left, and angles near the good ones
+ALONG = {"gun": ((.048, .025, -.010), .012, (-25, 65, -6, 36, -45)), "cup": ((.060, .034, -.030), .022, (-41, 38, -16, -20, -25))}
 LOOSE = {"index": (14, 18, 12), "middle": (18, 24, 16), "ring": (22, 28, 18), "pinky": (26, 30, 20), "thumb": (0, 8, 10)}
 
 
@@ -150,11 +152,11 @@ class Hand:
                 self.skin[n] = np.array([(x, thick * math.cos(a), thick * math.sin(a)) for x in np.linspace(0, far, 5) for a in np.linspace(0, 2 * math.pi, 9)[:8]])
 
     def fingers(self, said):
-        """{bone: angles}: said: {finger: (first joint, second, third, sideways)}."""
+        """{bone: angles}: said: {finger: (first joint, second, third, sideways, the first turned on itself)}."""
         out = {}
         for f, v in said.items():
             for j in range(3):
-                out[f"finger_{f}_{j}_{self.side}"] = (v[j], v[3] if j == 0 and len(v) > 3 else 0)
+                out[f"finger_{f}_{j}_{self.side}"] = (v[j], *((*v, 0, 0)[3:5] if j == 0 else (0, 0)))
         return out
 
     def laid(self, at, turn, said, only=None):
@@ -167,8 +169,8 @@ class Hand:
             p, r = out[up]
             r2 = r @ rest
             if n in angles:
-                bent, aside = angles[n]
-                r2 = r2 @ spun("z", aside) @ spun("y", self.sign * bent)
+                bent, aside, wrung = angles[n]
+                r2 = r2 @ spun("x", wrung) @ spun("z", aside) @ spun("y", self.sign * bent)
             out[n] = p + r @ place, r2
         return out
 
@@ -245,6 +247,32 @@ class Hand:
             if not better:
                 step /= 2
         return best
+
+    def along(self, at, turn, shape, target, left, near):
+        """Angles of a thumb that lies along the side of a gun: its tip at a place, its two last bones on what is under them."""
+        target, tip, limits = np.array(target), f"finger_thumb_2_{self.side}", ((-50, 60), (-25, 70), (-25, 80), (-60, 60), (-45, 45))
+
+        def cost(v):
+            laid = self.laid(at, turn, {"thumb": v}, ("thumb",))
+            p, r = laid[tip]
+            gaps = {n: shape(q).min() for n, q in self.points(laid, lambda n: n.startswith("finger_thumb_")).items()}
+            return (np.linalg.norm(p + r @ (.018, 0, 0) - target) + 6 * sum(max(0, -d - .0008) for d in gaps.values()) + sum(max(0, d - .0005) for n, d in gaps.items() if "_0_" not in n)
+                    + 10 * max(0, left - p[1]))
+        rng = np.random.default_rng(0)
+        held = lambda v: np.clip(v, *np.array(limits, float).T)
+        starts = sorted((held(near + rng.normal(0, 14, 5)) for _ in range(150)), key=cost)[:2] + [held(near)]
+        ends = []
+        for v in starts:
+            least, step = cost(v), 10.0
+            while step > .5:
+                tries = [held(v + rng.normal(0, step, 5)) for _ in range(14)]
+                costs = [cost(w) for w in tries]
+                if min(costs) < least:
+                    least, v = min(costs), tries[int(np.argmin(costs))]
+                else:
+                    step *= .6
+            ends.append((least, tuple(float(a) for a in v)))
+        return min(ends)[1]
 
 
 class Held:
@@ -329,7 +357,7 @@ class Held:
         shape = Shape([*pieces, hand])
         if way == "cup":
             turn = axes(CUP["fingers"], CUP["up"])
-            at = l.settled(self.grip + CUP["wrist"], turn, (0, -.8, .6), shape, .05)
+            at = l.settled(self.grip + CUP["wrist"], turn, (0, -1, 0), shape, .03)
         else:
             said = {"under": UNDER, "fist": FIST}[way]
             turn = axes(*(left_way or (said["fingers"], said["up"])))
@@ -363,14 +391,14 @@ class Held:
         """Along the side of a gun, round a handle."""
         out = turn[:, 2] * -h.sign                       # from the palm to the object
         spot = (0.018, 0, 0)
-        if how in ("gun", "cup"):                        # along its left side, pointing ahead
-            tip = self.grip + ((.050, .024, -.006) if how == "gun" else (.062, .027, -.020))
-        else:
-            where = self.grip if h.side == "R" else at + turn[:, 0] * PALM + out * .03
-            line = shape(where + out * np.linspace(0, .08, 81)[:, None])
-            r = np.linspace(0, .08, 81)[int(np.argmax(line > 0)) if (line > 0).any() else -1]          # how thick it is on that side, 8 cm at most
-            round_ = min(math.radians(205), .100 / (r + .009))             # as far round as a thumb is long
-            tip = where + (r + .009) * (-out * math.cos(round_) - turn[:, 0] * math.sin(round_)) + turn[:, 1] * .028
+        if how in ALONG:                                 # along its left side, pointing ahead
+            tip, left, near = ALONG[how]
+            return h.along(at, turn, shape, self.grip + tip, self.grip[1] + left, near)
+        where = self.grip if h.side == "R" else at + turn[:, 0] * PALM + out * .03
+        line = shape(where + out * np.linspace(0, .08, 81)[:, None])
+        r = np.linspace(0, .08, 81)[int(np.argmax(line > 0)) if (line > 0).any() else -1]          # how thick it is on that side, 8 cm at most
+        round_ = min(math.radians(205), .100 / (r + .009))             # as far round as a thumb is long
+        tip = where + (r + .009) * (-out * math.cos(round_) - turn[:, 0] * math.sin(round_)) + turn[:, 1] * .028
         return h.reaching(at, turn, shape, "thumb", tip, (0, 10, 10, 0), ((-30, 45), (-5, 55), (-5, 60), (-35, 35)), spot, 8.0)
 
     def skin_of(self, side, on, said):
@@ -423,11 +451,11 @@ class Held:
             if s in self.on:
                 (p, r), said = self.on[s], self.closed[s]
                 if s == "L" and m["left_on"]:
-                    said = {f: tuple(a + (b - a) * m["left_on"] for a, b in zip((*q, 0)[:4], (*self.second[f], 0))) for f, q in said.items()}
-                said = {f: tuple(a + (b - a) * spread for a, b in zip((*q, 0)[:4], (*LOOSE[f], 0))) for f, q in said.items()}
+                    said = {f: tuple(a + (b - a) * m["left_on"] for a, b in zip((*q, 0, 0)[:5], (*self.second[f], 0, 0))) for f, q in said.items()}
+                said = {f: tuple(a + (b - a) * spread for a, b in zip((*q, 0, 0)[:5], (*LOOSE[f], 0, 0))) for f, q in said.items()}
                 if s == "R" and self.trigger is not None and m["squeeze"]:
                     q = said["index"]
-                    said["index"] = (q[0] + 2 * m["squeeze"], q[1] + 7 * m["squeeze"], q[2] + 5 * m["squeeze"], q[3])
+                    said["index"] = (q[0] + 2 * m["squeeze"], q[1] + 7 * m["squeeze"], q[2] + 5 * m["squeeze"], *q[3:])
                 r = R.turned(spin) @ r
                 p, r = m["at"] + m["turn"] @ (p + gone), m["turn"] @ r
             else:                                        # out of sight, beside the body

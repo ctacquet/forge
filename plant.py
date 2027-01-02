@@ -23,6 +23,7 @@ HABITS = {
 # its photo, metres from the foot of its stem to its tip, leaves of a sprig half a metre long, how much narrower than the photo
 LEAVES = {"oak": ("oak", .115, 46, 1), "elm": ("elm", .10, 54, 1), "beech": ("beech", .085, 62, 1), "maple": ("maple", .15, 34, 1), "willow": ("elm", .11, 70, .36), 
           "fir": ("fir", .30, 15, 1), "pine": ("pine", .22, 22, 1)}
+RINDS = {"oak": .34, "pine": .34, "birch": .62}            # leaves/bark_*.jpg, and how bright each is: the first two photographed (CC0), the last drawn
 NEEDLES = {"fir", "pine"}            # their sprigs lie flat, one after the other
 OLD = {"broad": "beech", "long": "willow", "needle": "fir"}          # what recipes said before the photos
 LEAF = .085                          # how bright a green leaf is, from 0 to 1, in linear light: a photo taken on a light table is three times that
@@ -175,8 +176,8 @@ def calm(p):
 
 
 def wood(branches, sides=(14, 6, 3)):
-    """(points, faces, texture place of each corner of each face, grain: a place in the bark that runs along each branch, wind colours) of tubes round the branches, each closed at both ends."""
-    points, faces, uv, grain, wind, base = [], [], [], [], [], 0
+    """(points, faces, texture place of each corner of each face, place in a picture of bark, wind colours) of tubes round the branches, each closed at both ends."""
+    points, faces, uv, rind, wind, base = [], [], [], [], [], 0
     strips = laid(branches)
     for k, b in enumerate(branches):
         path, n = b["path"], sides[b["order"]]
@@ -190,20 +191,23 @@ def wood(branches, sides=(14, 6, 3)):
             ring = np.outer(np.cos(a), side) + np.outer(np.sin(a), other)
             round_ = 1 + (.045 * np.sin(3 * a + .9 * i) + .30 * math.exp(-4.5 * far[i] / max(.3, 9 * b["radii"][0])) * np.cos(5 * a + 1)) * (b["order"] == 0)        # a trunk is no pipe: roots at its foot
             points.append(p + ring * (b["radii"][i] * round_)[:, None])
-            scale = max(.35, min(1.0, b["radii"][0] / .06))              # finer cracks on a thin branch
-            grain.append(np.c_[np.full(n, far[i] / (.16 * scale)), np.c_[np.cos(a), np.sin(a)] * b["radii"][i] / (.035 * scale)] + k * 7.3)
             wind.append(np.tile((0, b["swing"][i] * calm(b["path"][i]), b["beat"]), (n, 1)))
+        about = 2 * math.pi * b["radii"][0]
+        turns = max(1, round(about / .7))                            # copies of the picture round it: a whole number, so that it joins
+        tall = about / turns
         for i in range(len(path) - 1):
             for j in range(n):
                 q = (j + 1) % n
                 faces.append((base + i * n + j, base + i * n + q, base + (i + 1) * n + q, base + (i + 1) * n + j))
                 (x, y, w, h), s = strips[k], far / far[-1]
                 uv += [(x + w * u / n, y + h * v) for u, v in ((j, s[i]), (j + 1, s[i]), (j + 1, s[i + 1]), (j, s[i + 1]))]
+                rind += [(turns * u / n + k * .37, v / tall + k * .61) for u, v in ((j, far[i]), (j + 1, far[i]), (j + 1, far[i + 1]), (j, far[i + 1]))]
         faces += [tuple(range(base + n - 1, base - 1, -1)), tuple(range(base + (len(path) - 1) * n, base + len(path) * n))]
         for end in (.04, .96):                                       # the two ends borrow a little of the strip
             uv += [(x + w * (.5 + .3 * math.cos(t)), y + h * (end + .03 * math.sin(t))) for t in a]
+            rind += [(.3 * math.cos(t), .3 * math.sin(t)) for t in a]
         base += len(path) * n
-    return np.concatenate(points), faces, np.array(uv), np.concatenate(grain), np.concatenate(wind)
+    return np.concatenate(points), faces, np.array(uv), np.array(rind), np.concatenate(wind)
 
 
 def hang(branches, kind, size, count, seed=1, droop=.25):
@@ -268,6 +272,11 @@ def fewer(leaves, one, larger):
 
 
 # ---- the picture
+
+def hexed(c):
+    """The other way of lin: what is too bright is cut."""
+    return "".join(f"{round(255 * min(1, v) ** (1 / 2.2)):02x}" for v in c)
+
 
 def lin(hexa):
     return np.array([int(hexa[i:i + 2], 16) / 255 for i in (0, 2, 4)]) ** 2.2

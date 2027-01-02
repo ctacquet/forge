@@ -397,7 +397,7 @@ class Creature:
         else:
             seconds = 1.6
         lift = lift if lift is not None else tall * ((.16 if quick else .09) if two else .16)
-        lean = lean if lean is not None else (7 if quick else 2) * (1 if two or not n else .5) * (3 if not n and not self.wheels else 1)
+        lean = lean if lean is not None else (11 if quick else 2) * (1 if two or not n else .5) * (3 if not n and not self.wheels else 1)
         swing = swing if swing is not None else (34 if quick else 20) * soft ** .5
         ahead, left = math.cos(math.radians(way)), math.sin(math.radians(way))
         # two legs that go sideways would knock each other: the hips turn that way, the feet a little more, and each keeps to its own track beside the other's
@@ -443,8 +443,8 @@ class Creature:
             mid = WAVE * down / 2                        # the left foot is under the body then
             up = bob * math.cos(2 * (w - mid)) * (-1 if quick else 1) if two or not n else bob * math.cos(2 * rows * w)
             over = sway * math.cos(w - mid)
-            twist = (7 if quick else 5) * soft * math.cos(w) * (two and ahead)
-            pitch, roll = lean * ahead, -lean * left
+            twist = (10 if quick else 5) * soft * math.cos(w) * (two and ahead)
+            pitch, roll = lean * ahead, -lean * (1.3 if quick else 1) * left
             if not n and not self.wheels:                # it floats
                 up = .02 * tall * math.sin(w)
             body = {"body": ((roll, pitch, hips - twist), (0, over, up - low))}
@@ -462,7 +462,7 @@ class Creature:
                 # the elbow comes after the shoulder, and the hand after the elbow: an arm that turns in one piece is a plank
                 drag = after * DRAG * soft
                 hand = -.35 * soft * a.swing * swing * math.sin(w - drag) * a.hand * (1 if two else .25) * along * after
-                arms[a.key] = ("swing", (a.hand * a.swing * (12 * abs(left) + 7 * quick) * two, s * along - (10 if quick and two else 0) * a.swing, 0), (1 + a.swing * (bend - 1) - .12 * a.swing * math.cos(w - drag) * a.hand * bend, hand))
+                arms[a.key] = ("swing", (a.hand * a.swing * (12 * abs(left) + 12 * quick) * two, s * along - (10 if quick and two else 0) * a.swing, 0), (1 + a.swing * (bend - 1) - .12 * a.swing * math.cos(w - drag) * a.hand * bend, hand))
             return self.stand({**body, **self.waves(t, 1.0, 12 if quick else 0)}, {g.key: foot(g, (t - lands[g.key]) % 1) for g in self.legs}, arms)
 
         def missing(low):

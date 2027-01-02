@@ -96,6 +96,9 @@ class Scenes(unittest.TestCase):
         for bad in (["+-+", "|.|"], ["+-+", "|x|", "+-+"], ["+W+", "|.|", "+-+"]):
             with self.assertRaises(scene.SceneError):
                 self.s.build("hut", bad)
+        kit.VARIANTS["wall_b"] = None                                                 # a second wall takes turns with the first
+        names = [c["Name"] for c in self.s.build("hut", ["+-+", "|.|", "+-+"], x=3, y=1)["Children"]]
+        self.assertEqual((names.count("hut"), names.count("hut_wall_b")), (2, 2))
         with self.assertRaises(scene.SceneError):
             self.s.build("hut", ["+-+", "|.|", "+-+"], x=17, y=0)                    # on a slope
 

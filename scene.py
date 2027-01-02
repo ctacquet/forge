@@ -4,6 +4,7 @@
 The models have to be made first (`make`): a scene only names them.
 """
 import datetime
+import itertools
 import json
 import math
 import re
@@ -103,6 +104,10 @@ class Ground:
     def off(self, x, y):
         """Metres to the nearest path."""
         return wild.between(self.far, self.size, x, y) if self.paths else np.full(np.shape(x), 1e9)
+
+    def lived(self, x, y, rough):
+        """How much the ground is worn by those who stay there, 0 to 1."""
+        return np.max([np.zeros(np.shape(x)), *(wild.smooth(1.1 - np.hypot(x - fx, y - fy) / max(radius, 1) + rough * .6) for fx, fy, radius in self.flat)], axis=0)
 
     def height(self, x, y):
         x, y = np.asarray(x, float), np.asarray(y, float)
@@ -242,8 +247,7 @@ class Scene:
         how = {"shade": np.clip(shade * 1.5 - .15 + rough * .7, 0, 1),
                "path": wild.smooth(.35 - self.land.edge(x, y) / (self.land.path_wide * .45) + rough * .7) * np.clip(.92 + rough * .9, .45, 1),
                "rock": np.clip((country.read(country.steep, x, y) - .55) * 4 + rough * .6, 0, 1)}
-        for fx, fy, radius in self.land.flat:                # worn by those who stay there
-            how["path"] = np.maximum(how["path"], .75 * wild.smooth(1.1 - np.hypot(x - fx, y - fy) / max(radius, 1) + rough * .6))
+        how["path"] = np.maximum(how["path"], .75 * self.land.lived(x, y, rough))
         blend = np.zeros((len(x), 4))
         for k, what in enumerate(order[1:]):
             blend[:, k] = how[what]
@@ -326,18 +330,20 @@ class Scene:
         return "".join(f"{min(255, round(v * much)):02x}" for v in self.tone)
 
     def turfed(self, kinds, per_m2, seed):
-        """The short grass of a whole country, where it grows: thin in the shade, none on the paths, on rock, nor under what is put."""
+        """The short grass of a whole country, where it grows: thin in the shade, short beside the paths and where one stays, next to none on them, none on rock nor under what is put."""
         c, r, land = self.wilds(), np.random.default_rng(seed + 9), self.land
         n = max(2, round(land.size * per_m2 ** .5))
         x, y = ((g + r.uniform(0, 1, g.shape)).ravel() / n * land.size - land.size / 2 for g in np.meshgrid(np.arange(n), np.arange(n), indexing="ij"))
         rough = wild.noise(x, y, 2.2, 77) - .5
         keep = r.uniform(size=len(x)) < np.clip(1.15 - 1.25 * c.read(c.shade, x, y) + rough * .5, .04, 1) * np.clip(2.2 - 3 * c.read(c.steep, x, y), 0, 1)
-        keep &= land.edge(x, y) > rough * .7 - .05
+        side, lived = land.edge(x, y) - rough * .7 + .05, land.lived(x, y, rough)
+        keep &= r.uniform(size=len(x)) < np.where(side > 0, np.clip(.45 + side / .9, 0, 1), .05) * (1 - .55 * lived)
+        tall = np.clip(.5 + side / 1.6, .35, 1) * (1 - .35 * lived) * (.72 + .6 * wild.noise(x, y, 5, 79))          # feet keep it short; and it is never mown level
         for px, py, turn, deep, wide in self.cleared:
             a, b = math.cos(math.radians(turn)), math.sin(math.radians(turn))
             keep &= (abs((x - px) * a + (y - py) * b) > deep / 2) | (abs((y - py) * a - (x - px) * b) > wide / 2)
-        x, y = x[keep], y[keep]
-        turn, size, which = r.uniform(0, math.pi, len(x)), r.uniform(.7, 1.25, len(x)), r.integers(len(kinds), size=len(x))
+        x, y, tall = x[keep], y[keep], tall[keep]
+        turn, size, which = r.uniform(0, math.pi, len(x)), r.uniform(.7, 1.25, len(x)) * tall, r.integers(len(kinds), size=len(x))
         rows = np.stack([x * INCH, y * INCH, (land.height(x, y) - .02) * INCH, 0 * x, 0 * x, np.sin(turn), np.cos(turn), size], 1)
         for k, model in enumerate(kinds):
             self.lots[model] = rows[which == k]
@@ -432,7 +438,7 @@ class Scene:
 
     def build(self, kit, plan, x=0.0, y=0.0, turn=0.0, name=None):
         """A building from the pieces of one recipe (recipes/cabin.py), drawn from above, the front (+x) at the top: a list of lines, one letter for each corner,
-        each side and each square: ["+-+W+", "|. .|", "+-+D+"] is two squares side by side.
+        each side and each square: ["+-+W+", "|. .|", "+-+D+"] is two squares side by side. Variants `wall_b`, `wall_c` take turns with the wall.
         "+" a post; "-" or "|" a wall, "W" a window, "D" a door; "." a floor under a roof, "," a floor in the open; a space: nothing."""
         module = self.project.recipe(kit)[1]
         grid, pieces = getattr(module, "GRID", None), set(getattr(module, "VARIANTS", {}))
@@ -492,12 +498,13 @@ class Scene:
             raise SceneError(f"the ground is not level under {name or kit}: ground(flat=[({x:g}, {y:g}, {math.hypot(len(rows), wide) * grid / 4 + 1:.0f})])")
         self.cleared += [(p, q, turn, grid + 2 * LEAN, grid + 2 * LEAN) for p, q in squares]
         first, base = len(self.objects), max(lows)
+        walls = itertools.cycle([kit] + [f"{kit}_{p}" for p in sorted(pieces) if re.fullmatch("wall_[a-z]", p)])      # a kit may have several, which take turns
         for piece, a, b, more in todo:
             if piece != "wall" and piece not in pieces:
                 if piece in ("window", "door"):
                     raise SceneError(f"{kit} has no {piece}: {', '.join(sorted(pieces))}")
                 continue
-            made = self.put(kit if piece == "wall" else f"{kit}_{piece}", x + a * c - b * s, y + a * s + b * c)
+            made = self.put(next(walls) if piece == "wall" else f"{kit}_{piece}", x + a * c - b * s, y + a * s + b * c)
             made.update(Position=said((a * INCH, b * INCH, 0)), Rotation=said(spin(more)))
         inside = self.objects[first:]
         del self.objects[first:]

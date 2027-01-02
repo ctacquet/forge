@@ -133,7 +133,10 @@ class Wood(unittest.TestCase):
         self.assertEqual(set(said["$refs"]), set(self.s.lots))
         grass = np.concatenate([np.array(v)[:, :2] / INCH for k, v in self.s.lots.items() if "/grass" in k])
         self.assertGreater(len(grass), 3000)
-        self.assertGreater(self.s.land.off(*grass.T).min(), .25)
+        size = np.concatenate([np.array(v)[:, 7] for k, v in self.s.lots.items() if "/grass" in k])
+        edge = self.s.land.edge(*grass.T)
+        self.assertLess((edge < -.3).sum(), .02 * len(grass))                                    # next to nothing on a path, and shorter beside it
+        self.assertLess(np.median(size[(edge > 0) & (edge < .6)]), .8 * np.median(size[edge > 3]))
 
     def test_what_did_not_change_is_left(self):
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
@@ -236,6 +239,9 @@ class Leaves(unittest.TestCase):
         self.assertEqual({k: v.shape[:2] for k, v in maps.items()}, dict(color=(256, 512), mask=(256, 512), normal=(128, 256), ao=(128, 256)))
         self.assertTrue(.15 < (maps["mask"] > 100).mean() < .6)
         self.assertLess(maps["color"][128:].mean(), maps["color"][:128].mean() * .9)             # those of the inside, at the bottom in the game, are darker
+        for rind, bright in plant.RINDS.items():
+            bark = np.asarray(Image.open(ROOT / "leaves" / f"bark_{rind}.jpg").convert("RGB"), float) / 255
+            self.assertAlmostEqual((bark ** 2.2).mean(), bright, delta=.03)
         with self.assertRaises(ValueError):
             plant.split(np.zeros((50, 50, 4)))
 

@@ -33,4 +33,4 @@ def scene(s):
 - **The hour decides the look.** A low sun (15 to 30 degrees: a late afternoon or morning sky) gives long shadows, warm edges and depth; noon is flat. Stand with the sun to the side, never behind you.
 - Give the eye somewhere to go: a path that turns, something lit at its end, a dark mass beside the camera.
 
-Full examples: `scenes/clearing.py` (painted), `scenes/forest_path.py` (photographed).
+Full example: `scenes/clearing.py`. For a photographed one, the calls of this page in this order.

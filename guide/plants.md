@@ -14,6 +14,7 @@ def make(f):
 
 - One call makes the whole plant: trunk, branches, leaves, collision of the trunk. `f.plant(height, width, kind)`: `tree`, `fir` or `bush`.
 - The leaves are photographs that come with Forge: `leaf="oak"`, `"elm"`, `"beech"`, `"maple"`, `"willow"`, `"fir"`, `"pine"`, or a picture of yours in `forge/ref/`: a png, a few leaves side by side, stems at the bottom, the rest transparent. Leave out `colour` and `tip` to keep their own; say them for autumn or a stylised game.
+- The bark is a photograph too, dyed so that `bark=` is its mean colour: `rind="oak"` (deep cracks, the default), `"pine"` (plates, the default of a fir) or `"birch"` (white with dark dashes, with a pale `bark` such as `"c6c2b6"`).
 - Another `seed` is another plant of the same kind. For a wood, make two or three trees of different sizes, which differ by `seed` and height, then `s.wood` of a scene: `help scenes`.
 - **Ferns, grass, nettles, flowers**: do not model them, bring one that was photographed. `python ../forge fetch fern` searches, `fetch fern_02` brings it into `forge/ref/`, free of any right, and `f.grown` makes it light, moved by the wind:
 

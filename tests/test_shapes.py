@@ -628,6 +628,8 @@ def run():
                 laid = h.hands[s].laid(*h.on[s], h.closed[s])
                 far = {n: h.shape(q).min() for n, q in h.hands[s].points(laid, lambda n: "meta" not in n and "thumb" not in n and "_0_" not in n).items()}
                 self.assertGreater(min(far.values()), -.004, far)
+                thumb = laid[f"finger_thumb_2_{s}"][0]                  # both thumbs lie along its left side, pointing ahead
+                self.assertTrue(.01 < thumb[1] < .06 and thumb[0] > h.grip[0], thumb)
             self.assertLess(min(h.shape(h.hands["R"].skin["finger_middle_2_R"] @ r.T + p).min() for p, r in [h.hands["R"].laid(*h.on["R"], h.closed["R"])["finger_middle_2_R"]]), .004)
             v = h.view
             root_, wrist, slide, lower = (v.index(n) for n in ("weapon_root", "hand_R", "slide", "arm_lower_R"))

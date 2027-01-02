@@ -1215,10 +1215,11 @@ class Kit:
             self.toggle(parameter or f"b_{clip}", on=clip, off=f"{clip}_undo", seconds=.02)          # a longer blend would hurry its start
         return list(zip(solids, names))
 
-    def plant(self, height, width, kind="tree", leaf=None, colour=None, tip=None, bark="5d4f40", trunk=None, size=None, count=None, droop=None, seed=1, moss=0.0, wind=1.0, at=(0, 0, 0)):
+    def plant(self, height, width, kind="tree", leaf=None, colour=None, tip=None, bark="5d4f40", trunk=None, size=None, count=None, droop=None, seed=1, moss=0.0, wind=1.0, at=(0, 0, 0), rind=None):
         """A whole plant, its leaves moved by the wind of the game; it adds its parts and its collision (the foot of the trunk) by itself.
         kind: tree, fir or bush; leaf: oak, elm, beech, maple, willow, fir, pine, or a picture of forge/ref (leaves side by side, stems at the bottom, on a
         transparent background); colour, tip: the darkest and the palest leaves, those of the photo without them; trunk: its radius, in metres;
+        bark: its mean colour; rind: its pattern, oak (deep cracks), pine (plates) or birch (pale, with dark dashes);
         size, count: how long a sprig of leaves is, and how many; droop: how much they hang;
         wind: how easily it moves, 2 twice as much, 0 still."""
         if kind not in plant.HABITS:
@@ -1231,21 +1232,25 @@ class Kit:
         photo, leaf = Path(self.folder) / leaf if own else Path(__file__).parent / "leaves" / f"{plant.LEAVES[leaf][0]}.png", "beech" if own else leaf
         if not photo.exists():
             raise RecipeError(f"plant: no picture {photo.name} in {photo.parent}")
+        rind = rind or ("pine" if leaf in plant.NEEDLES else "oak")
+        if rind not in plant.RINDS:
+            raise RecipeError(f"plant: rind is {', '.join(plant.RINDS)}, not {rind}")
         if self.leaves:
             raise RecipeError("one plant per model: strew several models with the scatter of a scene")
         trunk = trunk or (.022 * height + .01 if kind != "bush" else .018 + .008 * height)
         size = size or (min(.75, .10 + .065 * height) if kind != "bush" else min(.42, .10 + .16 * height))
         count = count or max(60, min(1900, round({"bush": 2.2, "tree": 2.5, "fir": 4.6}[kind] * math.pi * width * height / size ** 2)))
         made, cards = plant.fitted(kind, height, width, trunk, dict(kind=leaf, size=size, count=count, droop=droop if droop is not None else .10 if kind == "fir" else .22), seed)
-        points, faces, uv, grain, tints = plant.wood(made)
+        points, faces, uv, around, tints = plant.wood(made)
         off = np.array(at, float)
         s = object.__new__(Solid)
         s.name, s.me = "wood", bpy.data.meshes.new("wood")
         s.me.from_pydata((points + off).tolist(), [], faces)
-        for name, values in (("grain", grain), ("wind", tints)):
-            s.me.attributes.new(name, "FLOAT_VECTOR", "POINT").data.foreach_set("vector", values.astype(np.float32).ravel())
+        s.me.attributes.new("wind", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", tints.astype(np.float32).ravel())
+        s.me.uv_layers.new(name=photo_module.OWN).data.foreach_set("uv", around.astype(np.float32).ravel())
         s.me.attributes.new("strip", "FLOAT_VECTOR", "CORNER").data.foreach_set("vector", np.c_[uv, uv[:, 0] * 0].astype(np.float32).ravel())
-        self.part(s, "bark", bark, wear=0, dirt=.35, moss=moss, name="wood", on="ground", smooth=60)
+        dye = plant.hexed(np.array(plant.lin(bark)) / plant.RINDS[rind])
+        self.part(s, "bark", dye, wear=0, dirt=.35, moss=moss, name="wood", on="ground", smooth=60, photo=Path(__file__).parent / "leaves" / f"bark_{rind}.jpg")
         self.parts[-1]["sways"] = True
         for k in ("points", "roots"):
             cards[k] = cards[k] + off
