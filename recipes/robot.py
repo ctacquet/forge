@@ -131,6 +131,7 @@ def make(f, colour="b5832a", rust=.45, wear=.85):
     c.hull(f.box(.33, .17, .12, at=(.038, .175, 0)), bone="leg_3")
 
     wide = (0, -28, 0)
-    c.act("greet", 2.4, [(0, {}), (.55, {"arm_r": (.16, -.52, 1.72), "arm_r_point": (.1, -.1, 1), "head": (0, 0, -8), "grip_r": wide, "thumb_r": (0, 28, 0)})]
-          + [(.55 + .3 * k, {"arm_r": (.16, -.52 + .13 * (k % 2), 1.72), "arm_r_point": (.1, -.45 + .7 * (k % 2), 1), "head": (0, 0, -8), "grip_r": wide, "thumb_r": (0, 28, 0)}) for k in range(1, 5)] + [(2.4, {})])
+    free = {"arm_l": (.05, .55, .88)}                       # the other arm balances, the chest leans away from the one that waves and follows it
+    c.act("greet", 2.5, [(0, {}), (.3, {"chest": (0, 7, 8), "head": (0, 5, 4), "arm_r": (.3, -.48, 1.25), "arm_r_point": (.8, -.1, .6)}), (.65, {**free, "chest": (-7, -5, -9), "arm_r": (.16, -.52, 1.72), "arm_r_point": (.1, -.1, 1), "head": (0, 0, -8), "grip_r": wide, "thumb_r": (0, 28, 0)})]
+          + [(.65 + .3 * k, {"arm_r": (.16, -.52 + .13 * (k % 2), 1.72), "arm_r_point": (.1, -.45 + .7 * (k % 2), 1), **free, "chest": (-8 + 7 * (k % 2), -5, -9 + 5 * (k % 2)), "head": (6 - 9 * (k % 2), 0, 0), "grip_r": wide, "thumb_r": (0, 28, 0)}) for k in range(1, 5)] + [(2.5, {})])
     c.moves(walk=1.25, run=3.4)
