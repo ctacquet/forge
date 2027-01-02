@@ -376,7 +376,7 @@ def back(project, words):
 
 def main(args):
     ap = argparse.ArgumentParser(prog="forge", usage=__doc__)
-    ap.add_argument("order", choices=("look", "make", "back", "render", "scene", "check", "lod", "list", "help", "rule", "tripo", "bones", "skintokens"))
+    ap.add_argument("order", choices=("look", "make", "back", "render", "scene", "check", "lod", "list", "help", "rule", "tripo", "bones", "skintokens", "fetch"))
     ap.add_argument("names", nargs="*")
     for option in ("--project", "--config", "--out"):
         ap.add_argument(option)
@@ -384,7 +384,8 @@ def main(args):
     ap.add_argument("--draw", action="store_true")
     ap.add_argument("--page", action="store_true")
     ap.add_argument("--here", action="store_true")
-    for option, kind, usual in (("--film", str, None), ("--size", str, "1920x1080"), ("--view", str, "hero"), ("--skin", str, None), ("--fps", float, 30), ("--seconds", float, None), ("--zoom", float, 1.0), ("--pose", str, "0,0,0")):
+    ap.add_argument("--heavy", action="store_true")
+    for option, kind, usual in (("--film", str, None), ("--size", str, None), ("--view", str, "hero"), ("--skin", str, None), ("--fps", float, 30), ("--seconds", float, None), ("--zoom", float, 1.0), ("--pose", str, "0,0,0")):
         ap.add_argument(option, type=kind, default=usual)
     ap.add_argument("--set", choices=common.SETS, default="studio")
     ap.add_argument("--quality", choices=tuple(common.QUALITY), default="good")
@@ -412,6 +413,9 @@ def main(args):
         said, name = common.tripo(*words), common.tripo_model()
         print(TRIPO[said].format(name=name.upper(), version=common.MODELS[name]))
         return False
+    if a.order == "fetch":
+        import fetch
+        return fetch.run(project.ref, a.names, a.size or "2k", a.heavy) if a.names else sys.exit("fetch what? a few words, or the name of one")
     if a.order == "skintokens":
         return skintokens(a.names)
     if a.order == "bones":
@@ -423,7 +427,7 @@ def main(args):
         if not a.names:
             sys.exit("render what? the name of a model, or a .vmdl, .glb, .fbx or .obj file")
         try:
-            print("\n".join(render.make(project, a.names, blender(), a.film, a.set, a.size, a.quality, a.view, a.fps, a.seconds, a.skin, a.out, a.cpu, a.zoom, a.pose)[1]))
+            print("\n".join(render.make(project, a.names, blender(), a.film, a.set, a.size or "1920x1080", a.quality, a.view, a.fps, a.seconds, a.skin, a.out, a.cpu, a.zoom, a.pose)[1]))
         except render.AssetError as e:
             print(f"FAIL render: {e}")
             return True

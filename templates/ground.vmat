@@ -1,0 +1,6 @@
+// the ground of ${folder}: photographed surfaces, mixed by Forge sbox
+"Layer0"
+{
+	"shader"		"shaders/blendable.shader"
+	"F_MULTIBLEND"		"${more}"
+${layers}}

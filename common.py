@@ -130,6 +130,7 @@ class Project:
         self.material = path.parent / said["material"] if "material" in said else HERE / "templates" / "complex.vmat"
         self.metal, self.game = said.get("metal", True), said.get("game")
         self.sources = [HERE / "recipes"] + ([self.root / said.get("recipes", "forge")] if self.root else [])
+        self.ref = self.sources[-1] / "ref"                   # pictures and models from elsewhere
         self.work = (self.root or Path.cwd()) / ".forge"      # pictures and quick looks: never in Assets
 
     @classmethod

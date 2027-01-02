@@ -1,0 +1,9 @@
+// a photographed sky: ${source}, Poly Haven, CC0
+"Layer0"
+{
+	"shader"		"shaders/sky.shader"
+	"F_TEXTURE_FORMAT2"		"6"
+	"g_flBrightnessExposureBias"		"${bias}"
+	"g_flRenderOnlyExposureBias"		"0.000"
+	"SkyTexture"		"${folder}/sky.exr"
+}

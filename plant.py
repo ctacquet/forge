@@ -88,7 +88,7 @@ def grow(kind, height, width, trunk, seed=1):
     stem = branch(path, trunk, trunk * .10 + .004, lambda t: 0 * t, 0.0, 0, flare=.55)
     crown = height * (1 - h["bare"])
     if kind == "tree":                                               # the leader goes on up, and carries leaves too
-        lead = branch(wander(path[-1] - path[-1] * (0, 0, .02), UP, height * .10, 4, (0, 0, 0), r, .08), trunk * .11 + .004, .004, lambda t: t ** 1.5 * .4, r.uniform(), 1)
+        lead = branch(wander(path[-1] - path[-1] * (0, 0, .02), UP, height * .13, 4, (0, 0, 0), r, .08), trunk * .11 + .004, .004, lambda t: t ** 1.5 * .4, r.uniform(), 1)
         twigs(lead, 4, width * .16, .1)
     count, lop = max(6, round(h["limbs"] * crown + 4)), r.uniform(0, 6.3)
     for i in range(count):
@@ -100,7 +100,7 @@ def grow(kind, height, width, trunk, seed=1):
         a = 2.39996 * i + r.uniform(-.45, .45)
         way = np.array([math.cos(a) * math.cos(rise), math.sin(a) * math.cos(rise), math.sin(rise)])
         reach = width / 2 * outline(kind, u) * r.uniform(.70, 1.08) * (1 + .14 * math.cos(a - lop))         # never as wide on every side
-        long = max(.12, reach / max(.35, math.cos(rise)) * (.86 if kind == "tree" else .92))
+        long = max(.12, reach / max(.35 if kind == "fir" else .62, math.cos(rise)) * (.86 if kind == "tree" else .92))
         thick = np.interp(at * height / top, np.linspace(0, 1, len(stem["radii"])), stem["radii"])
         limb = branch(wander(p, way, long, 5, UP * h["curl"], r, .07 if kind == "tree" else .03), min(thick * .62, .008 + long * (.020 if kind == "tree" else .010)), .006,
                       lambda t: t ** 1.6 * min(1, .25 + long * .25), r.uniform(), 1)
@@ -435,6 +435,73 @@ def picture(kind, strip, colour=None, tip=None, size=.5, seed=1, n=CELL):
     byte = lambda v: (np.clip(v[::-1], 0, 1) * 255).round().astype(np.uint8)          # the rows of a file go down, those of a texture go up
     half = lambda v: v.reshape(n, 2, n * SPRIGS // 2, 2, -1).mean((1, 3)).squeeze()
     return dict(color=byte(np.clip(tone, 0, 1) ** (1 / 2.2)), mask=byte(cover), normal=byte(half(up) * .5 + .5), ao=byte(half(open_))), mean
+
+
+# ---- plants that were photographed
+
+def surface(me, place):
+    """One of them, out of Blender: dict(points, normals, uv, triangles, card: which leaf each point is of)."""
+    me.calc_loop_triangles()
+    n = len(me.vertices)
+    co, no = np.empty(3 * n), np.empty(3 * len(me.loops))
+    me.vertices.foreach_get("co", co)
+    me.corner_normals.foreach_get("vector", no)
+    which, corner, uv = np.empty(len(me.loops), int), np.empty(3 * len(me.loop_triangles), int), np.empty(2 * len(me.loops))
+    me.loops.foreach_get("vertex_index", which)
+    me.loop_triangles.foreach_get("loops", corner)
+    me.uv_layers[0].data.foreach_get("uv", uv)
+    each, first, back = np.unique(np.c_[which, (uv.reshape(-1, 2) * 1e5).round()], axis=0, return_index=True, return_inverse=True)
+    points = co.reshape(-1, 3) @ place[:3, :3].T                       # from its own origin, which is where it comes out of the ground
+    low, high = points[:, 2].min(), points[:, 2].max()
+    if low > .02 * high or -low > .6 * high:                 # unless that origin is anywhere
+        points = points - [*((points[:, :2].min(0) + points[:, :2].max(0)) / 2), low]
+    points[:, 2] = np.maximum(points[:, 2], 0)               # leaves that hang lower than the foot lie on the ground
+    tri = back.ravel()[corner].reshape(-1, 3)
+    leaf = np.arange(n)                                      # the points of a leaf take the number of its lowest one
+    edges = which[corner].reshape(-1, 3)
+    while True:
+        low = leaf[edges].min(1)
+        new = leaf.copy()
+        for k in range(3):
+            np.minimum.at(new, edges[:, k], low)
+        new = new[new]
+        if (new == leaf).all():
+            break
+        leaf = new
+    normals = no.reshape(-1, 3)[first] @ np.linalg.inv(place[:3, :3])
+    return dict(points=points[which[first]], normals=unit(normals), uv=uv.reshape(-1, 2)[first], triangles=tri, card=np.unique(leaf[which[first]], return_inverse=True)[1])
+
+
+def worn(ink, lean, shade, colour=None):
+    """Its pictures, as `picture` gives them, and its mean colour. ink, lean, shade: (rows, columns, channels), from 0 to 1, or None."""
+    byte = lambda v: (np.clip(v[::-1], 0, 1) * 255).round().astype(np.uint8)
+    on = ink[..., 3] if ink.shape[2] == 4 else np.ones(ink.shape[:2])
+    tone = ink[..., :3] ** 2.2
+    mean = tone[on > .5].mean(0)
+    if colour:
+        tone, mean = tone * lin(colour) / np.maximum(mean, 1e-4), lin(colour)
+    return dict(color=byte(np.clip(tone, 0, 1) ** (1 / 2.2)), mask=byte(on), normal=byte(lean[..., :3] if lean is not None else np.full((8, 8, 3), (.5, .5, 1))),
+                ao=byte(shade[..., 0] if shade is not None else np.ones((8, 8)))), mean
+
+
+def tuft(each, height, count=1, wide=0.0, seed=1):
+    """`count` of them mixed over a tuft, as `hang` gives the leaves of a tree. The tallest measures `height`."""
+    r = np.random.default_rng(seed)
+    k, out, base, leaves = height / max(s["points"][:, 2].max() for s in each), [], 0, 0
+    for i in range(count):
+        s = each[i % len(each)]
+        a, far, grow = r.uniform(0, 2 * math.pi), wide / 2 * math.sqrt((i + r.uniform(0, .9)) / count) * (count > 1), k * (r.uniform(.65, 1) if i else 1)
+        turn = np.array(((math.cos(a), math.sin(a), 0), (-math.sin(a), math.cos(a), 0), (0, 0, 1)))
+        p = s["points"] @ turn * grow
+        t = np.clip(p[:, 2] / height, 0, 1)
+        p = p + [math.cos(2.39996 * i) * far, math.sin(2.39996 * i) * far, 0]
+        tip = np.zeros(s["card"].max() + 1, int)
+        order = np.argsort(-p[:, 2])
+        tip[s["card"][order]] = order                        # the lowest point of each leaf: it grows from there
+        out.append(dict(points=p, normals=unit(s["normals"] @ turn * .6 + UP * .6), uv=s["uv"], triangles=s["triangles"] + base, card=s["card"] + leaves, roots=p[tip],
+                        colours=np.c_[t, t ** 1.5, np.full(len(p), r.uniform()), np.ones(len(p))]))
+        base, leaves = base + len(p), leaves + len(tip)
+    return {w: np.concatenate([o[w] for o in out]) for w in out[0]}
 
 
 # ---- the wind

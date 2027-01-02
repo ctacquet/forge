@@ -7,13 +7,16 @@ import datetime
 import json
 import math
 import re
+import shutil
 import uuid
+from pathlib import Path
 
 import numpy as np
 
 import dmx
 import hair
 import lod
+import wild
 from common import HERE
 from rig import INCH
 
@@ -61,8 +64,12 @@ def clouds(n, waves, seed, fall=1.6):
 class Ground:
     """Hills made of long waves, flattened where asked, rising at the edge so that the end of the world is not seen."""
 
-    def __init__(self, size, hills, rim, flat, seed):
+    def __init__(self, size, hills, rim, flat, seed, paths=(), path_wide=1.6):
         self.size, self.hills, self.rim, self.flat = size, hills, rim, list(flat)
+        self.paths, self.path_wide = [wild.rounded(p) for p in paths], path_wide
+        if paths:                                            # how far the nearest path is, every 20 cm: it is asked for thousands of times
+            at = np.linspace(-size / 2, size / 2, round(size / .2) + 1)
+            self.far = wild.away(*np.meshgrid(at, at, indexing="ij"), self.paths)
         r = np.random.default_rng(seed)
         self.waves = [(r.uniform(.6, 1) / k, *(np.array([math.cos(a), math.sin(a)]) * 2 * math.pi * k / 26), r.uniform(0, 6.3))
                       for k in (1, 1.6, 2.7, 4.1) for a in r.uniform(0, 2 * math.pi, 2)]
@@ -70,6 +77,10 @@ class Ground:
     def rough(self, x, y):
         z = sum(a * np.sin(kx * x + ky * y + p) for a, kx, ky, p in self.waves)
         return self.hills * z / 2.4
+
+    def off(self, x, y):
+        """Metres to the nearest path."""
+        return wild.between(self.far, self.size, x, y) if self.paths else np.full(np.shape(x), 1e9)
 
     def height(self, x, y):
         x, y = np.asarray(x, float), np.asarray(y, float)
@@ -82,7 +93,10 @@ class Ground:
             k = np.clip(away / band, 0, 1)
             z = self.rough(fx, fy) + (z - self.rough(fx, fy)) * k * k * (3 - 2 * k)
         out = np.clip((np.hypot(x, y) / (self.size / 2) - .62) / .38, 0, 1)
-        return z + self.rim * out * out * (3 - 2 * out)
+        z = z + self.rim * out * out * (3 - 2 * out)
+        if self.paths:                                       # feet have worn it a little below the rest
+            z = z - .09 * wild.smooth(1.25 - self.off(x, y) / (self.path_wide * .7))
+        return z
 
 
 class Scene:
@@ -92,6 +106,7 @@ class Scene:
         self.objects, self.files, self.count, self.land = [], {}, 0, None
         self.missing, self.sky_said, self.seen, self.wet = [], None, False, 0.0
         self.placed, self.cleared = [], []
+        self.country, self.photos = None, {}
         self.kept = None                                     # the copy of a scene changed by hand, when `write` replaces one
 
     # ---- the pieces of the file
@@ -112,13 +127,16 @@ class Scene:
         return float(self.land.height(x, y)) if self.land else 0.0
 
     # ---- what a recipe says
-    def ground(self, size=60, hills=.8, rim=5.0, flat=(), grass="575c36", dirt="5d4c37", bare=.35, seed=1):
+    def ground(self, size=60, hills=.8, rim=5.0, flat=(), grass="575c36", dirt="5d4c37", bare=.35, seed=1, photos=None, paths=(), path_wide=1.6):
         """A piece of country, `size` metres across. hills: how high; rim: how much it rises at the edge; flat: [(x, y, radius)] kept level;
-        bare: how much of it is earth, from 0 to 1."""
+        bare: how much of it is earth, from 0 to 1.
+        photos: surfaces brought by `fetch`, instead of the painted one: dict(open="leafy_grass", shade=, path=, rock=), for the open ground, under the trees, on the paths and on what is steep;
+        paths: [[(x, y), ...]], worn into the ground, where nothing grows; path_wide: metres."""
         if self.land:
             raise SceneError("one ground per scene")
-        self.land = Ground(size, hills, rim, flat, seed)
-        n = max(24, min(180, round(size / .5)))
+        self.land = Ground(size, hills, rim, flat, seed, paths, path_wide)
+        self.photos = dict(photos or {})
+        n = max(24, min(220, round(size / (.4 if photos or paths else .5))))
         xs = np.linspace(-size / 2, size / 2, n + 1)
         x, y = (a.ravel() for a in np.meshgrid(xs, xs, indexing="ij"))
         z = self.land.height(x, y)
@@ -133,24 +151,153 @@ class Scene:
         text += [f"vt {a / 8:.4f} {b / 8:.4f}\n" for a, b in zip(x, y)] + [f"vn {b:.4f} {c:.4f} {a:.4f}\n" for a, b, c in up]
         text += ["usemtl ground\n"] + [f"f {a}/{a}/{a} {b}/{b}/{b} {c}/{c}/{c}\n" for a, b, c in faces]
         self.files["ground.obj"], self.files["ground_col.obj"] = "".join(text), solid
+        if photos:
+            self.layers(x, y, z, up, faces - 1)
         self.painted = grass, dirt, bare, seed                    # at the end: rain may still come, and wet it
         # as any fixed model of Forge, but always whole: fewer triangles far away would leave things in the air
         model = (HERE / "templates" / "model.vmdl").read_text(encoding="utf-8")
+        if photos:
+            model = model.replace("${key}.obj", "${key}.dmx").replace("import_scale = 39.37", "import_scale = 1.0", 1)            # the collision stays an .obj, in metres
         self.fill("ground.vmdl", model, key="ground", surface="grass", lods="")
-        self.fill("ground.vmat", (HERE / "templates" / "complex.vmat").read_text(encoding="utf-8"), key="ground")
+        if not photos:
+            self.fill("ground.vmat", (HERE / "templates" / "complex.vmat").read_text(encoding="utf-8"), key="ground")
         model = f"{self.base}/ground.vmdl"
         self.add("Ground", (0, 0, 0), self.part("ModelRenderer", Model=model), self.part("ModelCollider", Model=model, Static=True), tags="solid")
 
+    def photographed(self, name):
+        """The folder of something that `fetch` brought, and what its source.json says."""
+        folder = self.project.ref / name
+        if not (folder / "source.json").exists():
+            raise SceneError(f"{name} is not in {self.project.ref}: `fetch {name}` brings it")
+        return folder, json.loads((folder / "source.json").read_text(encoding="utf-8"))
+
+    def layers(self, x, y, z, up, faces):
+        """What the ground wears when it is photographed. How much of each is known at the end, once the trees are planted."""
+        said, order = [], [w for w in ("open", "shade", "path", "rock") if w in self.photos]
+        if set(self.photos) - {"open", "shade", "path", "rock"} or "open" not in self.photos:
+            raise SceneError("photos of a ground: open, and if wanted shade, path, rock")
+        first = None
+        for letter, what in zip("ABCD", order):
+            folder, source = self.photographed(self.photos[what])
+            wide = source.get("metres") or 2.0
+            wide = wide if .5 <= wide <= 8 else 2.0
+            first = first or wide
+            files = {Path(f).stem: f for f in source["files"]}
+            for w in ("color", "normal", "rough", "ao", "height"):
+                if w in files:
+                    self.files[f"ground_{what}_{w}{Path(files[w]).suffix}"] = folder / files[w]
+            at = lambda w, none: f"{self.base}/ground_{what}_{w}{Path(files[w]).suffix}" if w in files else none
+            said += [(f"TextureColor{letter}", at("color", "")), (f"TextureNormal{letter}", at("normal", "[0.500 0.500 1.000 1.000]")), (f"TextureRoughness{letter}", at("rough", "[0.900 0.900 0.900 1.000]")),
+                     (f"TextureAmbientOcclusion{letter}", at("ao", "[1.000 1.000 1.000 1.000]")), (f"TextureMetalness{letter}", "[0.000 0.000 0.000 1.000]"),
+                     (f"TextureBlendMask{letter}", at("height", "[0.500 0.500 0.500 1.000]"))]
+            if letter != "A":
+                said += [(f"g_flBlendSoftness{letter}", "0.350"), (f"g_vTexCoordScale{'ABCD'.index(letter) + 1}", f"[{first / wide:.3f} {first / wide:.3f}]")]
+        self.fill("ground.vmat", (HERE / "templates" / "ground.vmat").read_text(encoding="utf-8"), more=len(order) - 1, layers="".join(f'\t"{k}"\t\t"{v}"\n' for k, v in said))
+        del self.files["ground.obj"]
+        self.mixed = order, dict(points=np.stack([x, y, z], 1) * INCH, normals=up, uv=np.stack([x, y], 1) / first, corners=faces)
+
+    def mix(self):
+        """How much of each layer at each point of the ground: what grows there decides."""
+        order, mesh = self.mixed
+        x, y = mesh["points"][:, 0] / INCH, mesh["points"][:, 1] / INCH
+        rough = wild.noise(x, y, 2.2, 77) - .5
+        country = self.wilds()
+        shade = country.read(country.shade, x, y)
+        how = {"shade": np.clip(shade * 1.5 - .15 + rough * .7, 0, 1),
+               "path": wild.smooth(1.15 - self.land.off(x, y) / (self.land.path_wide * .62) + rough * .5),
+               "rock": np.clip((country.read(country.steep, x, y) - .55) * 4 + rough * .6, 0, 1)}
+        for fx, fy, radius in self.land.flat:                # worn by those who stay there
+            how["path"] = np.maximum(how["path"], .75 * wild.smooth(1.1 - np.hypot(x - fx, y - fy) / max(radius, 1) + rough * .6))
+        blend = np.zeros((len(x), 4))
+        for k, what in enumerate(order[1:]):
+            blend[:, k] = how[what]
+        dim = 1 - .28 * shade + .10 * (wild.noise(x, y, 11, 78) - .5)
+        mesh["paint"] = [("VertexPaintBlendParams", blend), ("VertexPaintTintColor", np.stack([dim, dim, dim * .98, np.ones_like(dim)], 1))]
+        return mesh
+
+    # ---- what grows
+    def wilds(self):
+        """The fields of this country, worked out once the ground is known."""
+        if not self.land:
+            raise SceneError("a wood needs a ground: s.ground(...) first")
+        if not self.country:
+            land = self.land
+
+            def free(x, y):
+                out = land.off(x, y) - land.path_wide * .6
+                for fx, fy, radius in land.flat:
+                    out = np.minimum(out, np.hypot(x - fx, y - fy) - radius)
+                for _, px, py in self.placed:
+                    out = np.minimum(out, np.hypot(x - px, y - py) - .9)
+                return out
+            self.country = wild.Country(land.size, land.height, free)
+        return self.country
+
+    def planted(self, name, found, kinds, seed, solid, shadows, sink, lean):
+        """One object for each place found, under a single one that carries the name."""
+        r, which, children = np.random.default_rng(seed + 50), wild.species(found[:, 0], found[:, 1], kinds, seed), []
+        for (x, y, size), k in zip(found, which):
+            key = self.project.prefix + kinds[k][0]
+            path = kinds[k][0] if "/" in kinds[k][0] else f"{self.project.folder}/{key}/{key}.vmdl"
+            if "/" not in kinds[k][0] and self.project.assets and not (self.project.assets / path).exists():
+                self.missing.append(kinds[k][0])
+            parts = [self.part("ModelRenderer", Model=path, **({} if shadows else {"RenderType": "Off"}))] + ([self.part("ModelCollider", Model=path, Static=True)] if solid else [])
+            z, tilt, d = self.height(x, y), r.normal(0, 2.0, 2) if not lean else (0, 0), .3
+            turn = r.uniform(0, 360)
+            if lean:                                         # lies along the slope, whichever way it is turned
+                gx, gy = (self.height(x + d, y) - self.height(x - d, y)) / (2 * d), (self.height(x, y + d) - self.height(x, y - d)) / (2 * d)
+                c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+                tilt = -math.degrees(math.atan(gx * c + gy * s)), math.degrees(math.atan(gy * c - gx * s))
+            self.add(kinds[k][0], (x, y, z - sink * size), *parts, turn=spin(turn, *tilt), scale=round(float(size), 3), tags="clutter" if solid else "")
+            children.append(self.objects.pop())
+        self.add(name, (0, 0, 0), children=children)
+        return len(children)
+
+    def wood(self, trees, gap=4.0, share=.6, patch=26, size=(.7, 1.2), crown=1.8, seed=1):
+        """A wood, with its edge, its glades, and young trees in front of old ones. trees: [(model, how often)]; gap: metres from one trunk to the next;
+        share: how much of the country it covers; patch: metres across its glades; size: the youngest and the oldest, 1 as made; crown: metres from the trunk to the end of its branches.
+        It leaves alone the paths, what is flat and what is already put. Call it after those and before `strew`."""
+        country = self.wilds()
+        found = country.trees(gap, share, patch, size, seed)
+        country.stands(found, .45)
+        country.crowns(found, crown)
+        return self.planted("Wood", found, trees, seed, True, True, .05, False)
+
+    def strew(self, models, per_100m2, where="any", gap=.5, size=(.75, 1.25), clump=6, solid=False, shadows=True, sink=.01, lean=True, name=None, seed=1):
+        """Smaller things where they live: ferns, nettles, rocks, dead wood. models: a name, or [(name, how often)]; where: any, shade (under the trees), edge (of the wood), open, damp (hollows);
+        gap: metres between two; clump: metres across their patches, 0 for none; solid: one bumps into it; sink: metres into the ground."""
+        if where not in wild.PLACES:
+            raise SceneError(f"strew where? {', '.join(wild.PLACES)}, not {where}")
+        models = [(models, 1)] if isinstance(models, str) else list(models)
+        country = self.wilds()
+        found = country.strewn(per_100m2, where, gap, size, clump, seed + sum(map(ord, models[0][0])))
+        if solid:
+            country.stands(found, gap * .6)
+        return self.planted(name or models[0][0], found, models, seed, solid, shadows, sink, lean)
+
     def teeth(self):
         """Small steep ridges, 2 cm high, on the solid ground only: what is strewn stays off slopes, so nothing grows there."""
+        if self.country:                                     # nor in the dark of a wood, nor on a path
+            land, half = self.land, self.land.size / 2
+            for x in np.arange(-half + .5, half, .5):
+                run = 0
+                y = np.arange(-half + .5, half, .5)
+                dark = (self.country.read(self.country.shade, 0 * y + x, y) > .62) | (land.off(0 * y + x, y) < land.path_wide * .55)
+                for v, no in zip(np.r_[y, half], np.r_[dark, False]):
+                    if no and run < 3:
+                        run += 1
+                    else:
+                        if run:
+                            self.cleared.append((x, v - .25 - run * .25, 0, .5, run * .5, .08))
+                        run = int(no)
         out, first = [], self.files["ground_col.obj"].count("\nv ") + self.files["ground_col.obj"].startswith("v ") + 1
-        for x, y, turn, deep, wide in self.cleared:
-            n, c, s = max(1, round(deep / .04)) * 2, math.cos(math.radians(turn)), math.sin(math.radians(turn))
-            for i in range(n + 1):
-                for v in (-wide / 2, wide / 2):
-                    u = (i / n - .5) * deep
-                    a, b = x + u * c - v * s, y + u * s + v * c
-                    out.append(f"v {b:.4f} {float(self.land.height(a, b)) + .002 + .021 * (i % 2):.4f} {a:.4f}\n")
+        for x, y, turn, deep, wide, *pitch in self.cleared:
+            pitch = pitch[0] if pitch else .04
+            n, c, s = max(1, round(deep / pitch)) * 2, math.cos(math.radians(turn)), math.sin(math.radians(turn))
+            u, v = (np.arange(n + 1) / n - .5).repeat(2) * deep, np.tile((-wide / 2, wide / 2), n + 1)
+            a, b = x + u * c - v * s, y + u * s + v * c
+            z = self.land.height(a, b) + .002 + .525 * pitch * (np.arange(n + 1) % 2).repeat(2)
+            out += [f"v {q:.4f} {h:.4f} {p:.4f}\n" for p, q, h in zip(a, b, z)]
             for i in range(first, first + 2 * n, 2):
                 out.append(f"f {i} {i + 2} {i + 3}\nf {i} {i + 3} {i + 1}\n")
             first += 2 * n + 2
@@ -179,13 +326,24 @@ class Scene:
                 "ground_metal.png": np.zeros((8, 8), np.uint8)}
 
     def sky(self, kind="day", height=None, way=None, strength=None, far=None):
-        """day, overcast, sunrise or night: the sky, the sun and the haze that go together. height, way: degrees of the sun; far: metres one sees."""
-        if kind not in SKIES:
-            raise SceneError(f"sky {kind}: {', '.join(SKIES)}")
-        colour, power, up, round_, clear, open_ = LIGHTS[kind]
+        """day, overcast, sunrise or night, or a photographed one (`fetch`): the sky, the sun and the haze that go together. height, way: degrees of the sun; far: metres one sees."""
+        if kind in SKIES:
+            colour, power, up, round_, clear, open_ = LIGHTS[kind]
+            material = SKIES[kind]
+        else:
+            if not re.fullmatch(r"\w+", kind) or not (self.project.ref / kind / "source.json").exists():
+                raise SceneError(f"sky {kind}: {', '.join(SKIES)}, or one that `fetch` brought")
+            folder, source = self.photographed(kind)
+            if source["kind"] != "sky":
+                raise SceneError(f"{kind} is a {source['kind']}, not a sky")
+            sun = wild.light(folder / "small.hdr")
+            colour, power = "".join(f"{round(255 * c ** .5):02x}" for c in sun["colour"]), .25 + .9 * sun["clear"]
+            up, round_, clear, open_, material = max(4, sun["up"]), sun["way"], 300, 0, f"{self.base}/sky.vmat"
+            self.files["sky.exr"] = folder / f"{kind}.exr"
+            self.fill("sky.vmat", (HERE / "templates" / "sky.vmat").read_text(encoding="utf-8"), source=kind, bias="0.000")
         power, up, round_, clear = (d if v is None else v for v, d in ((strength, power), (height, up), (way, round_), (far, clear)))
         self.sky_said = dict(kind=kind, up=up, way=round_, open=open_)
-        self.add("Sky", (0, 0, 20), self.part("SkyBox2D", SkyMaterial=SKIES[kind], SkyIndirectLighting=True, Tint="1,1,1,1"))
+        self.add("Sky", (0, 0, 20), self.part("SkyBox2D", SkyMaterial=material, SkyIndirectLighting=True, Tint="1,1,1,1"))
         self.add("Sun", (0, 0, 20), self.part("DirectionalLight", LightColor=said([c * power * 2 for c in lin(colour)] + [1]), Shadows=True, SkyColor="0,0,0,0", FogMode="Enabled", FogStrength=1),
                  turn=spin(round_ + 180, up))
         self.add("Haze", (0, 0, 0), self.part("Fog", FogEnabled=True, DistanceEnabled=True, Mode="Exponential", StartDistance=round(clear * .04 * INCH), AttenuationDistance=round(clear * 1.04 * INCH),
@@ -444,15 +602,20 @@ class Scene:
     def write(self, assets):
         text = self.text()
         if self.land:
-            self.files.update(self.earth(*self.painted))
+            if self.photos:
+                self.files["ground.dmx"] = self.mix()
+            else:
+                self.files.update(self.earth(*self.painted))
             self.files["ground_col.obj"] += self.teeth()
         out = assets / self.base
         out.mkdir(parents=True, exist_ok=True)
         for name, v in self.files.items():
-            if name.endswith(".png"):
+            if isinstance(v, Path):                          # a picture of `fetch`, as it is
+                shutil.copyfile(v, out / name)
+            elif name.endswith(".png"):
                 (out / name).write_bytes(hair.png(v))
             elif name.endswith(".dmx"):
-                dmx.mesh(out / name, name[:-4], [], v["points"], v["normals"], v["uv"], v["corners"], None, "grass", v["colours"])
+                dmx.mesh(out / name, name[:-4], [], v["points"], v["normals"], v["uv"], v["corners"], None, name[:-4].rstrip("123"), v.get("colours"), v.get("paint", ()))
             else:
                 (out / name).write_text(v, encoding="utf-8", newline="\n")
         path = assets / "scenes" / f"{self.name}.scene"

@@ -809,15 +809,14 @@ class Kit:
             raise RecipeError(f"load {file}: {s.leaks()} edges stay open or have more than two faces, even once repaired: close it in Blender first")
         return s
 
-    def scan(self, file, size, tris=3000, turn=0, at=(0, 0, 0), name=None, calm=0):
+    def scan(self, file, size, tris=3000, turn=0, at=(0, 0, 0), name=None, calm=0, piece=None):
         """A finished model of `ref/`, from Tripo or elsewhere, brought down to `tris` triangles. Give it to `part` with the look "scan": it keeps its own
         colours, shine and fine relief. size: its longest side in metres, or (x, y, z) to stretch it to those; turn: degrees round z, its front to +x;
         at: where its foot stands. Place it here: moved afterwards, it would lose its textures. calm: for a model whose hair, scales or bark are sculpted
-        (Tripo H3.5), metres, .004 to .010: what is finer leaves the shape and stays in the relief of the texture, instead of splinters."""
+        (Tripo H3.5), metres, .004 to .010: what is finer leaves the shape and stays in the relief of the texture, instead of splinters.
+        piece: a part of its name, when the file holds several objects side by side and only one is wanted."""
         new = self._opened(file, "scan")
-        meshes = [o for o in new if o.type == "MESH" and len(o.data.polygons)]
-        if not meshes:
-            raise RecipeError(f"scan {file}: no surface in it")
+        meshes = self._pieces(new, file, piece)
         full = scan.one(meshes)
         for o in new:
             bpy.data.objects.remove(o)
@@ -832,6 +831,16 @@ class Kit:
             photo_module.twice(s.me)
         s.source = full
         return s
+
+    def _pieces(self, objects, file, piece):
+        """The surfaces of an opened file, those whose name holds `piece`."""
+        meshes = [o for o in objects if o.type == "MESH" and len(o.data.polygons)]
+        if not meshes:
+            raise RecipeError(f"{file}: no surface in it")
+        kept = [o for o in meshes if not piece or piece in o.name]
+        if not kept:
+            raise RecipeError(f"{file} has no piece {piece}: {', '.join(sorted(o.name for o in meshes))}")
+        return kept
 
     def tube(self, path, r, segs=10, bend=0.0, name="tube", cap="flat"):
         """A round bar along points; bend: radius of its corners; cap="round": half a ball past each end."""
@@ -1252,6 +1261,43 @@ class Kit:
         self.leaves = dict(cards, maps=maps, mean=mean, height=height, wind=wind)
         self.hull(self.cyl(trunk * (1.25 if kind != "bush" else 1.6), min(height * (.45 if kind != "bush" else .30), 3.0), at=at, segs=8))
         return s
+
+    def grown(self, file, height, piece=None, count=1, wide=0.0, tris=None, colour=None, wind=1.0, seed=1):
+        """A small plant that was photographed (a fern, grass, a nettle; `fetch` brings them), with its own shape and pictures, moved by the wind of the game.
+        file: in forge/ref; height: metres; piece: a part of the name of those wanted, when the file holds several side by side;
+        count, wide: so many of them, turned and mixed, over a tuft so many metres wide; tris: no more than that in all; colour: what its mean colour becomes. One walks through it."""
+        if self.leaves:
+            raise RecipeError("one plant per model: strew several models with the scatter or the wood of a scene")
+        new = self._opened(file, "grown")
+        kept = self._pieces(new, file, piece)
+        shader = next((b for o in kept for b in scan.shaders(o.data)), None)
+        if not shader:
+            raise RecipeError(f"grown {file}: it has no material")
+        if len({m.name for o in kept for m in o.data.materials}) > 1:
+            raise RecipeError(f"grown {file}: its pieces wear several materials; choose one with piece=: {', '.join(sorted(o.name for o in kept))}")
+        total = sum(len(p.vertices) - 2 for i in range(count) for p in kept[i % len(kept)].data.polygons)
+        if tris and total > tris:
+            for o in kept:
+                m = o.modifiers.new("less", "DECIMATE")
+                m.ratio = tris / total
+                o.data = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+        each = [plant.surface(o.data, np.array(o.matrix_world)) for o in kept]
+        ink, lean = (next(iter(scan.behind(shader.inputs[w])), None) for w in ("Base Color", "Normal"))
+        shade = next((im for im in scan.behind(shader.inputs["Roughness"])), None)            # occlusion, roughness and metal share a picture in a .gltf
+        if not ink:
+            raise RecipeError(f"grown {file}: it has no colour picture")
+        maps, mean = plant.worn(*(im and photo_module.values(im) for im in (ink, lean, shade)), colour)
+        for o in new:
+            bpy.data.objects.remove(o)
+        cards = plant.tuft(each, height, count, wide, seed)
+        foot = self.cyl(.008, .015, at=(0, 0, -.02), segs=5)                                  # a model needs a solid of its own: this one stays under the ground
+        for name, tint in (("grain", 0.0), ("wind", 0.0)):
+            foot.me.attributes.new(name, "FLOAT_VECTOR", "POINT").data.foreach_set("vector", np.full(len(foot.me.vertices) * 3, tint, np.float32))
+        self.part(foot, "bark", "5d4f40", name="foot", on="ground")
+        self.parts[-1]["sways"] = True
+        self.leaves = dict(cards, maps=maps, mean=mean, height=height, wind=wind)
+        self.hull(self.cyl(.02, max(.05, min(.2, height * .3)), segs=5))
+        return foot
 
     # ---- checks, for `assert f.clearance(lid, box) >= .002, "the lid needs room"`: the recipe stops with that message
     def clearance(self, a, b):
