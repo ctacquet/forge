@@ -3,27 +3,34 @@ import math
 
 from recipes.cabin import DARK, FLOOR, GRID, INSIDE, LONG, POST, TALL, door, floor, tone, window
 
-ROWS, LOG = 12, .099                    # logs one over the other, and their radius: a little less than half a post
+ROWS = 12                               # logs one over the other
+LOG = .099                              # their radius: a little less than half a post
 PITCH = TALL / ROWS
-STEEP, EAVE, SIDE = .62, .55, .38       # the slope, how far the roof goes past the walls, below and at the ends
-TILT, FALL = math.degrees(math.atan(STEEP)), math.hypot(1, STEEP) * (GRID + EAVE)
-BARK, CHINK, SHAKE = "86725a", "a79d88", "6f675c"
+STEEP = .62                             # the slope
+EAVE = .55                              # how far the roof goes past the walls, below
+SIDE = .38                              # and at the ends
+TILT = math.degrees(math.atan(STEEP))
+FALL = math.hypot(1, STEEP) * (GRID + EAVE)
+BARK = "86725a"
+CHINK = "a79d88"
+SHAKE = "6f675c"
 
+SIZE = (0.29, 2.23, 2.64)
 TRIS = 5200
 SURFACE = "wood"
 DENSITY = 430
 VARIANTS = {
-    "window": dict(piece="window", TRIS=8500, SEED=1),
-    "door": dict(piece="door", TRIS=8500, SEED=2),
-    "corner": dict(piece="corner", TRIS=3000, SEED=3),
-    "post": dict(piece="post", TRIS=300),
-    "floor": dict(piece="floor", TRIS=1500),
-    "slope": dict(piece="slope", TRIS=5000, HANGS=True, SEED=4),
-    "gable_l": dict(piece="gable", way=1, TRIS=1500, HANGS=True, SEED=5),
-    "gable_r": dict(piece="gable", way=-1, TRIS=1500, HANGS=True, SEED=6),
-    "verge_l": dict(piece="verge", way=1, TRIS=1500, HANGS=True, SEED=7),
-    "verge_r": dict(piece="verge", way=-1, TRIS=1500, HANGS=True, SEED=8),
-    "chimney": dict(piece="chimney", TRIS=11000, SEED=9, SURFACE="concrete", DENSITY=330),
+    "window": dict(piece="window", SIZE=(0.30, 2.23, 2.63), TRIS=8500, SEED=1),
+    "door": dict(piece="door", SIZE=(0.29, 2.23, 2.64), TRIS=8500, SEED=2),
+    "corner": dict(piece="corner", SIZE=(0.51, 0.55, 2.64), TRIS=3000, SEED=3),
+    "post": dict(piece="post", SIZE=(.196, .196, 2.64), TRIS=300),
+    "floor": dict(piece="floor", SIZE=(2.44, 2.44, 0.10), TRIS=1500),
+    "slope": dict(piece="slope", SIZE=(3.13, 2.44, 2.01), TRIS=5000, HANGS=True, SEED=4),
+    "gable_l": dict(piece="gable", SIZE=(0.14, 2.44, 1.66), way=1, TRIS=1500, HANGS=True, SEED=5),
+    "gable_r": dict(piece="gable", SIZE=(0.14, 2.44, 1.66), way=-1, TRIS=1500, HANGS=True, SEED=6),
+    "verge_l": dict(piece="verge", SIZE=(3.14, 0.41, 2.04), way=1, TRIS=1500, HANGS=True, SEED=7),
+    "verge_r": dict(piece="verge", SIZE=(3.13, 0.41, 2.04), way=-1, TRIS=1500, HANGS=True, SEED=8),
+    "chimney": dict(piece="chimney", SIZE=(0.73, 1.28, 5.40), TRIS=11000, SEED=9, SURFACE="concrete", DENSITY=330),
 }
 
 

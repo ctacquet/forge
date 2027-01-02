@@ -1,6 +1,6 @@
 """Hatchet with a forged head and an ash handle bound in leather: struck from one side, then from the other."""
 SIZE = (.1645, .0341, .3805)
-TRIS = 9000
+TRIS = 13500
 SURFACE = "wood"
 DENSITY = 3200
 WEAR_WIDTH = .0018

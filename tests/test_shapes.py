@@ -654,7 +654,7 @@ def run():
             ground = pack.pushed(pack.blocks("model.vmdl", key="gun", folder=folder, surface="metal", lods=""))           # a mesh has no weight: it would float
             self.assertIn('"PhysicsHullFile"', ground)
             self.assertNotIn("qemError", ground)
-            made = {f"{folder}/{n}" for n in files} | {str(p.relative_to(assets)) for p in assets.rglob("*.dmx")}
+            made = {f"{folder}/{n}" for n in files} | {p.relative_to(assets).as_posix() for p in assets.rglob("*.dmx")}
             for n, text in files.items():
                 for said in re.findall(rf"{folder}/[\w.]+", text):
                     self.assertIn(said, made | {f"{folder}/gun.vmdl", f"{folder}/gun.vmat"}, n)

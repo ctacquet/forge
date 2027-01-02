@@ -479,7 +479,7 @@ class Forge(unittest.TestCase):
 
     def test_templates(self):
         """Every blank of a template is one that pack.write fills."""
-        more = {"rigged.vmdl": dict(bone="b", hair_mesh="", hair_material="", hair_shown="", lods=""), "plant.vmdl": dict(meshes="", lods=""), "model.vmdl": dict(lods=""), "grass.vmdl": dict(lods=""), "wood.vmat": dict(sway="1", edge="1", branch="1"), "leaves.vmat": dict(sway="1", edge="1", branch="1", pale="1 1 1")}
+        more = {"rigged.vmdl": dict(bone="b", hair_mesh="", hair_material="", hair_shown="", lods=""), "plant.vmdl": dict(meshes="", lods=""), "model.vmdl": dict(lods=""), "grass.vmdl": dict(lods=""), "wood.vmat": dict(sway="1", edge="1", branch="1"), "leaves.vmat": dict(sway="1", edge="1", branch="1", through="1 1 1"), "ground.vmat": dict(more="1", layers=""), "sky.vmat": dict(source="s", bias="0")}
         for path in [*(ROOT / "templates").iterdir(), ROOT / "examples/own_shader/my_shader.vmat"]:
             if path.suffix == ".cs":                     # copied as it is
                 continue

@@ -1,7 +1,9 @@
 """Split firewood stacked between two stakes, its ends to the front; also a length of split-rail fence, in the same wood."""
 import math
 
-WOOD, BARK, HEART = "b3916a", "5b4b3d", "c9a878"
+WOOD = "b3916a"
+BARK = "5b4b3d"
+HEART = "c9a878"
 SIZE = (.48, 1.66, 1.07)
 TRIS = 7000
 SURFACE = "wood"
