@@ -1,4 +1,4 @@
-"""Service pistol, a bare steel slide on a blued frame, with walnut grips: fires, aims and reloads in both hands."""
+"""Service pistol, a matte grey slide on a blued frame, with walnut grips: fires, aims and reloads in both hands."""
 SIZE = (.2165, .0385, .1455)
 TRIS = 9000
 SURFACE = "metal"
@@ -10,9 +10,9 @@ WEB = (-.0395, 0, .0985)     # where the hollow of the hand is
 SLIDE = .1095                # the foot of the slide
 
 
-def make(f, metal="35383d", wood="5b3620", slide="85878a"):
+def make(f, metal="35383d", wood="5b3620", slide="8b8d8a"):
     steel = dict(look="gunmetal", colour=metal, wear=.85, dirt=.25)
-    bare = dict(look="steel", colour=slide, wear=.7, dirt=.45)             # two tones: an all black one is a hole in the picture
+    bare = dict(look="paint", colour=slide, wear=.55, dirt=.45)            # a matte grey finish: bare metal under trees mirrors them, and is black
     bright = dict(look="steel", colour="8d8f92", wear=.5, dirt=.3)
     grip = dict(look="wood", colour=wood, wear=.45, dirt=.4)
     f.bone("slide", (0, 0, SLIDE), apart=True)
