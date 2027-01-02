@@ -27,17 +27,17 @@ def split(f, r, long, at, turn, half):
 def stack(f):
     r = f.random
     for y in (-.45, .45):
-        f.part(f.box(.40, .09, .08, at=(0, y, 0), name="bearer").bevel(.01, 1), "wood", BARK, dirt=.8, name="bearer", on="ground")
+        f.part(f.box(.40, .09, .08, at=(0, y, 0), name="bearer").bevel(.01, 1), "wood", BARK, photo="wood", dirt=.8, name="bearer", on="ground")
     for y in (-.80, .80):
         for x in (-.12, .12):
-            f.part(f.cyl(.030, 1.07, at=(x, y, 0), r2=.024, segs=9, name="stake"), "wood", BARK, wear=.6, dirt=.6, name="stake", on="ground")
+            f.part(f.cyl(.030, 1.07, at=(x, y, 0), r2=.024, segs=9, name="stake"), "wood", BARK, photo="wood", wear=.6, dirt=.6, name="stake", on="ground")
     row, z = 0, .125
     while z < .93:
         y = -.68 + (row % 2) * .035
         while y < .70:
             big, turn = r.uniform(.082, .100), r.uniform(0, 360)
             s = split(f, big, r.uniform(.38, .44), (r.uniform(-.02, .02), y, z), turn, r.choice((90, 110, 180)))
-            f.part(s, "wood", tone(f, r.choice((WOOD, WOOD, HEART, "96805f"))), wear=.5, dirt=.5, moss=.15, name="log", on="log" if row else "bearer")
+            f.part(s, "wood", tone(f, r.choice((WOOD, WOOD, HEART, "96805f"))), photo="wood", wear=.5, dirt=.5, moss=.15, name="log", on="log" if row else "bearer")
             y += .097
         z += .093
         row += 1
@@ -49,12 +49,12 @@ def fence(f):
     r = f.random
     for y in (-1.25, 1.25):
         s = f.cyl(.075, 1.20, at=(0, y, 0), r2=.062, segs=9, name="post").bevel(.008, 1)
-        f.part(s, "wood", tone(f, "7d7366"), wear=.7, dirt=.7, moss=.45, chips=.2, name="post", on="ground")
+        f.part(s, "wood", tone(f, "7d7366"), photo="wood", wear=.7, dirt=.7, moss=.45, chips=.2, name="post", on="ground")
     for z in (.42, .84):
         s = f.cyl(.052, 2.72, at=(.085, -1.36, z), axis="y", segs=7, r2=.040, name="rail").grid(.3)
         a, b = r.uniform(0, 6), r.uniform(.008, .02)
         s.warp(lambda x, y, h: (x, y, h + b * math.sin(2.2 * y + a) + .02 * y * (1 if z < .6 else -1)))
-        f.part(s, "wood", tone(f, "8a8072"), wear=.7, dirt=.6, moss=.3, name="rail", on="post")
+        f.part(s, "wood", tone(f, "8a8072"), photo="wood", wear=.7, dirt=.6, moss=.3, name="rail", on="post")
     f.hull(f.box(.16, 2.5, 1.1))
 
 

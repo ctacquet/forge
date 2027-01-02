@@ -935,6 +935,27 @@ def run():
                         self.assertEqual(colour[0] > colour[2], z % .4 < .2, (name, x, y, z))
                 self.assertGreater(sides, 60)
 
+        def test_our_surfaces(self):
+            """Those that come with Forge: as even as said, the colour asked as their mean, and the grain of wood along each board, whichever way it lies."""
+            f = self.f
+            for name in K.photo_module.SURFACES:
+                a = K.photo_module.values(K.bpy.data.images.load(str(ROOT / "surfaces" / f"{name}.jpg")))[..., :3]
+                self.assertAlmostEqual(float((a ** 2.2).mean()), K.photo_module.EVEN, delta=.03, msg=name)
+            f.part([f.box(.1, 1, .03), f.box(1, .1, .03, at=(0, 2, 0))], "wood", "806040", photo="wood", wear=0, dirt=0)
+            ob, got = self.baked("boards", ["color"], 256)
+            mean = np.mean([c for *_, c in self.seen(ob, got["color"])], 0)[:3]
+            self.assertTrue(mean[0] > mean[1] > mean[2], mean)
+            uv, v = ob.data.uv_layers[K.photo_module.OWN].data, ob.data.vertices
+            for face in ob.data.polygons:
+                if abs(face.normal.z) > .9:
+                    a, b = face.loop_indices[0], face.loop_indices[2]
+                    gap = v[ob.data.loops[a].vertex_index].co - v[ob.data.loops[b].vertex_index].co
+                    way = uv[a].uv - uv[b].uv
+                    self.assertAlmostEqual(abs(way.y) * K.photo_module.SURFACES["wood"], abs(gap.y if face.center.y < 1 else gap.x), delta=.01)
+            f.parts.clear()
+            f.part(f.box(.2, .2, .2), "leather")
+            self.assertEqual(f.parts[0]["photo"]["image"].name[:7], "leather")
+
         def test_photo_refuses(self):
             f = self.f
             self.painted("one", [[(1, 0, 0, 1)]])

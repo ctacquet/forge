@@ -1,6 +1,6 @@
 """Dented steel canteen in a leather sleeve, with a cap on a hinge: drunk from in one hand."""
 SIZE = (.0895, .0795, .2275)
-TRIS = 8000
+TRIS = 9000
 SURFACE = "metal"
 DENSITY = 3200
 WEAR_WIDTH = .0016
@@ -9,8 +9,8 @@ R = .0360
 
 
 def make(f, metal="8f9496", leather="5a3a22"):
-    steel = dict(look="steel", colour=metal, wear=.6, dirt=.4)
-    skin = dict(look="cloth", colour=leather, wear=.7, dirt=.55)
+    steel = dict(look="steel", colour=metal, photo="brushed", wear=.6, dirt=.3)
+    skin = dict(look="leather", colour=leather, wear=.7, dirt=.5)
     m = f.math
     f.bone("cap", (-.0222, 0, .2026), apart=True)
 
@@ -35,8 +35,8 @@ def make(f, metal="8f9496", leather="5a3a22"):
         f.part(f.box(.0022, .0120, .0022, at=(R + .0070, .0030, z - .0011), name="tongue"), "steel", "b09a5c", wear=.6, dirt=.4)
 
     # the cap: ribbed, with a ring to hang it by, turning on a hinge behind
-    cap = f.lathe([(.0205, .2020), (.0212, .2028), (.0212, .2150), (.0195, .2172), (.0100, .2185), (0, .2187)], 36, name="cap")
-    cap.cut([f.cyl(.0011, .02, at=(.0216 * m.cos(a), .0216 * m.sin(a), .2010), segs=6) for a in (2 * m.pi * (i + .5) / 24 for i in range(24))])
+    cap = f.lathe([(.0205, .2020), (.0212, .2028), (.0212, .2150), (.0195, .2172), (.0100, .2185), (0, .2187)], 96, name="cap")
+    cap.cut([f.cyl(.0008, .0105, at=(.0215 * m.cos(a), .0215 * m.sin(a), .2030), segs=8) for a in (2 * m.pi * (i + .5) / 48 for i in range(48))])
     f.part(cap, bone="cap", **steel)
     ring = [(-.0085 * m.cos(m.pi * i / 10), 0, .2175 + .0085 * m.sin(m.pi * i / 10)) for i in range(11)]
     f.part(f.tube(ring, .0016, 8, name="ring"), bone="cap", **steel)

@@ -115,6 +115,8 @@ def assemble(kit, key, width, baked, metal=True, seed=0):
         me.vertices.foreach_get("co", v)
         v = v.reshape(-1, 3)
         board = boards(me) if p["look"] == "wood" and "grain" not in me.attributes else np.zeros(len(v), int)
+        if p["photo"] and p["photo"].get("along"):
+            photo.along(me, boards(me), p["photo"]["along"], random.Random(7 * i + seed))
         g, tone, more = np.empty_like(v), np.empty(len(v)), random.Random(1009 * (i + 1) + seed)
         for n in range(board.max() + 1):
             on, draw = board == n, more if n else rnd        # only the first draws from rnd: the parts that follow keep their look

@@ -5,6 +5,8 @@ import numpy as np
 
 EDGE = .4                       # less solid than this, there is a hole: as the game cuts it (templates/cut.vmat)
 FINE = .45                      # with less than this share of the picture filled, wire or net: far away the game would close its holes, so it draws it half seen instead
+SURFACES = {"stone": 1.2, "leather": .3, "brushed": .25, "wood": .9}         # those that come with Forge, in surfaces/, and the metres across one copy; the colour of the part is their mean
+EVEN = .34                      # the mean of each of them, in linear light
 OWN = "own"                     # the texture places that a recipe gives: plane, sheet, mesh
 
 
@@ -75,6 +77,22 @@ def tone(tree, photo, place):
         where.uv_map = OWN
         L.new(where.outputs[0], t.inputs[0])
     return t.outputs[0], t.outputs[1]
+
+
+def along(me, board, metres, random):
+    """Lays a picture of wood on each board by itself, the grain (upright in the picture) along its long side. board: which one each point belongs to."""
+    v = np.array([p.co for p in me.vertices])
+    at, way = np.empty_like(v), np.empty((board.max() + 1, 3, 3))
+    for n in range(len(way)):
+        c = v[board == n] - v[board == n].mean(0)
+        way[n] = np.linalg.svd(c, full_matrices=False)[2]
+        at[board == n] = c @ way[n].T / metres + [random.random() for _ in range(3)]
+    uv = np.empty((len(me.loops), 2), np.float32)
+    for f in me.polygons:
+        out, loops = abs(way[board[f.vertices[0]]] @ np.array(f.normal)), list(f.loop_indices)
+        across, up = (1, 2) if out[0] > max(out[1:]) else (2, 0) if out[1] > out[2] else (1, 0)          # the end of the board, or one of its sides
+        uv[loops] = at[list(f.vertices)][:, [across, up]]
+    me.uv_layers.new(name=OWN).data.foreach_set("uv", uv.ravel())
 
 
 def twice(me, apart=.0005):

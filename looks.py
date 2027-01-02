@@ -21,6 +21,7 @@ LOOKS = {
     "gunmetal": ("35373a", "8f9192", .25, .42, "fine", .0001), "rust": ("6a3f28", "8d6a52", .80, .92, "rough", .0012),
     "wood": ("8a6a48", "b48d62", .45, .85, "wood", .0010), "plastic": ("2c2d2c", "5a5a57", .15, .60, "fine", .0002),
     "rubber": ("232322", "3d3c39", .15, .90, "fine", .0004), "cloth": ("8d7b58", "b0a07c", .35, .95, "weave", .0003),
+    "leather": ("5a3a22", "94683f", .25, .60, "fine", .0004),     # wears the photograph of surfaces/
     "burlap": ("8d7b58", "b0a07c", .40, .95, "sack", .004),
     "concrete": ("8b8880", "a7a49b", .35, .93, "rough", .0015),
     "eye": ("120b08", "120b08", 0, .10, "fine", 0),       # wet: a dull pupil looks grey
@@ -302,7 +303,7 @@ def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reac
         runs = maths("MULTIPLY", maths("MULTIPLY", runs, upright), maths("MULTIPLY", ramp(noise(width * 10, detail=2, shift=29), .42, .62), dirt * .8))
         tone = mix(runs, tone, mix(1.0, tone, (.50, .36, .26, 1.0) if rust else (.62, .54, .46, 1.0), "MULTIPLY"))
     grime = maths("MULTIPLY", maths("SUBTRACT", 1.0, ramp(open_(width * 4), .25, .95)), dirt)
-    stain = maths("MULTIPLY", ramp(noise(width * 9, detail=8, shift=5), .5, .72), dirt * .5)
+    stain = maths("MULTIPLY", ramp(noise(width * 9, detail=8, shift=5), .5, .72), dirt * (.2 if look in METALS else .5))          # bare metal is wiped: clouds on it look like marble
     tone = mix(stain, tone, mix(1.0, tone, (.62, .52, .42, 1.0), "MULTIPLY"))
     tone = mix(grime, tone, mix(1.0, tone, (.30, .25, .20, 1.0), "MULTIPLY"))
     # rain mud at the foot

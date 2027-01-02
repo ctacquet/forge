@@ -9,6 +9,7 @@ f.part(f.plane(1.98, 1.69, at=(.015, 0, .95), repeat=(33, 28)), "steel", photo="
 f.part(f.box(2, .1, 1), "concrete", photo="brick.jpg", tile=.6)                                               # repeated every 60 cm on each side
 ```
 
+- Four photographed surfaces come with Forge: `photo="stone"`, `"wood"`, `"brushed"` (metal), `"leather"`. The colour of the part is then their mean; `tile` has a fitting value of its own. Others: `python ../forge fetch stone`.
 - The look still decides how it shines, wears and rusts; only the colour comes from the picture. `wear=0, dirt=0` leaves it as it is; a colour given too tints it.
 - **What is transparent in a png is a hole**, sharp, without half-tones: light and shadow pass through it. The model then has a second material, `NAME_cut`. When less than half of the picture is filled (wire, net), s&box blends it instead of cutting it: it stays see-through far away, but casts no shadow; add rails and posts as real parts, they do. The collision ignores holes: `f.hull` as usual.
 - Without `tile`, the picture needs a shape that knows where it goes: `f.plane(w, h, at, facing, repeat=)`, `f.sheet(rows)` (a grid of points: a flag, a curtain, a leaf) or `f.mesh(points, faces, uvs)`. They have no thickness and are seen from both sides (`f.mesh`: with `both=True`), and cannot be cut or bevelled. `f.plane(..., step=.1).warp(fn)` bends one.

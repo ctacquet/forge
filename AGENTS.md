@@ -127,11 +127,12 @@ def make(f, colour="4a5238"):
 
 ### Parts, markings, collision
 
-- `f.part(solids, look, colour, wear=.5, dirt=.5, rust=0, name=, on=)`: looks are `paint steel gunmetal rust wood plastic rubber cloth burlap concrete`, `glass` and `frosted` (seen through: a closed solid, not a hollow one) and `light` (shines). `on` names what holds it (a part, several, or `"ground"`); a gap over 1 mm is an error.
+- `f.part(solids, look, colour, wear=.5, dirt=.5, rust=0, name=, on=)`: looks are `paint steel gunmetal rust wood plastic rubber cloth burlap leather concrete`, `glass` and `frosted` (seen through: a closed solid, not a hollow one) and `light` (shines). `on` names what holds it (a part, several, or `"ground"`); a gap over 1 mm is an error.
 - `f.part(..., glow=1.5)`: any part shines (.5 a dial, 1.5 a screen, 4 a bulb). `f.light(at, colour, radius=)`: it also lights what is around, and the model then has a `NAME.prefab`: put that in the scene. To switch it off in the game: `renderer.MaterialGroup = "off"` and disable the light.
 - `f.part(..., moss=.6, dust=.4)`: on what faces the sky only. Moss for what stays outside, dust for what nobody touches.
 - `f.part(..., chips=.5)`: edges really broken, seen in the outline, on `concrete` (stone and brick too) and `wood` (splinters). Off unless you ask: for what was hit, dropped or left to rot, not for every object. .25 a few knocks, .5 worn out, 1 a ruin. It takes 400 to 4000 triangles a solid: count them in `TRIS`, and spare it for the large pieces when there are many. `solid.chip(...)` does it on one shape, with its depth and its triangles.
 - `f.part(..., photo="brick.jpg", tile=.6)`: a picture of `forge/ref/` gives the colour; what is transparent in a png is a hole.
+- `f.part(..., photo="stone")`: a photographed surface that comes with Forge, dyed so that the colour is its mean: `"stone"`, `"wood"` (its grain follows each board), `"brushed"` (for bare steel), `"leather"` (the look leather wears it by itself). Use them on what is seen from near: they look truer than the painted looks.
 - `f.mark("TEXT", at, facing, height=)`: stencilled in the texture. `at` is its middle, on the surface; `facing` is `front back left right top`. A logo: `f.mark(image="logo.png", ...)`, the file in `forge/ref/`.
 - `f.hull(...)`: the collision, one convex shape per solid. Keep to a few boxes.
 - `assert f.clearance(a, b) > .002, "message"`; `f.swing_clear(a, b, origin, axis, deg)` and `f.slide_clear(a, b, way, dist)` give the smallest gap during a movement.

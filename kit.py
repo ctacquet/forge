@@ -20,6 +20,7 @@ import drape
 import flesh
 import gaps
 import held
+import looks
 import marks
 import person
 import photo as photo_module
@@ -1367,7 +1368,8 @@ class Kit:
         follow: the name of a part added before, a skin that bends: this one moves as if it grew on it (hair, an ear).
         views: for the look "picture", what paints it: see `view`.
         photo: a png or jpg of `ref/` that gives the colour (times `colour`, if you say one); the look still says how it shines, wears and rusts. tile: metres across one
-        copy, repeated on every side; without it, the picture goes where `plane`, `sheet` or `mesh` laid it. What is transparent in a png is a hole: fence, lace, leaves."""
+        copy, repeated on every side; "stone", "leather", "brushed" (metal) and "wood" (its grain along each board) come with Forge: `colour` is then their mean; without it, the picture goes where `plane`, `sheet` or `mesh` laid it. What is transparent in a png is a hole: fence, lace, leaves."""
+        photo = photo or ("leather" if look == "leather" else None)
         worn = self._photo(photo, tile, look, colour, name) if photo else None
         if (look == "picture") != bool(views):
             raise RecipeError(f"{name or 'part'}: the look picture and views= go together")
@@ -1387,7 +1389,7 @@ class Kit:
         for s in flat([solids]):
             if (look == "scan") != (s.source is not None):
                 raise RecipeError(f"part {name or s.name}: the look \"scan\" goes with f.scan(...), and only with it")
-            if worn and not tile and photo_module.OWN not in s.me.uv_layers:
+            if worn and not (worn["tile"] or worn.get("along")) and photo_module.OWN not in s.me.uv_layers:
                 raise RecipeError(f"{name or s.name}: the photo needs tile=, the metres across one copy of it; only plane, sheet and mesh(uvs=) say where it goes by themselves")
             if chips:                                        # on a copy: the recipe may still use the whole one, for its collision
                 s = s.copy().chip(chips, look, seed=[self.seed, len(self.parts)])
@@ -1400,6 +1402,11 @@ class Kit:
             self.parts.append(dict(solid=s, photo=worn, holes=holes, look=look, colour=colour or s.colour, wear=wear, dirt=dirt, rust=rust, smooth=smooth, name=name or s.name, on=on, bone=bone, soft=soft, follow=follow, views=views, glow=glow, moss=moss, dust=dust, sways=False))
 
     def _photo(self, file, tile, look, colour, name):
+        if file in photo_module.SURFACES:                    # one of ours: dyed so that the colour asked is its mean
+            dye = np.array(plant.lin(colour or looks.LOOKS[look][0])) / photo_module.EVEN
+            tile, wood = tile or photo_module.SURFACES[file], file == "wood"
+            worn = self._photo(Path(__file__).parent / "surfaces" / f"{file}.jpg", None if wood else tile, look, plant.hexed(dye ** (.55 if look in looks.METALS else 1)), name)
+            return dict(worn, along=tile if wood else None)
         path = Path(file) if Path(file).is_absolute() else Path(self.folder) / file
         if look in ("glass", "frosted", "scan", "picture"):
             raise RecipeError(f"{name or 'part'}: photo= does not go with the look {look}")
