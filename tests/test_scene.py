@@ -183,6 +183,14 @@ class Scenes(unittest.TestCase):
         self.assertGreater(points[first:, 2].min(), s.height(2, 1))
         self.assertLess(points[first:, 2].max(), s.height(2, 1) + .03)
 
+    def test_feet_wear_the_ground_round_what_is_put(self):
+        s = self.s
+        s.ground(size=20)
+        s.put("chest", 2, 1, worn=1.5)
+        near, middle, far = s.trod(np.array([2., 3.5, 5.]), np.ones(3), np.zeros(3))
+        self.assertEqual((near, far), (1, 0))
+        self.assertTrue(0 < middle < 1)
+
     def test_a_garment_brings_its_gestures(self):
         folder = self.assets / "models/props/coat"
         folder.mkdir(parents=True)

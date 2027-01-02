@@ -133,7 +133,7 @@ class Scene:
         self.base = f"models/scenes/{name}"
         self.objects, self.files, self.count, self.land = [], {}, 0, None
         self.missing, self.sky_said, self.seen, self.wet = [], None, False, 0.0
-        self.placed, self.cleared, self.stood = [], [], {}
+        self.placed, self.cleared, self.stood, self.trodden = [], [], {}, []
         self.country, self.photos, self.lots, self.turf = None, {}, {}, None
         self.kept = None                                     # the copy of a scene changed by hand, when `write` replaces one
 
@@ -150,6 +150,10 @@ class Scene:
         self.objects.append({"__guid": self.id(name), "__version": 2, "Flags": 0, "Name": name, "Position": said(np.array(at, float) * INCH), "Rotation": said(turn),
                              "Scale": said([scale] * 3), "Tags": tags, "Enabled": True, "NetworkMode": 2, "Components": list(parts), "Children": list(children)})
         return self.objects[-1]
+
+    def trod(self, x, y, rough):
+        """How bare feet have left the ground round what is put with `worn`, 0 to 1."""
+        return np.max([np.zeros(np.shape(x)), *(wild.smooth((radius - np.hypot(x - px, y - py)) / (.45 * radius) + .5 + rough * .9) for px, py, radius in self.trodden)], axis=0)
 
     def height(self, x, y):
         return float(self.land.height(x, y)) if self.land else 0.0
@@ -248,7 +252,7 @@ class Scene:
         how = {"shade": np.clip(shade * 1.5 - .15 + rough * .7, 0, 1),
                "path": wild.smooth(.35 - self.land.edge(x, y) / (self.land.path_wide * .45) + rough * .7) * np.clip(.92 + rough * .9, .45, 1),
                "rock": np.clip((country.read(country.steep, x, y) - .55) * 4 + rough * .6, 0, 1)}
-        how["path"] = np.maximum(how["path"], .75 * self.land.lived(x, y, rough))
+        how["path"] = np.max([how["path"], .75 * self.land.lived(x, y, rough), self.trod(x, y, rough)], axis=0)
         blend = np.zeros((len(x), 4))
         for k, what in enumerate(order[1:]):
             blend[:, k] = how[what]
@@ -340,8 +344,8 @@ class Scene:
         side, lived = land.edge(x, y) - rough * .7 + .05, land.lived(x, y, rough)
         lot = np.clip(.5 + 1.4 * (wild.noise(x, y, 5, 79) - .5), 0, 1)                                              # in patches: thick and tall here, short and thin there
         keep &= r.uniform(size=len(x)) < .5 + .5 * lot
-        keep &= r.uniform(size=len(x)) < np.where(side > 0, np.clip(.45 + side / .9, 0, 1), .05) * (1 - .55 * lived)
-        tall = np.clip(.5 + side / 1.6, .35, 1) * (1 - .35 * lived) * (.45 + .9 * lot)          # feet keep it short; and it is never mown level
+        keep &= r.uniform(size=len(x)) < np.where(side > 0, np.clip(.45 + side / .9, 0, 1), .05) * (1 - .2 * lived) * (1 - .93 * self.trod(x, y, rough))
+        tall = np.clip(.7 + side / 2, .55, 1) * (1 - .25 * lived) * (.6 + .75 * lot)          # feet keep it short; and it is never mown level
         for px, py, turn, deep, wide in self.cleared:
             a, b = math.cos(math.radians(turn)), math.sin(math.radians(turn))
             keep &= (abs((x - px) * a + (y - py) * b) > deep / 2) | (abs((y - py) * a - (x - px) * b) > wide / 2)
@@ -416,12 +420,15 @@ class Scene:
         self.add("Reflections", (0, 0, 3), self.part("EnvmapProbe", __version=2, Mode="Realtime", Bounds={"Mins": said([-half] * 3), "Maxs": said([half] * 3)}, UpdateStrategy="OnEnabled", Projection="Box", MultiBounce=False,
                                                     TintColor="1,1,1,1", ZNear=16, ZFar=8192))
 
-    def put(self, model, x, y, turn=0.0, up=0.0, scale=1.0, name=None, tilt=0.0, clear=None, on=None):
+    def put(self, model, x, y, turn=0.0, up=0.0, scale=1.0, name=None, tilt=0.0, clear=None, on=None, worn=0.0):
         """A model of Forge by its name, or any .vmdl or .prefab by its path. turn: degrees to the left; up: metres above the ground. tilt: degrees nose down, or (nose down, to the right).
         clear: its size (deep, wide) in metres, where no grass grows: for a chest that opens, whose bottom the blades would come through.
+        worn: metres from its middle where feet have left bare earth: round a fire, before a door, under a bench.
         on: the name of something already put, which it is laid on: it comes down until they touch, and up counts from there (-.03: driven in)."""
         if clear:
             self.cleared.append((x, y, turn, *(v + 2 * LEAN for v in clear)))
+        if worn:
+            self.trodden.append((x, y, worn))
         at = (x, y, (self.laid(model, (x, y), turn, tilt, scale, on) if on else self.height(x, y)) + up)
         folder = f"{self.project.folder}/{self.project.prefix}{model}"
         path = model if "/" in model else None
