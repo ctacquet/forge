@@ -764,6 +764,7 @@ def run():
             self.assertEqual(said, lod.fitted(said, audit.Mesh(out / "p/k/k.obj").size()))                           # `check` finds the same size
             for n in ("k_wood.vmat", "k_leaves.vmat"):
                 self.assertIn(f'"{plant.BRANCH * 2:.3f}"', (out / "p/k" / n).read_text())
+                self.assertIn("TextureTranslucency", (out / "p/k" / n).read_text())                                   # without it, whole branches are black in the game
 
         def test_materials_of_a_lamp(self):
             """Glass has a material of its own, what shines can be switched off, and the light comes with the prefab."""

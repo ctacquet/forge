@@ -132,6 +132,8 @@ def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reac
     """glow: 0 to 1, how much it shines beside the brightest part of the model; moss, dust: 0 to 1, what settled on what faces the sky.
     seen: the views that paint the look "picture" (views.py). width: how far wear reaches from an edge, in metres (it follows the size of the model); reach: how far a recess is shaded."""
     own, under, tone_change, rough, relief, depth = LOOKS[look]
+    if photo and look == "bark":
+        depth *= .4                # a photograph of bark has its shadows already: as deep as the painted one, its cracks were black holes in the sun
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     t = m.node_tree

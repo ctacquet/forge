@@ -8,7 +8,7 @@ SIZE = (.48, 1.66, 1.07)
 TRIS = 9000
 SURFACE = "wood"
 DENSITY = 420
-VARIANTS = {"fence": dict(piece="fence", SIZE=(.21, 2.72, 1.20), TRIS=1500)}
+VARIANTS = {"fence": dict(piece="fence", SIZE=(.21, 2.72, 1.20), TRIS=1500), "loose": dict(piece="loose", SIZE=None, TRIS=1200)}
 
 
 def tone(f, colour, much=.14):
@@ -38,10 +38,10 @@ def stack(f):
         y = -.68 + (row % 2) * .035
         while y < .70:
             big, turn = r.uniform(.082, .100), r.uniform(0, 360)
-            s, bark = split(f, big, r.uniform(.37, .44), (r.uniform(-.02, .02), y, z), turn, r.choice((88, 111, 176)))
-            f.part(s, "wood", tone(f, r.choice((WOOD, WOOD, HEART, "96805f"))), photo="wood", wear=.5, dirt=.5, moss=.15, name="log")
+            s, bark = split(f, big, r.uniform(.37, .44), (r.uniform(-.035, .035), y, z + r.uniform(-.008, .008)), turn, r.choice((88, 111, 176)))
+            f.part(s, "wood", tone(f, r.choice((WOOD, WOOD, HEART, "96805f", "857560")), .22), photo="wood", wear=.5, dirt=.5, moss=.15, name="log")
             f.part(bark, "wood", tone(f, BARK, .25), photo="wood", wear=.2, dirt=.8, name="bark", on="log")
-            y += .097
+            y += r.uniform(.088, .106)
         z += .093
         row += 1
     f.hull(f.box(.42, 1.66, 1.0))
@@ -61,5 +61,23 @@ def fence(f):
     f.hull(f.box(.16, 2.5, 1.1))
 
 
+def loose(f):
+    """What was split a moment ago and not stacked yet: thrown down round the block, which stands in the middle (not made here)."""
+    r, block, logs = f.random, f.cyl(.30, .45, segs=16, name="block"), []
+    for i in range(11):
+        a = 2.4 * i + r.uniform(-.4, .4)
+        s, bark = split(f, r.uniform(.082, .100), r.uniform(.36, .42), (0, 0, 0), r.uniform(0, 360), r.choice((88, 111, 176)))
+        way = math.degrees(a) + r.uniform(30, 150)
+        for piece in (s, bark):
+            piece.rot(0, 0, way).move(math.cos(a) * (.52 + .03 * i), math.sin(a) * (.52 + .03 * i), .25 + .16 * i)
+        s.throw(carries=bark)
+        logs.append((s, bark))
+    f.drop([s for s, _ in logs], on=block, friction=.9, bounce=.1, density=650)
+    for s, bark in logs:
+        f.part(s, "wood", tone(f, r.choice((WOOD, HEART)), .2), photo="wood", wear=.5, dirt=.5, name="log")
+        f.part(bark, "wood", tone(f, BARK, .25), photo="wood", wear=.2, dirt=.8, name="bark", on="log")
+        f.hull(s.copy())
+
+
 def make(f, piece="stack"):
-    (stack if piece == "stack" else fence)(f)
+    dict(stack=stack, fence=fence, loose=loose)[piece](f)

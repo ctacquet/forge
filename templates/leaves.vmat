@@ -19,6 +19,7 @@
 	"g_flAlphaDistanceEnd"		"7000"
 	"g_flGrazingFadeStart"		"0.080"
 	"g_flGrazingFadeEnd"		"0.030"
+	"g_flTransmissionScale"		"3.500"
 	"g_flWrapAmount"		"0.500"
 	"g_flWrapStrength"		"0.300"
 	"g_flMinRoughness"		"0.600"

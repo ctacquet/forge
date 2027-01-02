@@ -4,6 +4,7 @@
 	"shader"		"shaders/foliage.shader"
 	"F_FOLIAGE_ANIMATION"		"1"
 	"TextureColor"		"${folder}/${key}_color.png"
+	"TextureTranslucency"		"[1.000 1.000 1.000 1.000]"
 	"TextureNormal"		"${folder}/${key}_normal.png"
 	"TextureRoughness"		"${folder}/${key}_rough.png"
 	"TextureMetalness"		"[0.000 0.000 0.000 1.000]"

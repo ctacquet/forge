@@ -125,7 +125,7 @@ def roofing(f, low, high):
             loose = 2.5 if r.random() < .10 else 1           # split by hand and nailed by hand: some slipped, some curled
             s = f.box(long, wide - .006, r.uniform(.013, .024), at=(-long / 2, 0, 0), name="shingle").rot(r.uniform(-.6, .6) * loose, -4.9 - r.uniform(0, .5) * loose, r.uniform(-.8, .8) * loose)
             s.move(end + r.uniform(-.045, .020) * (loose if i else 1), y + wide / 2, .0555 + r.uniform(0, .005))
-            f.part(laid(f, s), "wood", tone(f, SHAKE, .34), photo="wood", wear=.4, dirt=.7, moss=.45, name="shingle")
+            f.part(laid(f, s), "wood", tone(f, SHAKE, .17), photo="wood", wear=.4, dirt=.7, moss=.45, name="shingle")
             y += wide
         i += 1
     f.part(laid(f, f.box(.24, high - low, .024, at=(.120, (low + high) / 2, .043), name="ridge").bevel(.004, 1)), "wood", tone(f, DARK), photo="wood", wear=.6, moss=.6, name="ridge", on="shingle")
