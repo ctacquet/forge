@@ -28,6 +28,8 @@ VARIANTS = {
     "post": dict(piece="post", SIZE=(.196, .196, 2.64), TRIS=300),
     "floor": dict(piece="floor", SIZE=(2.44, 2.44, 0.10), TRIS=1500),
     "slope": dict(piece="slope", SIZE=(3.13, 2.44, 2.01), TRIS=5000, HANGS=True, SEED=4),
+    "slope_b": dict(piece="slope", SIZE=(3.13, 2.44, 2.01), TRIS=5000, HANGS=True, SEED=13),      # other shingles: taken in turn too
+    "slope_c": dict(piece="slope", SIZE=(3.13, 2.44, 2.01), TRIS=5000, HANGS=True, SEED=14),
     "gable_l": dict(piece="gable", SIZE=(0.14, 2.44, 1.66), way=1, TRIS=1500, HANGS=True, SEED=5),
     "gable_r": dict(piece="gable", SIZE=(0.14, 2.44, 1.66), way=-1, TRIS=1500, HANGS=True, SEED=6),
     "verge_l": dict(piece="verge", SIZE=(3.14, 0.41, 2.04), way=1, TRIS=1500, HANGS=True, SEED=7),

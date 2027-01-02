@@ -38,6 +38,6 @@ It turns the outside of each wall away from the floor, and adds the roof, its ri
 s.build("log_cabin", ["+-+D+W+", "|. . .|", "+     +", "W. . .|", "+-+W+-+"], x=-2, y=9, turn=-84)
 ```
 
-- `slope`: one square, from the ridge (towards -x) to the eave, past the wall at +x. `gable_l`, `gable_r`: half of the wall under each end of it. `verge_l`, `verge_r`: what goes past the gable, with its board. `corner`: an outer corner whose logs stick out towards +x and +y.
+- `slope`: one square, from the ridge (towards -x) to the eave, past the wall at +x. `slope_b`, `slope_c`: the same with another `SEED`, taken in turn. `gable_l`, `gable_r`: half of the wall under each end of it. `verge_l`, `verge_r`: what goes past the gable, with its board. `corner`: an outer corner whose logs stick out towards +x and +y.
 - Seen from twenty metres, only the outline is left: a roof that goes well past the walls (40 to 60 cm), a chimney higher than the ridge, ends of beams. Look at it from there before working on the boards.
 - A house nobody lives in looks like a test. Put inside what one person uses in a day, and outside what they left: wood against the wall, a bench by the door, a worn path to the step (`paths` of the ground).

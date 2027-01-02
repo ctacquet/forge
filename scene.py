@@ -476,7 +476,7 @@ class Scene:
 
     def build(self, kit, plan, x=0.0, y=0.0, turn=0.0, name=None):
         """A building from the pieces of one recipe (recipes/cabin.py), drawn from above, the front (+x) at the top: a list of lines, one letter for each corner,
-        each side and each square: ["+-+W+", "|. .|", "+-+D+"] is two squares side by side. Variants `wall_b`, `wall_c` take turns with the wall.
+        each side and each square: ["+-+W+", "|. .|", "+-+D+"] is two squares side by side. Variants `wall_b`, `wall_c` take turns with the wall, `slope_b` with the slope.
         "+" a post; "-" or "|" a wall, "W" a window, "D" a door; "." a floor under a roof, "," a floor in the open; a space: nothing."""
         module = self.project.recipe(kit)[1]
         grid, pieces = getattr(module, "GRID", None), set(getattr(module, "VARIANTS", {}))
@@ -536,13 +536,14 @@ class Scene:
             raise SceneError(f"the ground is not level under {name or kit}: ground(flat=[({x:g}, {y:g}, {math.hypot(len(rows), wide) * grid / 4 + 1:.0f})])")
         self.cleared += [(p, q, turn, grid + 2 * LEAN, grid + 2 * LEAN) for p, q in squares]
         first, base = len(self.objects), max(lows)
-        walls = itertools.cycle([kit] + [f"{kit}_{p}" for p in sorted(pieces) if re.fullmatch("wall_[a-z]", p)])      # a kit may have several, which take turns
+        several = lambda what, one: itertools.cycle([one] + [f"{kit}_{p}" for p in sorted(pieces) if re.fullmatch(f"{what}_[a-z]", p)])      # a kit may have several, which take turns
+        turns = {"wall": several("wall", kit), "slope": several("slope", f"{kit}_slope")}
         for piece, a, b, more in todo:
             if piece != "wall" and piece not in pieces:
                 if piece in ("window", "door"):
                     raise SceneError(f"{kit} has no {piece}: {', '.join(sorted(pieces))}")
                 continue
-            made = self.put(next(walls) if piece == "wall" else f"{kit}_{piece}", x + a * c - b * s, y + a * s + b * c)
+            made = self.put(next(turns[piece]) if piece in turns else f"{kit}_{piece}", x + a * c - b * s, y + a * s + b * c)
             made.update(Position=said((a * INCH, b * INCH, 0)), Rotation=said(spin(more)))
         inside = self.objects[first:]
         del self.objects[first:]
