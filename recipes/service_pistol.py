@@ -1,4 +1,4 @@
-"""Service pistol in worn blued steel with walnut grips: fires, aims and reloads in both hands."""
+"""Service pistol, a bare steel slide on a blued frame, with walnut grips: fires, aims and reloads in both hands."""
 SIZE = (.2165, .0385, .1455)
 TRIS = 9000
 SURFACE = "metal"
@@ -10,8 +10,9 @@ WEB = (-.0395, 0, .0985)     # where the hollow of the hand is
 SLIDE = .1095                # the foot of the slide
 
 
-def make(f, metal="35383d", wood="5b3620"):
+def make(f, metal="35383d", wood="5b3620", slide="85878a"):
     steel = dict(look="gunmetal", colour=metal, wear=.85, dirt=.25)
+    bare = dict(look="steel", colour=slide, wear=.7, dirt=.45)             # two tones: an all black one is a hole in the picture
     bright = dict(look="steel", colour="8d8f92", wear=.5, dirt=.3)
     grip = dict(look="wood", colour=wood, wear=.45, dirt=.4)
     f.bone("slide", (0, 0, SLIDE), apart=True)
@@ -46,7 +47,7 @@ def make(f, metal="35383d", wood="5b3620"):
     # the slide: a rounded top, a window on the right, grooves for the fingers
     end, tip = -.0480, .1600
     section = f.poly2d((-.0118, 0), (.0118, 0), (.0118, .0170), (.0085, .0235), (.0045, .0258), (-.0045, .0258), (-.0085, .0235), (-.0118, .0170)).fillet(.0016)
-    slide = f.outline(section, tip - end, at=((tip + end) / 2, 0, SLIDE + .0004), plane="yz", name="slide").bevel(.0011, 1)
+    top = f.outline(section, tip - end, at=((tip + end) / 2, 0, SLIDE + .0004), plane="yz", name="slide").bevel(.0011, 1)
     cuts = [f.box(.0420, .0120, .0110, at=(.0560, -.0098, SLIDE + .0125)), f.box(.0420, .0200, .0060, at=(.0560, -.0058, SLIDE + .0190)),
             f.cyl(.0083, .03, at=(tip - .02, 0, SLIDE + .0125), axis="x", segs=28), f.cyl(.0060, .024, at=(tip - .020, 0, SLIDE + .0035), axis="x", segs=20),
             f.box(.0130, .0080, .0150, at=(end + .003, 0, SLIDE - .002))]
@@ -54,8 +55,8 @@ def make(f, metal="35383d", wood="5b3620"):
     cuts += [f.box(.0014, .0030, .0120, at=(.1180 + i * .0032, y * .0124, SLIDE + .0025), rot=(0, 8, 0)) for i in range(6) for y in (-1, 1)]
     cuts += [f.box(.2, .0012, .0011, at=(.056, y * .0121, SLIDE + .0163)) for y in (-1, 1)]                    # a line along each flank, and five on top, so that it does not shine in the eye
     cuts += [f.box(.1560, .0009, .0016, at=(.0570, -.0032 + i * .0016, SLIDE + .0252)) for i in range(5)]
-    f.part(slide.cut(cuts), bone="slide", name="slide", **steel)
-    f.mark("FORGE ARMS  .45 CAL", (.0560, .0120, SLIDE + .0098), "left", height=.0042, colour="9a9c9e", wear=.25, stencil=False, on="slide")
+    f.part(top.cut(cuts), bone="slide", name="slide", **bare)
+    f.mark("FORGE ARMS  .45 CAL", (.0560, .0120, SLIDE + .0098), "left", height=.0042, colour="2b2c2e", wear=.25, stencil=False, on="slide")
     f.mark("N 20417", (.0980, -.0115, .0995), "right", height=.0032, colour="9a9c9e", wear=.25, stencil=False, on="frame")
     barrel = f.cyl(.0074, .1900, at=(tip - .1870, 0, SLIDE + .0125), axis="x", segs=28, name="barrel").bevel(.0008, 1)
     barrel.cut(f.cyl(.0047, .06, at=(tip - .05, 0, SLIDE + .0125), axis="x", segs=20))

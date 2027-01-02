@@ -397,9 +397,10 @@ class Creature:
             seconds = WAVE * max(r for _, r in self.wheels) / speed
         else:
             seconds = 1.6
-        lift = lift if lift is not None else tall * ((.16 if quick else .09) if two else .16)
-        lean = lean if lean is not None else (11 if quick else 2) * (1 if two or not n else .5) * (3 if not n and not self.wheels else 1)
-        swing = swing if swing is not None else (34 if quick else 20) * soft ** .5
+        onward = max(0, math.cos(math.radians(way))) ** 4 if two and quick else 0      # straight ahead one leans and throws the knees and the arms; to the side they would knock
+        lift = lift if lift is not None else tall * ((.16 + .05 * onward if quick else .09) if two else .16)
+        lean = lean if lean is not None else (11 + 5 * heavy * onward if quick else 2) * (1 if two or not n else .5) * (3 if not n and not self.wheels else 1)
+        swing = swing if swing is not None else (34 + 4 * onward if quick else 20) * (soft ** .5 + (1 - soft ** .5) * onward)
         ahead, left = math.cos(math.radians(way)), math.sin(math.radians(way))
         # two legs that go sideways would knock each other: the hips turn that way, the feet a little more, and each keeps to its own track beside the other's
         turn = (58 if quick else 40) * left if two else 0        # a run to the side is a run turned that way: with the hips ahead it would be the splits
@@ -429,7 +430,7 @@ class Creature:
             if leg.held:
                 air = 1 - down
                 if two:
-                    off, high, on = (34, 52, 0) if quick else (22, 34, -14)
+                    off, high, on = (34 + 2 * onward, 52 + 20 * onward, 0) if quick else (22, 34, -14)
                     tilt = keyed(t, (0, on), (down * .16, 0), (down * .58, 0), (down, off), (down + .28 * air, high), (down + .82 * air, on), (1, on))
                 else:
                     tilt = keyed(t, (0, 0), (down, 0), (down + .35 * air, 45), (1, 0))
@@ -466,7 +467,7 @@ class Creature:
                 # the elbow comes after the shoulder, and the hand after the elbow: an arm that turns in one piece is a plank
                 drag = after * DRAG * soft
                 hand = -.35 * soft * a.swing * swing * math.sin(w - drag) * a.hand * (1 if two else .25) * along * after
-                arms[a.key] = ("swing", (a.hand * a.swing * ((12 + 10 * heavy * quick) * abs(left) + 12 * quick) * two, s * along - (10 if quick and two else 0) * a.swing, 0), (1 + a.swing * (bend - 1) - .12 * a.swing * math.cos(w - drag) * a.hand * bend, hand))
+                arms[a.key] = ("swing", (a.hand * a.swing * ((12 + 15 * heavy * quick) * abs(left) + 12 * quick) * two, s * along - (10 if quick and two else 0) * a.swing, 0), (1 + a.swing * (bend - 1) - .12 * a.swing * math.cos(w - drag) * a.hand * bend, hand))
             return self.stand({**body, **self.waves(t, 1.0, 12 if quick else 0)}, {g.key: foot(g, (t - lands[g.key]) % 1) for g in self.legs}, arms)
 
         def missing(low):

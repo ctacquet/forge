@@ -5,7 +5,7 @@ WOOD = "b3916a"
 BARK = "5b4b3d"
 HEART = "c9a878"
 SIZE = (.48, 1.66, 1.07)
-TRIS = 9000
+TRIS = 10500
 SURFACE = "wood"
 DENSITY = 420
 VARIANTS = {"fence": dict(piece="fence", SIZE=(.21, 2.72, 1.20), TRIS=1500), "loose": dict(piece="loose", SIZE=None, TRIS=1200)}
@@ -18,12 +18,18 @@ def tone(f, colour, much=.14):
 
 def split(f, r, long, at, turn, half):
     """A log split in quarters or in two: round on its bark side, flat where the axe went."""
-    way = math.radians(half)
-    round_ = lambda r, way: [(r * math.cos(-way / 2 + way * i / 5), r * math.sin(-way / 2 + way * i / 5)) for i in range(6)]
-    arc = round_(r, way)
-    skew, rind = f.random.uniform(-2.5, 2.5), round_(r + .006, way * .97) + round_(r - .004, way * .95)[::-1]           # a little less than the split face, or the two would flicker
-    place = lambda outline, deep, name: f.outline(outline, deep, plane="yz", name=name).move(0, -r * .5, 0).rot(turn, 0, skew).move(at[0], at[1], at[2])
-    return place([(0, 0), *arc], long, "log"), place(rind, long - .011, "bark")
+    r_, way = f.random.uniform, math.radians(half)
+    steps = 12 if half == 360 else 5
+    ring = [r * r_(.93, 1.05) for _ in range(steps + 1)]                        # no trunk is a circle
+    ring[-1] = ring[0] if half == 360 else ring[-1]
+    round_ = lambda more, way: [((q + more) * math.cos(-way / 2 + way * i / steps), (q + more) * math.sin(-way / 2 + way * i / steps)) for i, q in enumerate(ring)]
+    arc = round_(0, way)
+    skew, rind = r_(-2.5, 2.5), round_(.006, way * .97) + round_(-.004, way * .95)[::-1]           # a little less than the split face, or the two would flicker
+    place = lambda outline, deep, name: f.outline(outline, deep, plane="yz", name=name).move(0, -r * .5 * (half < 360), 0).rot(turn, 0, skew).move(at[0], at[1], at[2])
+    if half == 360:
+        return place(arc[:-1], long, "log"), place(rind, long - .011, "bark")
+    heart = (r * r_(-.05, .22), r * r_(-.12, .12)) if half < 170 else (r * r_(-.05, .03), 0)           # the axe seldom goes through the middle
+    return place([heart, *arc], long, "log"), place(rind, long - .011, "bark")
 
 
 def stack(f):
@@ -33,17 +39,21 @@ def stack(f):
     for y in (-.80, .80):
         for x in (-.12, .12):
             f.part(f.cyl(.030, 1.07, at=(x, y, 0), r2=.024, segs=9, name="stake"), "wood", BARK, photo="wood", wear=.6, dirt=.6, name="stake", on="ground")
-    row, z = 0, .125
-    while z < .93:
-        y = -.68 + (row % 2) * .035
-        while y < .70:
-            big, turn = r.uniform(.082, .100), r.uniform(0, 360)
-            s, bark = split(f, big, r.uniform(.37, .44), (r.uniform(-.035, .035), y, z + r.uniform(-.008, .008)), turn, r.choice((88, 111, 176)))
-            f.part(s, "wood", tone(f, r.choice((WOOD, WOOD, HEART, "96805f", "857560")), .22), photo="wood", wear=.5, dirt=.5, moss=.15, name="log")
-            f.part(bark, "wood", tone(f, BARK, .25), photo="wood", wear=.2, dirt=.8, name="bark", on="log")
-            y += r.uniform(.088, .106)
-        z += .093
-        row += 1
+    # thrown in between boards that are taken away afterwards: no two lie alike, and the top is what the fall made of it
+    logs = []
+    for i in range(150):
+        big, half = r.choice((.052, .062, .074, .086, .098, .112)) * r.uniform(.94, 1.06), r.choice((70, 88, 88, 111, 140, 176, 360))
+        big *= .62 if half == 360 else 1                                       # the thin ones are not split
+        at = (r.uniform(-.02, .02), -.60 + .24 * (i % 6) + r.uniform(-.004, .004), .30 + .235 * (i // 6))
+        s, bark = split(f, big, r.uniform(.35, .43), at, r.uniform(0, 360), half)
+        s.throw(carries=bark)
+        logs.append((s, bark))
+    boards = [f.box(.04, 1.7, 5, at=(x, 0, 0)) for x in (-.262, .262)] + [f.box(.6, .04, 5, at=(0, y, 0)) for y in (-.79, .79)]
+    f.drop([s for s, _ in logs], on=boards + [f.box(.40, .09, .08, at=(0, y, 0)) for y in (-.45, .45)], friction=.55, bounce=.02, density=650)
+    for s, bark in logs:
+        aged = r.choice((WOOD, WOOD, HEART, "96805f", "857560", "7b7064"))      # some were split last year
+        f.part(s, "wood", tone(f, aged, .22), photo="wood", wear=.5, dirt=.5, moss=.15, name="log")
+        f.part(bark, "wood", tone(f, BARK, .25), photo="wood", wear=.2, dirt=.8, name="bark", on="log")
     f.hull(f.box(.42, 1.66, 1.0))
 
 
