@@ -400,7 +400,7 @@ class Solid:
             else:
                 raise RecipeError(f"{self.name} {'-' if op == 'DIFFERENCE' else '+'} {other.name}: the result leaks ({leaks} open edges). "
                                   "Move one of them by a millimetre: they share a face or only touch along an edge")
-            if op == "DIFFERENCE" and abs(before - volume(me)) < 1e-10:
+            if op == "DIFFERENCE" and abs(before - volume(me)) < 1e-10 and corners(me) == corners(self.me):      # a pin hole weighs as little as a miss, but it has corners
                 raise RecipeError(f"{self.name}: the cut by {other.name} removes nothing, it misses")
             self.me = me
         return self
@@ -430,6 +430,11 @@ def volume(me):
     v = bm.calc_volume()
     bm.free()
     return v
+
+
+def corners(me):
+    """Where they are, to a hundredth of a millimetre."""
+    return {tuple(round(x, 5) for x in v.co) for v in me.vertices}
 
 
 def link(me, name):

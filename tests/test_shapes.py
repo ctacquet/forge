@@ -252,6 +252,14 @@ def run():
                 with self.assertRaisesRegex(K.RecipeError, "cut by lost removes nothing"):
                     f.box(4, 1, .1).cut(holes, f.box(.2, .2, .1, at=miss, name="lost").move(0, .1 if miss[1] == .5 else 0))
 
+        def test_a_fine_cut_is_not_a_miss(self):
+            f = self.f
+            slot = f.cyl(.002, .001).cut(f.box(.0012, .0002, .001, at=(0, 0, .00075)))              # of a small screw: .06 cubic millimetre
+            self.assertAlmostEqual(f.cyl(.002, .001).volume() - slot.volume(), 6e-11, delta=5e-12)
+            self.assertEqual(slot.leaks(), 0)
+            with self.assertRaisesRegex(K.RecipeError, "removes nothing"):
+                f.box(.03, .02, .01).cut(f.cyl(.0003, .001, at=(0, 0, .02)))
+
         def test_cuts_over_one_another(self):
             f = self.f
             self.closed(f.box(1, 1, 1).cut([f.box(.4, 2, .2, at=(x, 0, .9)) for x in (-.2, 0, .2)]), 1 - .8 * .1, 1e-4)
