@@ -238,6 +238,15 @@ class Movements(unittest.TestCase):
         hand = placed(c, c.rig.clips["air"], 0, "arm_3_l", c.arms[0].sole)
         self.assertGreater(hand[1], c.arms[0].sole[1])
 
+    def test_it_bends_where_it_comes_down(self):
+        for make in (biped, crawler):
+            c = make()
+            c.land()
+            low = lambda t: c.rig.world(c.rig.clips["land"], t)[0][c.rig.index("body")][2]
+            feet = [placed(c, c.rig.clips["land"], t, g.bones[-1], g.sole) for t in (0, .2, .5, 1) for g in c.legs]
+            self.assertLess(low(.2), low(1) - .10 * c.tall)
+            self.assertLess(max(abs(a - b) for p, g in zip(feet, c.legs * 4) for a, b in zip(p, g.sole)), .01)
+
     def test_a_joint_that_flips_is_said(self):
         r = rig.Rig()
         r.bone("arm", (0, 0, 1))
@@ -317,7 +326,7 @@ class Files(unittest.TestCase):
         c = make()
         c.idle()
         c.walk(.8)
-        c.jump() if c.legs else None
+        (c.jump(), c.land()) if c.legs else None
         c.attack()
         c.play()
         return c

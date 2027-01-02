@@ -80,13 +80,24 @@ class Graph:
                          TransitionName=name, Duration=seconds, TimeMatch="None", TimeOffset=0, BlendWeightEasing="Linear", RootMotionBlend="Blend",
                          ClampDurationToSource=False, CanBeForced=kind == "TransitionNode", BoneMaskBlendInTimePercentage=.33)
 
-    def when(self, was, then, parameter, value=True, seconds=.15):
-        """Goes from a state to another when a yes-or-no parameter has that value."""
-        asked = self.node("BoolParameterNode", ParameterIdentifier=parameter["Identifier"], ParameterName=parameter["Name"])
-        nodes, condition = [asked], self.out(asked, "Value")
-        if not value:
-            nodes.append(self.node("NotNode", 170, 0, Value=condition))
-            condition = self.out(nodes[-1])
+    def when(self, was, then, parameter, value=True, seconds=.15, pace=None):
+        """Goes from a state to another when a yes-or-no parameter has that value. pace: (a number, "LessThan" or "GreaterThan", what), asked too; parameter None: it alone."""
+        nodes, asked = [], []
+        if parameter:
+            nodes.append(self.node("BoolParameterNode", ParameterIdentifier=parameter["Identifier"], ParameterName=parameter["Name"]))
+            asked.append(self.out(nodes[-1], "Value"))
+            if not value:
+                nodes.append(self.node("NotNode", 170, 0, Value=asked[0]))
+                asked = [self.out(nodes[-1])]
+        if pace:
+            number, than, what = pace
+            nodes += [self.number(number, 140), self.node("FloatComparisonNode", 0, 140, Value=NONE, Comparand=NONE, Comparison=than, ComparisonValue=what, Epsilon=0)]
+            nodes[-1]["Value"] = self.out(nodes[-2], "Value")
+            asked.append(self.out(nodes[-1]))
+        if len(asked) > 1:
+            nodes.append(self.node("AndNode", 170, 70, Conditions=[{"Input": a} for a in asked]))
+            asked = [self.out(nodes[-1])]
+        condition = asked[0]
         return {"From": was, "To": then, "Graph": {"Version": 1, "nodes": [*nodes, self.leads("TransitionNode", f"{was} to {then}", condition=condition, seconds=seconds)]}}
 
     def mixes(self, parameter, rest, other, loop=False):
@@ -169,8 +180,11 @@ def paces(ways, step=1.45):
     return out
 
 
+SLOW = 30                # inches per second: under this, a creature that comes down stands where it lands
+
+
 def roaming(g, said, clips):
-    """The graph of creature.py. said: goes, [(clip, (metres per second ahead, to the left))], the first one standing; air: a clip or None; acts:
+    """The graph of creature.py. said: goes, [(clip, (metres per second ahead, to the left))], the first one standing; air, land: a clip or None; acts:
     [(parameter, clip, the bones it takes or None for the whole body)]; deaths: [(parameter, clip)]; look: the bones that turn to where it looks."""
     still, *ways = said["goes"]
     lines = {}                                               # by direction: clips of the same one take over from each other as it speeds up
@@ -195,8 +209,16 @@ def roaming(g, said, clips):
     if said["air"]:
         ground = g.boolean("b_grounded", yes=True)
         states.append(g.state("Air", g.plays(clips[said["air"]][0], True), 340, -140))
-        leads += [g.when("Move", "Air", ground, False, .12), g.when("Air", "Move", ground, True, .15)]
+        leads.append(g.when("Move", "Air", ground, False, .12))
         others.append("Air")
+        if said.get("land"):                                 # bends where it comes down; not when it goes on running: its feet would slide
+            pace = next((p for p in g.parameters if p["Name"] == "move_groundspeed"), None) or g.boolean("move_groundspeed", "Float", most=1000)
+            states.append(g.state("Land", g.plays(clips[said["land"]][0]), 170, -280))
+            leads += [g.when("Air", "Land", ground, True, .06, (pace, "LessThan", SLOW)), g.when("Air", "Move", ground, True, .15, (pace, "GreaterThan", SLOW)),
+                      g.when("Land", "Move", None, seconds=.15, pace=(pace, "GreaterThan", SLOW)), g.when("Land", "Air", ground, False, .1), g.ends("Land", "Move", .15)]
+            others.append("Land")
+        else:
+            leads.append(g.when("Air", "Move", ground, True, .15))
     for i, (title, clip, asked) in enumerate(wholes):
         states.append(g.state(title, g.plays(clips[clip][0]), 340, 140 * i))
         leads += [g.when("Move", title, asked, seconds=.1), g.ends(title, "Move")]

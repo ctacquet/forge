@@ -507,6 +507,17 @@ class Creature:
             return self.stand({"body": (0, 4, 0), **self.has(chest=(0, 5, 0), head=(0, 4, 0)), **self.waves(t, 1.6)}, feet, arms)
         self.add(name, .8, pose, True)
 
+    def land(self, name="land", seconds=.55):
+        """What it does when it comes down and stays there: its weight goes into its legs, its arms come down after, and it stands up again."""
+        tall = self.tall
+
+        def pose(t):
+            down = keyed(t, (0, .25), (.20, 1), (.32, .92), (.80, -.05), (1, 0))
+            late = keyed(t, (0, -.3), (.14, -.3), (.36, 1), (.86, -.08), (1, 0))
+            arms = {a.key: ("swing", (10 * max(0, down) * a.swing * a.hand, -22 * a.swing * late, 0), 1 + .25 * a.swing * max(0, late)) for a in self.arms}
+            return self.stand({"body": ((0, 9 * down, 0), (-.03 * tall * down, 0, -.15 * tall * down)), **self.has(chest=(0, 11 * late, 0), head=(0, -10 * down + 6 * late, 0))}, {}, arms)
+        self.add(name, seconds, pose)
+
     def act(self, name, seconds, keys, whole=None, hit=None, late=1.0):
         """A movement of its own, played once by `b_name`. keys: [(second, {what: value})], and what a key does not say is at rest there:
         a bone: degrees about (x, y, z), or (degrees, metres); an arm, arm_r: the place of its wrist, in metres, on the model at rest: it moves along with
@@ -713,7 +724,7 @@ class Creature:
         if "idle" not in self.goes or len(self.goes) < 2:
             raise rig.RigError("a creature plays idle and at least one way of going: walk, run or gait")
         head = [b for b in ("head", "neck", "chest") if b in self.rig.names][:2]
-        self.rig.graph = ("creature", dict(goes=[(n, v) for n, v in self.goes.items()], air="air" if "air" in self.said else None, acts=self.acts,
+        self.rig.graph = ("creature", dict(goes=[(n, v) for n, v in self.goes.items()], air="air" if "air" in self.said else None, land="land" if "land" in self.said else None, acts=self.acts,
                                            deaths=[(p, n) for p, n in (("b_dead", "death"), ("b_dead_run", "death_run")) if n in self.said], look=head if "head" in head else []))
         speeds = sorted(math.hypot(*v) for v in self.goes.values())
         self.rig.graph[1].update(size=self.size(), speeds=(self.speed("walk", speeds[1]), self.speed("run", speeds[-1])))
@@ -735,6 +746,7 @@ class Creature:
         self.run(run, ways)
         if self.legs:
             self.jump()
+            self.land()
         if "attack" not in self.said:
             self.attack()
         if "hurt" not in self.said:
