@@ -112,12 +112,14 @@ def make(f, colour="b5832a", rust=.45, wear=.85):
     c.part(sole.cut([f.box(.014, .3, .016, at=(x, .175, -.008)) for x in (-.07, -.01, .05, .11)]).bevel(.003, 1), **rubber, bone="leg_3", name="sole", on=("foot", "ground"))
 
     # pistons: a lug, the tube on one bone, the rod on the other
+    c.part(f.box(.070, .026, .030, at=(-.083, .175, .225), name="bracket").bevel(.003, 1), **dark, bone="leg_2", name="calf bracket", on="shin")
+    c.part(f.box(.050, .020, .024, at=(.028, .355, 1.333), name="bracket").bevel(.003, 1), **dark, bone="arm_1", name="lift bracket", on="upper arm")
     for name, r, low, high in (("calf", .023, (-.115, .175, .24), (-.060, .165, .72)), ("lift", .015, (.020, .405, 1.085), (.052, .355, 1.345))):
         d = [b - a for a, b in zip(low, high)]
         at = lambda k: tuple(a + v * k for a, v in zip(low, d))
         c.part(f.tube([at(0), at(.62)], r, 14, name=name).bevel(.002, 1), **steel, bone=f"{name}_a", name=name)
-        for k, of, on in ((0, name[0] and ("leg_2" if name == "calf" else "arm_2"), "shin" if name == "calf" else "forearm"), (1, "leg_1" if name == "calf" else "arm_1", "thigh" if name == "calf" else "upper arm")):
-            c.part(f.cyl(r * 1.05, r * 2.6, at=(at(k)[0], at(k)[1] - r * 1.3, at(k)[2]), axis="y", segs=14, name="lug"), **dark, bone=of, name="lug")
+        for k, of, on in ((0, "leg_2" if name == "calf" else "arm_2", "calf bracket" if name == "calf" else "forearm"), (1, "leg_1" if name == "calf" else "arm_1", "thigh" if name == "calf" else "lift bracket")):
+            c.part(f.cyl(r * 1.05, r * 2.6, at=(at(k)[0], at(k)[1] - r * 1.3, at(k)[2]), axis="y", segs=14, name="lug"), **dark, bone=of, name="lug", on=on)
         c.part(f.tube([at(.40), at(1)], r * .52, 12, name=f"{name} rod"), look="steel", colour="b8bbbd", wear=.2, dirt=.2, rust=0, bone=f"{name}_b", name=f"{name} rod", on=name)
 
     # what shots hit
