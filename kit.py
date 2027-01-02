@@ -1240,7 +1240,7 @@ class Kit:
             raise RecipeError("one plant per model: strew several models with the scatter of a scene")
         trunk = trunk or (.022 * height + .01 if kind != "bush" else .018 + .008 * height)
         size = size or (min(.75, .10 + .065 * height) if kind != "bush" else min(.42, .10 + .16 * height))
-        count = count or max(60, min(1900, round({"bush": 2.2, "tree": 2.5, "fir": 4.6}[kind] * math.pi * width * height / size ** 2)))
+        count = count or max(60, min(2500, round({"bush": 3.0, "tree": 3.4, "fir": 4.6}[kind] * math.pi * width * height / size ** 2)))
         made, cards = plant.fitted(kind, height, width, trunk, dict(kind=leaf, size=size, count=count, droop=droop if droop is not None else .10 if kind == "fir" else .22), seed)
         points, faces, uv, around, tints = plant.wood(made)
         off = np.array(at, float)
@@ -1250,7 +1250,7 @@ class Kit:
         s.me.attributes.new("wind", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", tints.astype(np.float32).ravel())
         s.me.uv_layers.new(name=photo_module.OWN).data.foreach_set("uv", around.astype(np.float32).ravel())
         s.me.attributes.new("strip", "FLOAT_VECTOR", "CORNER").data.foreach_set("vector", np.c_[uv, uv[:, 0] * 0].astype(np.float32).ravel())
-        dye = plant.hexed(np.array(plant.lin(bark)) / plant.RINDS[rind])
+        dye = tuple(np.array(plant.lin(bark)) / plant.RINDS[rind])
         self.part(s, "bark", dye, wear=0, dirt=.35, moss=moss, name="wood", on="ground", smooth=60, photo=Path(__file__).parent / "leaves" / f"bark_{rind}.jpg")
         self.parts[-1]["sways"] = True
         for k in ("points", "roots"):
@@ -1405,8 +1405,8 @@ class Kit:
         if file in photo_module.SURFACES:                    # one of ours: dyed so that the colour asked is its mean
             dye = np.array(plant.lin(colour or looks.LOOKS[look][0])) / photo_module.EVEN
             tile, wood = tile or photo_module.SURFACES[file], file == "wood"
-            worn = self._photo(Path(__file__).parent / "surfaces" / f"{file}.jpg", None if wood else tile, look, plant.hexed(dye ** (.55 if look in looks.METALS else 1)), name)
-            return dict(worn, along=tile if wood else None)
+            worn = self._photo(Path(__file__).parent / "surfaces" / f"{file}.jpg", None if wood else tile, look, tuple(dye ** (.55 if look in looks.METALS else 1)), name)
+            return dict(worn, along=tile if wood else None, even=True)
         path = Path(file) if Path(file).is_absolute() else Path(self.folder) / file
         if look in ("glass", "frosted", "scan", "picture"):
             raise RecipeError(f"{name or 'part'}: photo= does not go with the look {look}")

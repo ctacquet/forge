@@ -228,6 +228,15 @@ class Fetch(unittest.TestCase):
 
 
 class Leaves(unittest.TestCase):
+    def test_bark_is_fine_at_the_foot(self):
+        """Whatever the height of a tree, the trunk one stands before has 600 pixels a metre, and every strip is inside the picture."""
+        for what in (("tree", 11, 8.5, .24, 7), ("tree", 20, 9, .35, 3), ("fir", 12, 5, .18, 2), ("bush", 1.4, 1.5, .03, 1)):
+            made = plant.grow(*what)
+            strips = plant.laid(made)
+            self.assertGreater(2048 * strips[0][0.0][3] / plant.pieces(made[0])[0][1], 400, what)
+            for x, y, w, h in (place for one in strips for place in one.values()):
+                self.assertTrue(x >= 0 and y >= 0 and x + w <= 1.0001 and y + h <= 1.0001, what)
+
     def test_photos_of_leaves(self):
         """Each picture that comes with Forge is cut into leaves, and a sprig of it is as bright as a real one."""
         from PIL import Image

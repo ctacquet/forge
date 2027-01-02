@@ -26,6 +26,7 @@ LEAVES = {"oak": ("oak", .115, 46, 1), "elm": ("elm", .10, 54, 1), "beech": ("be
 RINDS = {"oak": .34, "pine": .34, "birch": .62}            # leaves/bark_*.jpg, and how bright each is: the first two photographed (CC0), the last drawn
 NEEDLES = {"fir", "pine"}            # their sprigs lie flat, one after the other
 OLD = {"broad": "beech", "long": "willow", "needle": "fir"}          # what recipes said before the photos
+PIECE = 2.6                          # metres of trunk that share a strip of the texture: in one strip, a tall tree would have its bark stretched
 LEAF = .085                          # how bright a green leaf is, from 0 to 1, in linear light: a photo taken on a light table is three times that
 
 
@@ -139,18 +140,26 @@ def fitted(kind, height, width, trunk, leaves, seed=1):
     return made, cards
 
 
-def laid(branches, shared=16, gap=.004):
-    """Where the bark of each branch lies in the texture: (x, y, wide, high). The trunk and the limbs have a strip each; the twigs share a few."""
-    size = [(2 * math.pi * b["radii"].mean(), np.linalg.norm(np.diff(b["path"], axis=0), axis=1).sum()) for b in branches]
-    own = [i for i, b in enumerate(branches) if b["order"] < 2]
-    twigs = [i for i, b in enumerate(branches) if b["order"] == 2]
+def laid(branches, shared=16, gap=.004, rest=.9):
+    """Where the bark lies in the texture: for each branch, {length it starts at: (x, y, wide, high)}. A trunk is cut every PIECE metres, and its foot, the only part
+    one sees from near, has the most of the picture; the limbs have a strip each; the twigs share a few. rest: how fine all but the foot is, lowered until the foot has the whole height."""
+    parts = [(k, a, b) for k, one in enumerate(branches) for a, b in pieces(one)]
+    size = []
+    for k, a, b in parts:
+        far, one = lengths(branches[k]["path"]), branches[k]
+        fine = 1 if one["order"] == 0 and a == 0 else rest
+        size.append((2 * math.pi * np.interp(np.linspace(a, b, 5), far, one["radii"]).mean() * fine, (b - a) * fine))
+    own = [i for i, (k, *_) in enumerate(parts) if branches[k]["order"] < 2]
+    twigs = [i for i, (k, *_) in enumerate(parts) if branches[k]["order"] == 2]
     own += twigs[:shared]
 
     def columns(scale):
         """The strips stacked in columns, the widest first, or None when they do not fit."""
         out, made = {}, []                                   # a column: [x, how high it is filled, how wide]
         for i in sorted(own, key=lambda i: -size[i][0]):
-            w, h = size[i][0] * scale + gap, min(1.0, size[i][1] * scale + gap)
+            w, h = size[i][0] * scale + gap, size[i][1] * scale + gap
+            if h > 1:
+                return None
             c = next((c for c in made if c[1] + h <= 1.0001), None)
             if c is None:
                 c = [made[-1][0] + made[-1][2] if made else 0.0, 0.0, w]
@@ -160,14 +169,31 @@ def laid(branches, shared=16, gap=.004):
             out[i] = c[0] + gap / 2, c[1] + gap / 2, w - gap, h - gap
             c[1] += h
         return out
-    lo, hi = 0.0, 50.0 / max(s[1] for s in size)
+    lo, hi = 0.0, 1.0 / max(s[1] for s in size)
+    if rest > .4 and not columns(hi * .97):
+        return laid(branches, shared, gap, rest - .1)
     for _ in range(24):
         mid = (lo + hi) / 2
         lo, hi = (mid, hi) if columns(mid) else (lo, mid)
     out = columns(lo)
     for k, i in enumerate(twigs):
         out.setdefault(i, out[twigs[k % shared]])
-    return out
+    strips = [{} for _ in branches]
+    for i, (k, a, _) in enumerate(parts):
+        strips[k][a] = out[i]
+    return strips
+
+
+def lengths(path):
+    """How far along it each of its points is, in metres."""
+    return np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]
+
+
+def pieces(branch):
+    """[(from, to)], in metres along it: a trunk in lengths of PIECE or a little more, the rest whole."""
+    long = lengths(branch["path"])[-1]
+    cuts = np.linspace(0, long, max(1, int(long / PIECE)) + 1) if branch["order"] == 0 else (0.0, long)
+    return list(zip(map(float, cuts), map(float, cuts[1:])))
 
 
 def calm(p):
@@ -175,37 +201,46 @@ def calm(p):
     return min(1.0, math.hypot(p[0], p[1]) / .6)
 
 
-def wood(branches, sides=(14, 6, 3)):
+def wood(branches, sides=(20, 6, 3)):
     """(points, faces, texture place of each corner of each face, place in a picture of bark, wind colours) of tubes round the branches, each closed at both ends."""
     points, faces, uv, rind, wind, base = [], [], [], [], [], 0
     strips = laid(branches)
     for k, b in enumerate(branches):
-        path, n = b["path"], sides[b["order"]]
+        path, n, far = b["path"], sides[b["order"]], lengths(b["path"])
+        if b["order"] == 0:                                          # closer rings at its foot, and one at each cut of its bark
+            new = np.unique(np.r_[far[far > PIECE], np.arange(0, min(PIECE, far[-1]), .16), [c for p in pieces(b) for c in p]].round(6))
+            new = new[np.r_[True, np.diff(new) > 1e-3]]
+            b = dict(b, radii=np.interp(new, far, b["radii"]), swing=np.interp(new, far, b["swing"]), path=np.stack([np.interp(new, far, v) for v in path.T], 1))
+            path, far = b["path"], new
         way = unit(np.gradient(path, axis=0))
         side = np.cross(way[0], UP if abs(way[0][2]) < .9 else (1.0, 0, 0))
-        far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]
         a = np.arange(n) * 2 * np.pi / n
         for i, (p, w) in enumerate(zip(path, way)):
             side = unit(side - w * (side @ w))
             other = np.cross(w, side)
             ring = np.outer(np.cos(a), side) + np.outer(np.sin(a), other)
-            round_ = 1 + (.045 * np.sin(3 * a + .9 * i) + .30 * math.exp(-4.5 * far[i] / max(.3, 9 * b["radii"][0])) * np.cos(5 * a + 1)) * (b["order"] == 0)        # a trunk is no pipe: roots at its foot
+            knobs = .035 * np.sin(2 * a + 1.3 * far[i] + k) + .030 * np.sin(3 * a - 2.1 * far[i]) + .022 * np.sin(5 * a + 3.7 * far[i]) + .016 * np.sin(8 * a - 6.1 * far[i])
+            round_ = 1 + (knobs + .30 * math.exp(-4.5 * far[i] / max(.3, 9 * b["radii"][0])) * np.cos(5 * a + 1)) * (b["order"] == 0)        # a trunk is no pipe: roots at its foot
             points.append(p + ring * (b["radii"][i] * round_)[:, None])
             wind.append(np.tile((0, b["swing"][i] * calm(b["path"][i]), b["beat"]), (n, 1)))
         about = 2 * math.pi * b["radii"][0]
         turns = max(1, round(about / .7))                            # copies of the picture round it: a whole number, so that it joins
         tall = about / turns
+        starts = sorted(strips[k])
         for i in range(len(path) - 1):
+            low = max(s for s in starts if s <= far[i] + 1e-3)
+            (x, y, w, h), high = strips[k][low], next((s for s in starts if s > low), far[-1])
+            s = np.clip((far[i:i + 2] - low) / (high - low), 0, 1)
             for j in range(n):
                 q = (j + 1) % n
                 faces.append((base + i * n + j, base + i * n + q, base + (i + 1) * n + q, base + (i + 1) * n + j))
-                (x, y, w, h), s = strips[k], far / far[-1]
-                uv += [(x + w * u / n, y + h * v) for u, v in ((j, s[i]), (j + 1, s[i]), (j + 1, s[i + 1]), (j, s[i + 1]))]
+                uv += [(x + w * u / n, y + h * v) for u, v in ((j, s[0]), (j + 1, s[0]), (j + 1, s[1]), (j, s[1]))]
                 rind += [(turns * u / n + k * .37, v / tall + k * .61) for u, v in ((j, far[i]), (j + 1, far[i]), (j + 1, far[i + 1]), (j, far[i + 1]))]
         faces += [tuple(range(base + n - 1, base - 1, -1)), tuple(range(base + (len(path) - 1) * n, base + len(path) * n))]
-        for end in (.04, .96):                                       # the two ends borrow a little of the strip
-            uv += [(x + w * (.5 + .3 * math.cos(t)), y + h * (end + .03 * math.sin(t))) for t in a]
-            rind += [(.3 * math.cos(t), .3 * math.sin(t)) for t in a]
+        for end, of in ((.04, starts[0]), (.96, starts[-1])):        # the two ends borrow a little of the strip
+            x, y, w, h = strips[k][of]
+            uv += [(x + w * (.5 + .01 * math.cos(t)), y + h * (end + .002 * math.sin(t))) for t in a]
+            rind += [(.01 * math.cos(t), .01 * math.sin(t)) for t in a]
         base += len(path) * n
     return np.concatenate(points), faces, np.array(uv), np.array(rind), np.concatenate(wind)
 
@@ -320,7 +355,7 @@ def dyed(leaves, colour=None, tip=None, warm=True):
         low, high = mean / light * LEAF * .72, mean / light * LEAF * 1.35 * np.array((1.12, 1, .8) if warm else (.92, 1, 1.15))         # the young ones, paler, warmer on a broadleaf and bluer on a fir
     else:
         low, high = lin(colour), lin(tip or colour)
-    plain = [np.dstack([np.clip(c / mean, 0, 3) ** .85, a, shadow(a)]).astype(np.float32) for c, a in leaves]
+    plain = [np.dstack([np.clip(c / mean, 0, 3) ** (1.25 if warm else .85), a, shadow(a)]).astype(np.float32) for c, a in leaves]
     return plain, lambda r: (low + (high - low) * r.beta(1.3, 2.2)) * r.uniform(.82, 1.16), (low * .62 + high * .38)
 
 
@@ -401,17 +436,17 @@ def sprig(kind, leaves, draw, size, seed, inner=False, n=CELL):
         w = way + bend * t
         arms.append((np.array(a) + np.c_[np.cumsum(np.cos(w)), np.cumsum(np.sin(w))] * (far / 7) * np.minimum(1, t * 99)[:, None] - 0, thick))
         return arms[-1][0]
-    main = arm((.5, .0), up + r.uniform(-.08, .08), .86, r.uniform(-.25, .25), .0065)
+    main = arm((.5, .0), up + r.uniform(-.08, .08), .84, r.uniform(-.35, .35), .0065)
     if not conifer:
-        for i in range(5):
-            at, side = .07 + .145 * i + r.uniform(-.03, .03), (-1) ** i
+        for i in range(6):                                   # long and apart: a sprig as full as a plate looks like one giant leaf from a few metres
+            at, side = .05 + .14 * i + r.uniform(-.04, .04), (-1) ** i
             foot = along(np.c_[main, main[:, 0] * 0], at)[0][:2]
-            arm(foot, up + side * r.uniform(.65, 1.0), (.44 - .055 * i) * r.uniform(.85, 1.1), -side * r.uniform(.1, .5), .004)
+            arm(foot, up + side * r.uniform(.75, 1.2), (.50 - .060 * i) * r.uniform(.75, 1.12), -side * r.uniform(.0, .6), .004)
     spots = []
     total = sum(np.linalg.norm(np.diff(a, axis=0), axis=1).sum() for a, _ in arms)
     for k, (path, _) in enumerate(arms):
         far = np.linalg.norm(np.diff(path, axis=0), axis=1).sum()
-        count = max(3, round((many * (size / .5) ** 1.2 if not conifer else many) * far / total * (.8 if inner else 1)))
+        count = max(3, round((many * .56 * (size / .5) ** 1.2 if not conifer else many) * far / total * (.8 if inner else 1)))
         for i in range(count):
             t = (.10 if k == 0 else .16) + (.90 if k == 0 else .84) * (i + r.uniform(.2, .8)) / count
             p, way = along(np.c_[path, path[:, 0] * 0], min(1, t))
@@ -427,7 +462,7 @@ def sprig(kind, leaves, draw, size, seed, inner=False, n=CELL):
         room = min([1.0, *((.97 - at[i]) / (tip[i] - at[i]) if tip[i] > .97 else (at[i] - .03) / (at[i] - tip[i]) if tip[i] < .03 else 1 for i in (0, 1))])        # never cut by the edge of the card
         if room < .55:
             continue
-        s.lay(leaves[r.integers(len(leaves))], at, way, far * room, float(np.clip(pitch, -.9, .9)), float(np.clip(roll, -1.1, 1.1)), draw(r) * (r.uniform(.6, 1.4) if conifer else 1), narrow, .72 if conifer else .42)        # twigs of needles still told apart once the needles are too small to see
+        s.lay(leaves[r.integers(len(leaves))], at, way, far * room, float(np.clip(pitch, -.9, .9)), float(np.clip(roll, -1.1, 1.1)), draw(r) * (r.uniform(.6, 1.4) if conifer else r.uniform(.62, 1.35) if r.random() > .14 else np.array((1.5, 1.45, 1.75))), narrow, .72 if conifer else .60)        # twigs of needles still told apart once the needles are too small to see
     dark = .62 if inner else 1.0
     s.open = np.clip(s.open, .25, 1)
     seen = spread(np.concatenate([s.tone, s.lean, s.open[..., None]], 2), s.cover)           # the light too: bright holes would outline each leaf from afar

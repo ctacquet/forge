@@ -34,8 +34,8 @@ def load(path, tile):
     return dict(image=image, tile=tile, holes=not solid.all(), share=float(solid.mean()), mean="".join(f"{round(255 * float(v)):02x}" for v in np.resize(mean, 3)))
 
 
-def tone(tree, photo, place):
-    """(its colour, how solid it is), as sockets. place: the points at rest, for a picture that repeats."""
+def tone(tree, photo, place, shift=0.0):
+    """(its colour, how solid it is), as sockets. place: the points at rest, for a picture that repeats; shift: the same, moved by a part of a copy."""
     N, L = tree.nodes, tree.links
     t = N.new("ShaderNodeTexImage")
     t.image, t.extension = photo["image"], "REPEAT"
@@ -76,23 +76,58 @@ def tone(tree, photo, place):
         where = N.new("ShaderNodeUVMap")
         where.uv_map = OWN
         L.new(where.outputs[0], t.inputs[0])
+    if shift:
+        moved = N.new("ShaderNodeVectorMath")
+        L.new(t.inputs[0].links[0].from_socket, moved.inputs[0])
+        moved.inputs[1].default_value = (shift, shift * 1.37, shift * .71)
+        L.new(moved.outputs[0], t.inputs[0])
     return t.outputs[0], t.outputs[1]
 
 
 def along(me, board, metres, random):
-    """Lays a picture of wood on each board by itself, the grain (upright in the picture) along its long side. board: which one each point belongs to."""
+    """Lays a picture of wood on each board by itself, the grain (upright in the picture) along its long side; round a log, the picture is rolled.
+    The ends get no picture but their place round the heart of the tree, where looks.py draws the rings. board: which one each point belongs to."""
     v = np.array([p.co for p in me.vertices])
     at, way = np.empty_like(v), np.empty((board.max() + 1, 3, 3))
+    own = np.array([board[f.vertices[0]] for f in me.polygons])
+    normal, area = np.array([f.normal for f in me.polygons]), np.array([f.area for f in me.polygons])
+    local, off, heart, log = np.empty_like(v), np.empty_like(v[:len(way)]), np.empty((len(way), 2)), {}
     for n in range(len(way)):
         c = v[board == n] - v[board == n].mean(0)
         way[n] = np.linalg.svd(c, full_matrices=False)[2]
-        at[board == n] = c @ way[n].T / metres + [random.random() for _ in range(3)]
+        local[board == n], off[n] = c @ way[n].T, [random.random() for _ in range(3)]
+        at[board == n] = local[board == n] / metres + off[n]
+        out = normal[own == n] @ way[n].T
+        flank = abs(out[:, 0]) < .7
+        faces = np.bincount((np.degrees(np.arctan2(out[flank, 2], out[flank, 1])) // 15 % 24).astype(int), area[own == n][flank], 24)
+        r = np.hypot(*local[board == n][:, 1:].T).max()
+        if np.sort(faces)[-4:].sum() < .6 * faces.sum():     # no four sides hold most of it: a log
+            turns = 2 * np.pi * r / metres
+            log[n], heart[n] = turns if turns < .5 else max(1, round(turns)), [random.uniform(-.12, .12) * r for _ in range(2)]
+        else:                                                # sawn or split: the heart is beside it
+            a = random.uniform(0, 2 * np.pi)
+            heart[n] = np.array((np.cos(a), np.sin(a))) * r * random.uniform(.6, 1.3)
+    rings = np.zeros((len(me.loops), 3), np.float32)
     uv = np.empty((len(me.loops), 2), np.float32)
     for f in me.polygons:
         out, loops = abs(way[board[f.vertices[0]]] @ np.array(f.normal)), list(f.loop_indices)
         across, up = (1, 2) if out[0] > max(out[1:]) else (2, 0) if out[1] > out[2] else (1, 0)          # the end of the board, or one of its sides
-        uv[loops] = at[list(f.vertices)][:, [across, up]]
+        n, on = board[f.vertices[0]], list(f.vertices)
+        uv[loops] = at[on][:, [across, up]]
+        if across == 1 and up == 2:
+            rings[loops] = np.c_[local[on][:, 1:] - heart[n], np.ones(len(on))]
+        elif n in log:
+            mid = local[on][:, 1:].mean(0)
+            a = np.arctan2(local[on][:, 2], local[on][:, 1])
+            if log[n] < .5:                                  # a thin one: half the way round, and back
+                a = abs(a)
+            else:
+                mid = np.arctan2(mid[1], mid[0])
+                a = mid + (a - mid + np.pi) % (2 * np.pi) - np.pi
+            uv[loops, 0] = a / (2 * np.pi) * log[n] + off[n][1]
+            uv[loops, 1] = at[on][:, 0]
     me.uv_layers.new(name=OWN).data.foreach_set("uv", uv.ravel())
+    me.attributes.new("heart", "FLOAT_VECTOR", "CORNER").data.foreach_set("vector", rings.ravel())
 
 
 def twice(me, apart=.0005):

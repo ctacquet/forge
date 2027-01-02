@@ -92,7 +92,7 @@ def corner(f):
     for i in range(ROWS):
         axis, z = "xy"[i % 2], (i + .5) * PITCH
         f.part(log(f, -half, half + out + (.05 if i in (4, 5) else f.random.uniform(-.17, .05)), z, axis, calm=0), "wood", tone(f, BARK, .26), photo="wood", wear=.4, dirt=.7, name="log", on="core")
-        f.part(log(f, -half, half - .004, z, "yx"[i % 2], calm=0), "wood", tone(f, BARK, .16), photo="wood", dirt=.7, name="log", on="core")
+        f.part(log(f, -half, half + .030, z, "yx"[i % 2], calm=0), "wood", tone(f, BARK, .16), photo="wood", dirt=.7, name="log", on="core")
     f.hull(f.box(POST, POST, TALL))
 
 
@@ -122,8 +122,10 @@ def roofing(f, low, high):
             wide = r.uniform(.11, .25)
             wide = high - y if high - y - wide < .09 else wide
             long = min(.42, end - .01)
-            s = f.box(long, wide - .006, .018, at=(-long / 2, 0, 0), name="shingle").rot(0, -4.9, 0).move(end + r.uniform(-.025, .020), y + wide / 2, .0555 + r.uniform(0, .002))
-            f.part(laid(f, s), "wood", tone(f, SHAKE, .24), photo="wood", wear=.4, dirt=.7, moss=.45, name="shingle", on="deck")
+            loose = 2.5 if r.random() < .10 else 1           # split by hand and nailed by hand: some slipped, some curled
+            s = f.box(long, wide - .006, r.uniform(.013, .024), at=(-long / 2, 0, 0), name="shingle").rot(r.uniform(-.6, .6) * loose, -4.9 - r.uniform(0, .5) * loose, r.uniform(-.8, .8) * loose)
+            s.move(end + r.uniform(-.045, .020) * (loose if i else 1), y + wide / 2, .0555 + r.uniform(0, .005))
+            f.part(laid(f, s), "wood", tone(f, SHAKE, .34), photo="wood", wear=.4, dirt=.7, moss=.45, name="shingle")
             y += wide
         i += 1
     f.part(laid(f, f.box(.24, high - low, .024, at=(.120, (low + high) / 2, .043), name="ridge").bevel(.004, 1)), "wood", tone(f, DARK), photo="wood", wear=.6, moss=.6, name="ridge", on="shingle")

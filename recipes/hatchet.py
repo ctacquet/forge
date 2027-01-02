@@ -8,7 +8,7 @@ CLOSE = [(.05, 0, .345, .20), (.0, .0, .09, .17)]
 
 
 def make(f, wood="7d5a35", metal="3a3b3c", leather="4a2d1b"):
-    ash = dict(look="wood", colour=wood, wear=.75, dirt=.8)
+    ash = dict(look="wood", colour=wood, photo="wood", wear=.75, dirt=.9)
     steel = dict(look="steel", colour=metal, wear=.8, dirt=.6, rust=.35)
     m = f.math
 
@@ -30,7 +30,7 @@ def make(f, wood="7d5a35", metal="3a3b3c", leather="4a2d1b"):
         out = .0012 + .0013 * (((z - low) / pitch - a / (2 * m.pi)) % 1)
         return (rx + out) * m.cos(a) - .0060 * m.sin(m.pi * z / .33) + .010 * m.exp(-(z / .035) ** 2), (ry + out) * m.sin(a), z
     wrap = f.outline(f.circle2d(.004, segs=20), high - low, at=(0, 0, (low + high) / 2), plane="xy", name="binding").grid(pitch / 4)
-    f.part(wrap.warp(wound).decimate(2000), "cloth", leather, wear=.6, dirt=.6)
+    f.part(wrap.warp(wound).decimate(2000), "leather", leather, wear=.8, dirt=.7)
     for z in (low - .006, high + .003):
         rx, ry = across(z)
         bend = -.0060 * m.sin(m.pi * z / .33) + .010 * m.exp(-(z / .035) ** 2)

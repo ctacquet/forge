@@ -10,6 +10,10 @@ import views
 
 
 def rgb(hexa):
+    """In linear light. Three numbers pass as they are: what dyes a photograph may be above 1, where a colour cannot."""
+    if not isinstance(hexa, str):
+        return (*map(float, hexa), 1.0)
+
     def lin(c):
         return c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4
     return tuple(lin(int(hexa[i:i + 2], 16) / 255) for i in (0, 2, 4)) + (1.0,)
@@ -233,6 +237,28 @@ def material(name, look, colour, wear, dirt, rust, width, seed, metal=True, reac
     if photo:                    # its own colours; the look keeps the rest
         tone, holes = photo_module.tone(t, photo, place)
         solid = holes if photo["holes"] else 1.0
+        if photo.get("even") or look == "bark":                  # the same picture twice, moved, each in its places: no knot comes back at every copy
+            tone = mix(ramp(noise(.22, detail=4, shift=71), .47, .53), tone, photo_module.tone(t, photo, place, .41)[0])
+        if look == "bark":                                       # rain, shade and lichen: no trunk is of one colour
+            tone = mix(maths("MULTIPLY", ramp(noise(.45, detail=6, shift=73), .40, .62), .75), tone, mix(1.0, tone, (.52, .55, .46, 1.0), "MULTIPLY"))
+        if photo.get("along"):                                   # the sawn ends: rings round the heart, and a few cracks
+            heart = node("ShaderNodeAttribute", attribute_name="heart").outputs["Vector"]
+            yz = node("ShaderNodeSeparateXYZ")
+            L.new(heart, yz.inputs[0])
+            flat = node("ShaderNodeCombineXYZ")
+            L.new(yz.outputs[0], flat.inputs[0])
+            L.new(yz.outputs[1], flat.inputs[1])
+            away = node("ShaderNodeVectorMath", operation="LENGTH")
+            L.new(flat.outputs[0], away.inputs[0])
+            free = lambda op, a, b: (lambda n: [put(s, v) for s, v in zip(n.inputs, (a, b))] and n.outputs[0])(node("ShaderNodeMath", operation=op))
+            bent = free("ADD", away.outputs["Value"], free("MULTIPLY", noise(.05, detail=2, shift=79), .016))
+            ring = free("FRACT", free("MULTIPLY", bent, 190), 0.0)                # one every 5 mm: pale, then darker and a sharp end
+            ring = free("SUBTRACT", 1.0, free("MULTIPLY", free("POWER", ring, 2.5), .45))
+            turn = free("ADD", free("ARCTAN2", yz.outputs[1], yz.outputs[0]), free("MULTIPLY", noise(.03, detail=3, shift=83), 1.2))
+            crack = maths("SUBTRACT", 1.0, ramp(free("ABSOLUTE", free("SINE", free("MULTIPLY", turn, 2.5), 0.0), 0.0), .015, .07))
+            ring = free("MULTIPLY", ring, free("SUBTRACT", 1.0, maths("MULTIPLY", crack, ramp(noise(.04, detail=2, shift=89), .45, .6))))
+            ring = free("MULTIPLY", ring, free("ADD", .8, free("MULTIPLY", noise(.02, (1, 1, 1), 6), .4)))
+            tone = mix(yz.outputs[2], tone, mix(1.0, (photo_module.EVEN * 1.15,) * 3 + (1.0,), ring, "MULTIPLY"))
         lum = node("ShaderNodeRGBToBW")
         L.new(tone, lum.inputs[0])
         hairs = maths("POWER", lum.outputs[0], .5)

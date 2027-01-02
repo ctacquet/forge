@@ -9,7 +9,7 @@ R = .0360
 
 
 def make(f, metal="8f9496", leather="5a3a22"):
-    steel = dict(look="steel", colour=metal, photo="brushed", wear=.6, dirt=.3)
+    steel = dict(look="steel", colour=metal, photo="brushed", wear=.35, dirt=.08)
     skin = dict(look="leather", colour=leather, wear=.7, dirt=.5)
     m = f.math
     f.bone("cap", (-.0222, 0, .2026), apart=True)

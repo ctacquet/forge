@@ -953,6 +953,17 @@ def run():
                     way = uv[a].uv - uv[b].uv
                     self.assertAlmostEqual(abs(way.y) * K.photo_module.SURFACES["wood"], abs(gap.y if face.center.y < 1 else gap.x), delta=.01)
             f.parts.clear()
+            f.part(f.cyl(.1, 1, axis="x", segs=16), "wood", "e0c8a0", photo="wood", wear=0, dirt=0)           # a log: rolled in the picture, its rings on the two ends; paler than the photo, without turning green
+            ob, got = self.baked("log", ["color"], 256)
+            mean = np.mean([c for *_, c in self.seen(ob, got["color"])], 0)[:3]
+            self.assertTrue(mean[0] > mean[1] > mean[2], mean)
+            uv, heart = ob.data.uv_layers[K.photo_module.OWN].data, ob.data.attributes["heart"].data
+            for face in ob.data.polygons:
+                end = abs(face.normal.x) > .9
+                self.assertEqual({round(heart[i].vector[2]) for i in face.loop_indices}, {int(end)})
+                if not end:
+                    self.assertLess(np.ptp([uv[i].uv.x for i in face.loop_indices]), .2)                   # no jump where the picture joins
+            f.parts.clear()
             f.part(f.box(.2, .2, .2), "leather")
             self.assertEqual(f.parts[0]["photo"]["image"].name[:7], "leather")
 

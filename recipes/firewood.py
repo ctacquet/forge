@@ -5,7 +5,7 @@ WOOD = "b3916a"
 BARK = "5b4b3d"
 HEART = "c9a878"
 SIZE = (.48, 1.66, 1.07)
-TRIS = 7000
+TRIS = 9000
 SURFACE = "wood"
 DENSITY = 420
 VARIANTS = {"fence": dict(piece="fence", SIZE=(.21, 2.72, 1.20), TRIS=1500)}
@@ -19,9 +19,11 @@ def tone(f, colour, much=.14):
 def split(f, r, long, at, turn, half):
     """A log split in quarters or in two: round on its bark side, flat where the axe went."""
     way = math.radians(half)
-    arc = [(r * math.cos(-way / 2 + way * i / 5), r * math.sin(-way / 2 + way * i / 5)) for i in range(6)]
-    s = f.outline([(0, 0), *arc], long, plane="yz", name="log").move(0, -r * .5, 0).rot(turn, 0, f.random.uniform(-2.5, 2.5))
-    return s.move(at[0], at[1], at[2])
+    round_ = lambda r, way: [(r * math.cos(-way / 2 + way * i / 5), r * math.sin(-way / 2 + way * i / 5)) for i in range(6)]
+    arc = round_(r, way)
+    skew, rind = f.random.uniform(-2.5, 2.5), round_(r + .006, way * .97) + round_(r - .004, way * .95)[::-1]           # a little less than the split face, or the two would flicker
+    place = lambda outline, deep, name: f.outline(outline, deep, plane="yz", name=name).move(0, -r * .5, 0).rot(turn, 0, skew).move(at[0], at[1], at[2])
+    return place([(0, 0), *arc], long, "log"), place(rind, long - .011, "bark")
 
 
 def stack(f):
@@ -36,8 +38,9 @@ def stack(f):
         y = -.68 + (row % 2) * .035
         while y < .70:
             big, turn = r.uniform(.082, .100), r.uniform(0, 360)
-            s = split(f, big, r.uniform(.38, .44), (r.uniform(-.02, .02), y, z), turn, r.choice((90, 110, 180)))
-            f.part(s, "wood", tone(f, r.choice((WOOD, WOOD, HEART, "96805f"))), photo="wood", wear=.5, dirt=.5, moss=.15, name="log", on="log" if row else "bearer")
+            s, bark = split(f, big, r.uniform(.37, .44), (r.uniform(-.02, .02), y, z), turn, r.choice((88, 111, 176)))
+            f.part(s, "wood", tone(f, r.choice((WOOD, WOOD, HEART, "96805f"))), photo="wood", wear=.5, dirt=.5, moss=.15, name="log")
+            f.part(bark, "wood", tone(f, BARK, .25), photo="wood", wear=.2, dirt=.8, name="bark", on="log")
             y += .097
         z += .093
         row += 1
