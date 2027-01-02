@@ -17,6 +17,8 @@ def make(f):
 
 The second argument is its longest side in metres (or three sizes, which stretch it). `calm=.007` is for sculpted hair, scales or bark (see step 7). `turn` brings its front to +x, `at` places it: do it there, because a scan moved afterwards loses its textures, and `make` says so. `wear`, `dirt` and `rust` do nothing on a scan; `f.mark` works, and other parts can stand beside it. The holes its pictures cut (leaves, wire, lace) and what shines in it (lamps, screens) are kept: `glow=2` makes it brighter, `glow=0` puts it out.
 
+**What lies on the ground** (a ring of stones, a stump, a heap) is often scanned with a hollow under it: its edge hangs in the air, and it looks like a plate that floats. Look at it from low down, then bury it, `at=(0, 0, -.12)`, until its edge goes into the ground.
+
 **Tripo is optional.** It is a paid service that makes such models from a picture or a sentence. Forge sbox works fully without it, and never calls it by itself: you do, through its connector.
 
 1. Run `tripo`. "Not asked yet": the first time a shape would need it, ask the person once whether they have a subscription and want to use it, then save `tripo yes` or `tripo no`. "No": do not mention it again; build with shapes, or say it cannot be done.
