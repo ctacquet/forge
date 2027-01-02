@@ -17,6 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
+import audit
 import common
 import dmx
 import hair
@@ -132,7 +133,7 @@ class Scene:
         self.base = f"models/scenes/{name}"
         self.objects, self.files, self.count, self.land = [], {}, 0, None
         self.missing, self.sky_said, self.seen, self.wet = [], None, False, 0.0
-        self.placed, self.cleared = [], []
+        self.placed, self.cleared, self.stood = [], [], {}
         self.country, self.photos, self.lots, self.turf = None, {}, {}, None
         self.kept = None                                     # the copy of a scene changed by hand, when `write` replaces one
 
@@ -413,12 +414,13 @@ class Scene:
         self.add("Reflections", (0, 0, 3), self.part("EnvmapProbe", __version=2, Mode="Realtime", Bounds={"Mins": said([-half] * 3), "Maxs": said([half] * 3)}, UpdateStrategy="OnEnabled", Projection="Box", MultiBounce=False,
                                                     TintColor="1,1,1,1", ZNear=16, ZFar=8192))
 
-    def put(self, model, x, y, turn=0.0, up=0.0, scale=1.0, name=None, tilt=0.0, clear=None):
-        """A model of Forge by its name, or any .vmdl or .prefab by its path. turn: degrees to the left; up: metres above the ground.
-        clear: its size (deep, wide) in metres, where no grass grows: for a chest that opens, whose bottom the blades would come through."""
+    def put(self, model, x, y, turn=0.0, up=0.0, scale=1.0, name=None, tilt=0.0, clear=None, on=None):
+        """A model of Forge by its name, or any .vmdl or .prefab by its path. turn: degrees to the left; up: metres above the ground. tilt: degrees nose down, or (nose down, to the right).
+        clear: its size (deep, wide) in metres, where no grass grows: for a chest that opens, whose bottom the blades would come through.
+        on: the name of something already put, which it is laid on: it comes down until they touch, and up counts from there (-.03: driven in)."""
         if clear:
             self.cleared.append((x, y, turn, *(v + 2 * LEAN for v in clear)))
-        at = (x, y, self.height(x, y) + up)
+        at = (x, y, (self.laid(model, (x, y), turn, tilt, scale, on) if on else self.height(x, y)) + up)
         folder = f"{self.project.folder}/{self.project.prefix}{model}"
         path = model if "/" in model else None
         found = self.project.assets and self.project.assets / (path or f"{folder}/{self.project.prefix}{model}.prefab")
@@ -426,15 +428,42 @@ class Scene:
             if not found or not found.exists():
                 raise SceneError(f"no {path} in Assets")
             root = self.renewed(json.loads(found.read_text(encoding="utf-8"))["RootObject"])
-            root.update(Name=name or root["Name"], Position=said(np.array(at) * INCH), Rotation=said(spin(turn, tilt)), Scale=said([scale] * 3), Tags="clutter")
+            root.update(Name=name or root["Name"], Position=said(np.array(at) * INCH), Rotation=said(spin(turn, *np.atleast_1d(tilt))), Scale=said([scale] * 3), Tags="clutter")
             self.objects.append(root)
         else:
             path = path or f"{folder}/{self.project.prefix}{model}.vmdl"
             if self.project.assets and "/" not in model and not (self.project.assets / path).exists():
                 self.missing.append(model)
-            self.add(name or model, at, self.part("ModelRenderer", Model=path), self.part("ModelCollider", Model=path, Static=True), turn=spin(turn, tilt), scale=scale, tags="clutter")            # so that no grass grows on it
+            self.add(name or model, at, self.part("ModelRenderer", Model=path), self.part("ModelCollider", Model=path, Static=True), turn=spin(turn, *np.atleast_1d(tilt)), scale=scale, tags="clutter")            # so that no grass grows on it
         self.placed.append((name or model, x, y))
+        self.stood[name or model] = model, at, turn, tilt, scale
         return self.objects[-1]
+
+    def shape(self, model, at, turn, tilt, scale):
+        """The triangles of a model of Forge where it is put, in metres."""
+        path = self.project.assets and self.project.assets / f"{self.project.folder}/{self.project.prefix}{model}/{self.project.prefix}{model}.obj"
+        if not path or not path.exists():
+            raise SceneError(f"on=: the shape of {model} is not known, `make {model}` first, or give its height with up=")
+        q = np.array(spin(turn, *np.atleast_1d(tilt)))
+        p = audit.Mesh(path).p * scale
+        return p + 2 * np.cross(q[:3], np.cross(q[:3], p) + q[3] * p) + at
+
+    def laid(self, model, place, turn, tilt, scale, on):
+        """The height at which a model touches what is under it."""
+        if on not in self.stood:
+            raise SceneError(f"{model}: on={on!r} is not put yet; there are {', '.join(self.stood) or 'none'}")
+        mine, under, best = self.shape(model, (*place, 0), turn, tilt, scale).reshape(-1, 3), self.shape(*self.stood[on]), -math.inf
+        # shortcut: only its corners come down, so a point of the support may enter the middle of a wide flat face; cast both ways if that shows
+        for x, y, z in np.unique(mine.round(4), axis=0):
+            a, b, c = under[:, 0, :2] - (x, y), under[:, 1, :2] - (x, y), under[:, 2, :2] - (x, y)
+            w = np.stack([b[:, 0] * c[:, 1] - b[:, 1] * c[:, 0], c[:, 0] * a[:, 1] - c[:, 1] * a[:, 0], a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]], 1)
+            whole = w.sum(1)
+            hit = (np.abs(whole) > 1e-12) & ((w >= 0).all(1) | (w <= 0).all(1))
+            if hit.any():
+                best = max(best, ((w[hit] * under[hit, :, 2]).sum(1) / whole[hit]).max() - z)
+        if best == -math.inf:
+            raise SceneError(f"{model} is not above {on}: move it")
+        return best
 
     def build(self, kit, plan, x=0.0, y=0.0, turn=0.0, name=None):
         """A building from the pieces of one recipe (recipes/cabin.py), drawn from above, the front (+x) at the top: a list of lines, one letter for each corner,

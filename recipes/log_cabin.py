@@ -115,15 +115,17 @@ def roofing(f, low, high):
         s = f.box(FALL / n - .004, high - low, .022, at=((i + .5) * FALL / n, (low + high) / 2, 0), name="deck")
         f.part(laid(f, s), "wood", tone(f, INSIDE), photo="wood", dirt=.5, name="deck")
     f.part(laid(f, f.box(.16, high - low, .034, at=(FALL - .08, (low + high) / 2, .0215), name="starter")), "wood", DARK, photo="wood", name="starter", on="deck")
-    i = 0
+    i, joints = 0, []
     while FALL - i * row > .40:
-        end, y = FALL + .05 - i * row, low
+        end, y, before, joints = FALL + .05 - i * row, low, joints, []
         while y < high - .001:
             wide = r.uniform(.11, .25)
+            wide += .045 if any(abs(y + wide - j) < .022 for j in before) else 0        # a joint over a joint is a hole down to the deck
             wide = high - y if high - y - wide < .09 else wide
+            joints.append(y + wide)
             long = min(.42, end - .01)
             loose = 2.5 if r.random() < .10 else 1           # split by hand and nailed by hand: some slipped, some curled
-            s = f.box(long, wide - .006, r.uniform(.013, .024), at=(-long / 2, 0, 0), name="shingle").rot(r.uniform(-.6, .6) * loose, -4.9 - r.uniform(0, .5) * loose, r.uniform(-.8, .8) * loose)
+            s = f.box(long, wide - .006, r.uniform(.016, .024), at=(-long / 2, 0, 0), name="shingle").rot(r.uniform(-.6, .6) * loose, -3.5 - r.uniform(0, .5) * loose, r.uniform(-.8, .8) * loose)
             s.move(end + r.uniform(-.045, .020) * (loose if i else 1), y + wide / 2, .0555 + r.uniform(0, .005))
             f.part(laid(f, s), "wood", tone(f, SHAKE, .17), photo="wood", wear=.4, dirt=.7, moss=.45, name="shingle")
             y += wide

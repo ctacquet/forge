@@ -12,6 +12,7 @@ def scene(s):
              paths=[[(-42, -14), (-9, -1), (17, 4), (43, 20)]])         # worn into the ground, nothing grows on them
     s.sky("kloofendal_48d_partly_cloudy_puresky")                       # a photographed one, or day, overcast, sunrise, night
     s.put("chest", 7.9, 3.2, turn=200, clear=(.60, .95))                # clear: no grass through the bottom of the open chest
+    s.put("lantern", 7.9, 3.2, on="chest")                             # on: laid on what is already put, until they touch; never guess a height. up=-.03 drives it in
     s.wood([("fir", 3), ("leafy_tree", 2)], gap=3.6, share=.6)
     s.strew([("mossy_rock", 1)], .4, gap=2.5, solid=True, sink=.18)     # how many on 100 square metres
     s.strew("wild_fern", 22, "shade", gap=.8)

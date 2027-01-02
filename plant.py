@@ -23,7 +23,7 @@ HABITS = {
 # its photo, metres from the foot of its stem to its tip, leaves of a sprig half a metre long, how much narrower than the photo
 LEAVES = {"oak": ("oak", .115, 46, 1), "elm": ("elm", .10, 54, 1), "beech": ("beech", .085, 62, 1), "maple": ("maple", .15, 34, 1), "willow": ("elm", .11, 70, .36), 
           "fir": ("fir", .30, 15, 1), "pine": ("pine", .22, 22, 1)}
-RINDS = {"oak": .34, "pine": .34, "birch": .62}            # leaves/bark_*.jpg, and how bright each is: the first two photographed (CC0), the last drawn
+RINDS = {"oak": .34, "beech": .34, "pine": .34, "birch": .62}            # leaves/bark_*.jpg, and how bright each is: oak and pine photographed (CC0), beech the one of oak made smooth, birch drawn
 NEEDLES = {"fir", "pine"}            # their sprigs lie flat, one after the other
 OLD = {"broad": "beech", "long": "willow", "needle": "fir"}          # what recipes said before the photos
 PIECE = 2.6                          # metres of trunk that share a strip of the texture: in one strip, a tall tree would have its bark stretched

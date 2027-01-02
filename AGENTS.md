@@ -151,4 +151,4 @@ An error names the part or the line. What is not obvious: `touches nothing` is a
 
 Far versions start 40 m from the surface of the model, then 120 m. If one shows from nearer, `check` says so and `lod` corrects it; never leave `switch_threshold` at 0 in a `.vmdl` with several versions: s&box would simplify the model 1 to 5 m away, and the colours of small parts would go.
 
-In s&box, look at the prop in a scene with a sky: without reflections, metal is black.
+In s&box, look at the prop in a scene with a sky: without reflections, metal is black. An editor left open while `make` runs again may keep the old relief of a model in memory: open it again before judging a surface.

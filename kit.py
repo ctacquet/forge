@@ -1220,7 +1220,7 @@ class Kit:
         """A whole plant, its leaves moved by the wind of the game; it adds its parts and its collision (the foot of the trunk) by itself.
         kind: tree, fir or bush; leaf: oak, elm, beech, maple, willow, fir, pine, or a picture of forge/ref (leaves side by side, stems at the bottom, on a
         transparent background); colour, tip: the darkest and the palest leaves, those of the photo without them; trunk: its radius, in metres;
-        bark: its mean colour; rind: its pattern, oak (deep cracks), pine (plates) or birch (pale, with dark dashes);
+        bark: its mean colour; rind: its pattern, oak (deep cracks), beech (smooth), pine (plates) or birch (pale, with dark dashes);
         size, count: how long a sprig of leaves is, and how many; droop: how much they hang;
         wind: how easily it moves, 2 twice as much, 0 still."""
         if kind not in plant.HABITS:
@@ -1233,7 +1233,7 @@ class Kit:
         photo, leaf = Path(self.folder) / leaf if own else Path(__file__).parent / "leaves" / f"{plant.LEAVES[leaf][0]}.png", "beech" if own else leaf
         if not photo.exists():
             raise RecipeError(f"plant: no picture {photo.name} in {photo.parent}")
-        rind = rind or ("pine" if leaf in plant.NEEDLES else "oak")
+        rind = rind or ("pine" if leaf in plant.NEEDLES else "beech" if leaf == "beech" and not own else "oak")
         if rind not in plant.RINDS:
             raise RecipeError(f"plant: rind is {', '.join(plant.RINDS)}, not {rind}")
         if self.leaves:

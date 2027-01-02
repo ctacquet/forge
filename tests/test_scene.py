@@ -192,6 +192,26 @@ class Scenes(unittest.TestCase):
             body = next(c for o in self.s.player(0, 0, wears=wears)["Children"] for c in o["Components"] if c["__type"] == "Sandbox.SkinnedModelRenderer")
             self.assertEqual(body.get("Animation"), graph)
 
+    def test_laid_on_something(self):
+        """It comes down until it touches, turned and tilted as it is, and is refused where nothing is under it."""
+        def cube(name, size):
+            folder = self.assets / "models/props" / name
+            folder.mkdir(parents=True)
+            v = [(x, y, z) for x in (-size / 2, size / 2) for y in (-size / 2, size / 2) for z in (0, size)]
+            faces = [(1, 3, 4, 2), (5, 6, 8, 7), (1, 2, 6, 5), (3, 7, 8, 4), (1, 5, 7, 3), (2, 4, 8, 6)]
+            (folder / f"{name}.obj").write_text("".join(f"v {y} {z} {x}\n" for x, y, z in v) + "".join("f " + " ".join(map(str, f)) + "\n" for f in faces))
+        cube("table", .8)
+        cube("die", .1)
+        height = lambda o: float(o["Position"].split(",")[2]) / scene.INCH
+        self.s.put("table", 2, 1, turn=20, up=.1)
+        self.assertAlmostEqual(height(self.s.put("die", 2.1, 1.1, turn=33, on="table")), .9, 3)
+        self.assertAlmostEqual(height(self.s.put("die", 2.1, 1.1, on="table", up=-.02)), .88, 3)
+        self.assertAlmostEqual(height(self.s.put("die", 2, 1, tilt=90, on="table")), .95, 3)          # on its side: half of it below its foot
+        with self.assertRaisesRegex(scene.SceneError, "not above"):
+            self.s.put("die", 4, 1, on="table")
+        with self.assertRaisesRegex(scene.SceneError, "not put yet"):
+            self.s.put("die", 2, 1, on="shelf")
+
     def test_two_of_the_same_prefab_share_nothing(self):
         folder = self.assets / "models/props/box"
         folder.mkdir(parents=True)
